@@ -675,6 +675,7 @@ const MODULOS = [
   {id:'mapa',             nome:'Mapa',            desc:'Rota e localização da frota',         href:'mapa.html',                  icon:'🗺️', bg:'#0A84FF', perm:'mapa'},
   {id:'mural',            nome:'Mural',           desc:'Fale com a logística',                href:'mural.html',                 icon:'💬', bg:'#7C3AED', perm:'*'},
   {id:'compras',          nome:'Compras',         desc:'Solicitações de compra',              href:'solicitacao_compras.html',   icon:'🛒', bg:'#AF52DE', perm:'solicitacao_compra', wide:true},
+  {id:'seguranca',       nome:'Segurança',       desc:'Usuários, senhas e credenciais',      href:'seguranca.html',             icon:'🔐', bg:'#8E8E93', perm:'admin_master'},
   {id:'relatorios',       nome:'Relatórios',      desc:'Análises e relatórios gerenciais',    href:'relatorios.html',            icon:'📊', bg:'#007AFF', perm:'relatorios'},
 ];
 
@@ -896,6 +897,7 @@ function renderMods(){
   var grid = document.getElementById('modules-grid');
   var html = '';
   MODULOS.forEach(function(m){
+    if(m.perm==='admin_master' && !getPerm().admin_master) return;   // Segurança: só administrador master (o servidor também confere)
     if(!temPerm(m.perm)) return;
     var cls = 'ios-app-cell' + (m.wide?' wide':'');
     html += '<div class="'+cls+'" data-href="'+m.href+'" onclick="abrirModulo(this.dataset.href)" style="cursor:pointer">'
