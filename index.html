@@ -726,7 +726,8 @@ function doLogin(){
   if(!email||!senha){ errEl.textContent='Preencha e-mail e senha.'; return; }
   errEl.textContent='';
   btn.textContent='Entrando…'; btn.disabled=true;
-  var url = SCRIPT_URL+'?action=login&email='+encodeURIComponent(email)+'&senha='+encodeURIComponent(senha);
+  var url = SCRIPT_URL+'?action=login&email='+encodeURIComponent(email)+'&senha='+encodeURIComponent(senha)+
+    '&aparelho='+encodeURIComponent(getAparelhoId())+'&aparelho_nome='+encodeURIComponent(nomeAparelho());
   fetch(url).then(r=>r.json()).then(d=>{
     btn.textContent='Entrar'; btn.disabled=false;
     if(d.ok && (d.motorista || d.nome)){
@@ -775,6 +776,74 @@ function doLogout(){
   }, 200);
 }
 
+
+// ── AVISO DE NOVO APARELHO ────────────────────────────────────
+// Cada aparelho tem um código próprio (guardado nele). Entrar num aparelho novo avisa os outros.
+function getAparelhoId(){
+  try{
+    var id = localStorage.getItem('twm_aparelho');
+    if(!id || !/^[A-Za-z0-9\-]{8,64}$/.test(id)){
+      var r = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+            : 'ap-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
+      id = r; localStorage.setItem('twm_aparelho', id);
+    }
+    return id;
+  }catch(e){ return 'sem-codigo-'+Date.now().toString(36); }
+}
+function nomeAparelho(){
+  var ua = navigator.userAgent||'', so = 'Aparelho', nav = 'Navegador';
+  if(/Android/i.test(ua)) so='Android'; else if(/iPhone|iPad|iPod/i.test(ua)) so='iPhone/iPad';
+  else if(/Windows/i.test(ua)) so='Windows'; else if(/Mac OS X|Macintosh/i.test(ua)) so='Mac'; else if(/Linux/i.test(ua)) so='Linux';
+  if(/; wv\)|Version\/[\d.]+.*Chrome/i.test(ua) && /Android/i.test(ua)) nav='App';
+  else if(/Edg\//i.test(ua)) nav='Edge'; else if(/OPR\/|Opera/i.test(ua)) nav='Opera'; else if(/Firefox\//i.test(ua)) nav='Firefox';
+  else if(/Chrome\//i.test(ua)) nav='Chrome'; else if(/Safari\//i.test(ua)) nav='Safari';
+  return nav+' no '+so;
+}
+var _alertaTs = 0;
+async function verificarAlertaAparelho(){
+  try{
+    var u = getUser(); if(!u || !u.email || !u.sessionToken) return;
+    if(Date.now()-_alertaTs < 60000) return; _alertaTs = Date.now();
+    var res = await fetch(SCRIPT_URL+'?action=alertas&email='+encodeURIComponent(u.email)+'&token='+encodeURIComponent(u.sessionToken)+'&aparelho='+encodeURIComponent(getAparelhoId())+'&_='+Date.now());
+    var j = await res.json();
+    if(!j || !j.ok || !j.alerta || !j.alerta.ts) return;
+    var visto = Number(localStorage.getItem('twm_alerta_visto')||0);
+    if(Number(j.alerta.ts) <= visto) return;
+    mostrarAlertaAparelho(j.alerta);
+  }catch(e){ /* sem internet ou script antigo: segue sem aviso */ }
+}
+function mostrarAlertaAparelho(a){
+  if(document.getElementById('alerta-aparelho')) return;
+  var box = document.createElement('div'); box.id='alerta-aparelho';
+  box.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#7C2D12;color:#fff;padding:14px 16px;font-family:inherit;box-shadow:0 4px 20px rgba(0,0,0,.5)';
+  var t = document.createElement('div'); t.style.cssText='font-weight:800;font-size:14px;margin-bottom:4px'; t.textContent='🔔 Um novo aparelho entrou na sua conta';
+  var d = document.createElement('div'); d.style.cssText='font-size:13px;line-height:1.5;margin-bottom:10px';
+  d.textContent = (a.nome||'Aparelho desconhecido')+' · '+(a.quando||'')+'. Foi você?';
+  var b1 = document.createElement('button'); b1.textContent='✅ Foi eu';
+  var b2 = document.createElement('button'); b2.textContent='🚫 Não fui eu';
+  [b1,b2].forEach(function(b){ b.style.cssText='padding:10px 16px;border:none;border-radius:10px;font-weight:800;font-size:13px;margin-right:8px;cursor:pointer'; });
+  b1.style.background='#fff'; b1.style.color='#7C2D12'; b2.style.background='#DC2626'; b2.style.color='#fff';
+  b1.onclick=function(){ try{ localStorage.setItem('twm_alerta_visto', String(a.ts)); }catch(e){} box.remove(); };
+  b2.onclick=function(){ naoFuiEuAparelho(a, box, d); };
+  box.appendChild(t); box.appendChild(d); box.appendChild(b1); box.appendChild(b2);
+  document.body.appendChild(box);
+}
+async function naoFuiEuAparelho(a, box, d){
+  if(!confirm('Isso encerra a sessão em TODOS os aparelhos e exige senha nova. Confirmar?')) return;
+  var u = getUser(); if(!u) return;
+  d.textContent='⏳ Protegendo a conta...';
+  try{
+    var res = await fetch(SCRIPT_URL+'?action=naoFuiEu&email='+encodeURIComponent(u.email)+'&token='+encodeURIComponent(u.sessionToken)+'&_='+Date.now());
+    var j = await res.json();
+    if(j && j.ok){
+      try{ localStorage.setItem('twm_alerta_visto', String(a.ts)); }catch(e){}
+      alert('Conta protegida. Todas as sessões foram encerradas. Procure o administrador para trocar a sua senha.');
+      box.remove(); doLogout();
+    } else { d.textContent = (j && j.msg) || 'Não foi possível concluir. Procure o administrador agora.'; }
+  }catch(e){ d.textContent='Sem conexão. Tente de novo ou procure o administrador agora.'; }
+}
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) verificarAlertaAparelho(); });
+
 // ── INIT APP ──────────────────────────────────────────────────
 function initApp(){
   var u = getUser();
@@ -809,6 +878,8 @@ function initApp(){
   renderMods();
   // Frota
   carregarFrota();
+  // Aviso de aparelho novo (não atrapalha nada se falhar)
+  setTimeout(verificarAlertaAparelho, 1500);
 }
 
 // ── RENDER MÓDULOS ────────────────────────────────────────────
