@@ -58,7 +58,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .toast.on{transform:translateX(-50%) translateY(0)}
 .toast.ok{border-color:rgba(16,185,129,.5);color:var(--green)}.toast.err{border-color:rgba(239,68,68,.5);color:var(--red)}
 .vazio{text-align:center;color:var(--mu);padding:30px 10px;font-size:14px}
-@media(min-width:700px){.overlay{align-items:center}.modal{border-radius:20px}.grid{grid-template-columns:repeat(5,1fr)}}
+@media(min-width:700px){.overlay{align-items:center}.modal{border-radius:20px}.grid{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
 <body>
@@ -151,6 +151,7 @@ async function carregarAba(){
 function htmlPainel(){
   var p=S.painel; if(!p) return '';
   var n=p.contagem, h='<div class="grid">'
+   +'<div class="stat good" id="st-log" style="cursor:pointer"><b>'+n.logados+'</b><span>Logados (sessão ativa)</span></div>'
    +'<div class="stat"><b>'+n.ativos+'</b><span>Usuários ativos</span></div>'
    +'<div class="stat '+(n.senha_texto?'bad':'good')+'"><b>'+n.senha_texto+'</b><span>Senhas em texto</span></div>'
    +'<div class="stat good"><b>'+n.protegidas+'</b><span>Senhas protegidas</span></div>'
@@ -190,14 +191,14 @@ function listaFiltrada(){
   return S.usuarios.filter(function(u){
     if(q && (u.nome+' '+u.email+' '+u.cargo+' '+u.matricula).toLowerCase().indexOf(q)<0) return false;
     if(S.filtro==='ativos') return u.ativo; if(S.filtro==='inativos') return !u.ativo;
-    if(S.filtro==='bloqueados') return !!u.bloqueio; if(S.filtro==='texto') return u.senha==='TEXTO';
+    if(S.filtro==='logados') return u.sessao; if(S.filtro==='bloqueados') return !!u.bloqueio; if(S.filtro==='texto') return u.senha==='TEXTO';
     return true;
   });
 }
 function htmlUsuarios(){
   var h='<div class="row"><button class="btn" id="b-novo">+ Novo usuário</button><button class="btn gray" id="b-perm">+ Nova permissão</button></div>'
    +'<div class="row"><input class="inp" id="busca" placeholder="Buscar por nome, e-mail, cargo…" value="'+esc(S.busca)+'" style="flex:2;min-width:160px">'
-   +'<select class="inp" id="filtro" style="flex:1;min-width:120px">'+[['todos','Todos'],['ativos','Ativos'],['inativos','Inativos'],['bloqueados','Bloqueados'],['texto','Senha em texto']].map(function(o){ return '<option value="'+o[0]+'" '+(S.filtro===o[0]?'selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></div>';
+   +'<select class="inp" id="filtro" style="flex:1;min-width:120px">'+[['todos','Todos'],['ativos','Ativos'],['inativos','Inativos'],['logados','Logados'],['bloqueados','Bloqueados'],['texto','Senha em texto']].map(function(o){ return '<option value="'+o[0]+'" '+(S.filtro===o[0]?'selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></div>';
   var l=listaFiltrada();
   h+='<div id="lista">'+(l.length?l.map(function(u){ var i=S.usuarios.indexOf(u);
     return '<div class="user '+(u.ativo?'':'off')+'" data-i="'+i+'"><b>'+esc(u.nome||'(sem nome)')+'</b><small>'+esc(u.email)+' · '+esc(u.cargo)+'</small>'+chips(u)+'</div>'; }).join(''):'<div class="vazio">Nenhum usuário.</div>')+'</div>';
@@ -345,6 +346,7 @@ function ligar(){
     if(!await confirmar('Exigir troca de senha de todos','Marca todos para trocar a senha. Só passa a valer quando a tela de troca de senha estiver instalada no app.','','Marcar todos')) return;
     var r=await api('seg_exigir_troca',{todos:'1'}); toast(r.msg||'Erro',r.ok?'ok':'err'); carregarAba();
   });
+  b('st-log',function(){ S.filtro='logados'; S.busca=''; abaIr('usuarios'); });
   b('b-novo',novoUsuario); b('b-perm',novaPermissao);
   var q=$('busca'); if(q) q.oninput=function(){ S.busca=q.value; var l=$('lista'); var pos=q.selectionStart; desenhar(); var n=$('busca'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} } };
   var f=$('filtro'); if(f) f.onchange=function(){ S.filtro=f.value; desenhar(); };
