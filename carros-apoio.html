@@ -780,7 +780,7 @@ var PUB = null;   // dados públicos: carros ativos, revisão, documentos, regra
 function cfEsc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function cfNum(n){ return (n===null||n===undefined||isNaN(n)) ? '—' : Number(n).toLocaleString('pt-BR'); }
 function cfgPerm(){
-  try{ var p=JSON.parse(localStorage.getItem('twm_permissoes')||'{}'); return !!(p.config_carros_apoio||p.admin||p.admin_master); }
+  try{ var p=JSON.parse(localStorage.getItem('twm_permissoes')||'{}'); return !!(p.config_carros_apoio||p.admin_master); }
   catch(e){ return false; }
 }
 function cfgUser(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
