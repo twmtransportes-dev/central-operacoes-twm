@@ -113,6 +113,37 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .mes-hd.fechado .mes-seta{transform:rotate(-90deg)}
 .mes-corpo.fechado{display:none}
 
+/* ===== CONFIGURAÇÃO (v1.0) ===== */
+.tab-btn.cfg-hide{display:none}
+.alerta-box{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.4);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:12px;line-height:1.6;color:var(--tx)}
+.alerta-box b{color:var(--go)}
+.alerta-box .vm{color:var(--red);font-weight:700}
+.badge{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:7px;margin:4px 4px 0 0}
+.b-ok{background:rgba(16,185,129,.12);color:var(--green)}
+.b-av{background:rgba(245,158,11,.14);color:var(--go)}
+.b-vm{background:rgba(239,68,68,.14);color:var(--red)}
+.b-cz{background:rgba(120,120,140,.18);color:var(--mu)}
+.cfg-sub{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+.cfg-sub button{flex:1;white-space:nowrap;padding:9px 10px;border:1.5px solid var(--brd2);border-radius:10px;background:transparent;color:var(--mu);font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:800;text-transform:uppercase;cursor:pointer}
+.cfg-sub button.on{border-color:var(--blue2);color:var(--blue2);background:rgba(37,99,235,.08)}
+.cfg-add{width:100%;padding:13px;border:none;border-radius:12px;background:linear-gradient(135deg,#2563EB,#3B82F6);color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;text-transform:uppercase;cursor:pointer;margin-bottom:12px}
+.cfg-card{background:var(--bg2);border:1px solid var(--brd2);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.cfg-card.inativo{opacity:.6}
+.cfg-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.cfg-placa{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:900;color:var(--blue2)}
+.cfg-lin{font-size:11px;color:var(--mu);line-height:1.6}
+.cfg-lin b{color:var(--tx)}
+.cfg-acoes{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.cfg-acoes button{flex:1;min-width:90px;padding:9px 6px;border:1.5px solid var(--brd2);border-radius:9px;background:transparent;color:var(--tx);font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:800;text-transform:uppercase;cursor:pointer}
+.cfg-acoes button.perigo{color:var(--red);border-color:rgba(239,68,68,.4)}
+.cfg-nota{font-size:11px;color:var(--mu);line-height:1.5;margin:4px 0 12px}
+.cfg-2{display:flex;gap:8px}.cfg-2 .fld{flex:1;min-width:0}
+.cfg-hint{font-size:10px;color:var(--mu);margin-top:3px}
+.cfg-sw{display:flex;gap:6px}
+.cfg-sw button{flex:1;padding:10px;border:1.5px solid var(--brd2);border-radius:10px;background:transparent;color:var(--mu);font-weight:700;cursor:pointer;font-family:'Barlow',sans-serif}
+.cfg-sw button.on{border-color:var(--blue2);color:var(--blue2);background:rgba(37,99,235,.1)}
+.cfg-err{color:var(--red);font-size:12px;font-weight:600;margin-top:8px;min-height:16px}
+
 </style>
 </head>
 <body>
@@ -130,6 +161,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 <div class="tabs">
   <button class="tab-btn on" id="tab-carros" onclick="showTab('carros')">🚗 Carros</button>
   <button class="tab-btn" id="tab-hist" onclick="showTab('hist')">📋 Histórico</button>
+  <button class="tab-btn cfg-hide" id="tab-cfg" onclick="showTab('cfg')">⚙️ Config</button>
 </div>
 <div class="content">
   <div class="page-title">Carros de Serviço</div>
@@ -143,6 +175,8 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
   </div>
   <div id="hist-cards"><div class="loading">⏳ Carregando histórico...</div></div>
 </div>
+
+<div id="lista-cfg" style="display:none"><div id="cfg-corpo"></div></div>
 </div>
 
 <!-- Modal Saída -->
@@ -201,6 +235,15 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
       <button class="btn-cancel" onclick="fecharModal('modal-retorno')">Cancelar</button>
       <button class="btn-confirm btn-retorno" onclick="confirmarRetorno()">🏁 Confirmar Retorno</button>
     </div>
+  </div>
+</div>
+
+<!-- Modal Configuração -->
+<div class="overlay" id="modal-cfg">
+  <div class="modal">
+    <div class="modal-title"><span id="cfg-m-titulo"></span><button class="modal-x" onclick="cfgFechar()">✕</button></div>
+    <div id="cfg-m-corpo"></div>
+    <div class="btn-row" id="cfg-m-btn"></div>
   </div>
 </div>
 
@@ -291,19 +334,28 @@ function render(){
     div.innerHTML='<div class="empty">Nenhum carro cadastrado na planilha.</div>';
     return;
   }
-  div.innerHTML=carrosServico.map(function(c){
+  var limiteH=parseInt(regra('alerta_uso_horas',0),10)||0;
+  var visiveis=carrosServico.filter(function(c){
+    var info=infoPub(c.placa);
+    var emUso=registrosServico.some(function(r){ return r.placa===c.placa && r.status==='EM USO'; });
+    return !(info && info.ativo===false && !emUso);   // desativado some da lista (histórico fica)
+  });
+  if(!visiveis.length){ div.innerHTML=caixaAlertas()+'<div class="empty">Nenhum carro ativo.</div>'; return; }
+  div.innerHTML=caixaAlertas()+visiveis.map(function(c){
     var emUso=registrosServico.find(function(r){ return r.placa===c.placa && r.status==='EM USO'; });
     var cls=emUso?'em-uso':'disponivel';
     var statusHtml=emUso
       ? '<span class="carro-status s-uso">🔴 Em Uso</span>'
       : '<span class="carro-status s-disp">🟢 Disponível</span>';
+    var longo='';
+    if(emUso && limiteH>0){ var h=horasEmUso(emUso); if(h>limiteH) longo='<br><span style="color:var(--red);font-weight:700">⚠️ Em uso há '+Math.floor(h)+' h</span>'; }
     var detalhe=emUso
-      ? '<div class="carro-detalhe">👤 '+emUso.motorista+' &nbsp;·&nbsp; 📍 '+emUso.local+'<br>🕐 Saída: '+emUso.data_saida+' &nbsp;·&nbsp; KM: '+emUso.km_saida+'</div>'
+      ? '<div class="carro-detalhe">👤 '+emUso.motorista+' &nbsp;·&nbsp; 📍 '+emUso.local+'<br>🕐 Saída: '+emUso.data_saida+' &nbsp;·&nbsp; KM: '+emUso.km_saida+longo+'</div>'
       : '<div class="carro-hint">Toque para registrar saída</div>';
     return '<div class="carro-card '+cls+'" data-placa="'+c.placa+'" onclick="abrirCarro(\''+c.placa+'\')">'+
       '<div class="carro-topo"><div class="carro-placa">🚗 '+c.placa+'</div>'+statusHtml+'</div>'+
       '<div class="carro-modelo">'+c.modelo+(c.cor?' · '+c.cor:'')+(c.ano?' · '+c.ano:'')+'</div>'+
-      detalhe+
+      detalhe+badgesCarro(infoPub(c.placa))+
     '</div>';
   }).join('');
 }
@@ -339,6 +391,9 @@ async function confirmarSaida(){
   if(!motorista){ toast('Selecione o motorista na lista (ou cadastre o nome)','err'); return; }
   if(!local)    { toast('Preencha o destino','err');   return; }
   if(!km)       { toast('Preencha a KM','err');        return; }
+  if(regra('foto_saida_obrigatoria','NAO')==='SIM' && !_fotoSaida){ toast('A foto de saída é obrigatória','err'); return; }
+  var infoS=infoPub(_carroAtual.placa);
+  if(infoS && !checarKm(km, infoS.km_atual, 'o último KM registrado deste carro')) return;
 
   var dados=new URLSearchParams({
     action:'saida_servico',
@@ -373,7 +428,7 @@ async function confirmarSaida(){
       // Atualiza o ID com o retornado pelo servidor
       var reg = registrosServico.find(function(r){ return r.id===idGerado; });
       if(reg && json.id) reg.id = json.id;
-      toast('✅ Saída registrada na planilha!','ok');
+      toast('✅ Saída registrada na planilha!','ok'); pubCarregar();
     } else {
       toast('⚠️ Erro: '+(json.msg||'tente novamente'),'err');
     }
@@ -396,6 +451,8 @@ function abrirRetorno(carro, reg){
 async function confirmarRetorno(){
   var km=(document.getElementById('mr-km').value||'').trim();
   if(!km){ toast('Preencha a KM de retorno','err'); return; }
+  if(regra('foto_retorno_obrigatoria','NAO')==='SIM' && !_fotoRetorno){ toast('A foto de retorno é obrigatória','err'); return; }
+  if(!checarKm(km, _registroAtual.km_saida, 'o KM de saída')) return;
 
   var dados=new URLSearchParams({
     action:'retorno_servico',
@@ -417,7 +474,7 @@ async function confirmarRetorno(){
     var respR = await fetch(SCRIPT_URL+'?'+dados.toString());
     var jsonR = await respR.json();
     if(jsonR.ok){
-      toast('✅ Retorno registrado na planilha!','ok');
+      toast('✅ Retorno registrado na planilha!','ok'); pubCarregar();
     } else {
       toast('⚠️ Erro: '+(jsonR.msg||'tente novamente'),'err');
     }
@@ -428,12 +485,15 @@ async function confirmarRetorno(){
 
 // ── ABAS ───────────────────────────────────────────────────────
 function showTab(tab){
-  var isCarros = tab === 'carros';
-  document.getElementById('lista-carros').style.display = isCarros ? '' : 'none';
-  document.getElementById('lista-hist').style.display   = isCarros ? 'none' : '';
-  document.getElementById('tab-carros').classList.toggle('on', isCarros);
-  document.getElementById('tab-hist').classList.toggle('on', !isCarros);
-  if(!isCarros) carregarHist();
+  document.getElementById('lista-carros').style.display = tab==='carros' ? '' : 'none';
+  document.getElementById('lista-hist').style.display   = tab==='hist' ? '' : 'none';
+  document.getElementById('lista-cfg').style.display    = tab==='cfg' ? '' : 'none';
+  document.getElementById('tab-carros').classList.toggle('on', tab==='carros');
+  document.getElementById('tab-hist').classList.toggle('on', tab==='hist');
+  document.getElementById('tab-cfg').classList.toggle('on', tab==='cfg');
+  if(tab==='hist') carregarHist();
+  if(tab==='cfg') cfgAbrirAba();
+  if(tab==='carros') pubCarregar();
 }
 
 // ── HISTÓRICO ─────────────────────────────────────────────────
@@ -476,6 +536,7 @@ function nomeMes(chave){
   return MESES[parseInt(p[1],10)-1] + ' ' + p[0];
 }
 function kmRodado(r){
+  if(String(r.status||'').toUpperCase()==='CANCELADO') return 0;
   var a = parseInt(r.km_saida,10), b = parseInt(r.km_retorno,10);
   return (!isNaN(a) && !isNaN(b) && b >= a) ? (b - a) : 0;
 }
@@ -486,7 +547,7 @@ function cardHist(r){
     '<div class="hist-placa">🚗 '+(r.placa||'—')+'</div>'+
     '<div class="hist-row"><span>👤 <b>'+(r.motorista||'—')+'</b></span><span>📍 '+(r.local||'—')+'</span></div>'+
     '<div class="hist-row"><span>🕐 Saída: <b>'+(r.data_saida||'—')+'</b></span><span>KM: <b>'+(r.km_saida||'—')+'</b></span></div>'+
-    (r.data_retorno ? '<div class="hist-row"><span>🏁 Retorno: <b>'+r.data_retorno+'</b></span><span class="hist-km">'+km+'</span></div>' : '<div class="hist-row"><span style="color:var(--red)">🔴 Em viagem</span></div>')+
+    (String(r.status||'').toUpperCase()==='CANCELADO' ? '<div class="hist-row"><span style="color:var(--mu)">🚫 Viagem cancelada</span></div>' : r.data_retorno ? '<div class="hist-row"><span>🏁 Retorno: <b>'+r.data_retorno+'</b></span><span class="hist-km">'+km+'</span></div>' : '<div class="hist-row"><span style="color:var(--red)">🔴 Em viagem</span></div>')+
     ((r.foto_saida||r.foto_retorno) ? '<div class="hist-row" style="justify-content:flex-start;gap:14px;margin-top:4px">'+
       (r.foto_saida ? '<a href="'+r.foto_saida+'" target="_blank" style="color:var(--blue2);text-decoration:none">📷 Foto saída</a>' : '')+
       (r.foto_retorno ? '<a href="'+r.foto_retorno+'" target="_blank" style="color:var(--blue2);text-decoration:none">📷 Foto retorno</a>' : '')+
@@ -692,9 +753,314 @@ async function motCadastrar(){
 
 document.getElementById('ms-cad-nome').addEventListener('input', function(){ this._editado = true; });
 
+// ══════════════════════════════════════════════════════════════
+//  ⚙️ CONFIGURAÇÃO + ALERTAS  (v1.0)  — só funciona com o script novo (arquivo Config)
+// ══════════════════════════════════════════════════════════════
+var PUB = null;   // dados públicos: carros ativos, revisão, documentos, regras (null = script antigo)
+function cfEsc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function cfNum(n){ return (n===null||n===undefined||isNaN(n)) ? '—' : Number(n).toLocaleString('pt-BR'); }
+function cfgPerm(){
+  try{ var p=JSON.parse(localStorage.getItem('twm_permissoes')||'{}'); return !!(p.config_carros_apoio||p.admin||p.admin_master); }
+  catch(e){ return false; }
+}
+function cfgUser(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
+
+async function pubCarregar(){
+  try{
+    var res=await fetch(SCRIPT_URL+'?action=cfg_publico&_='+Date.now());
+    var j=await res.json();
+    PUB=(j && j.ok && Array.isArray(j.carros)) ? j : null;
+  }catch(e){ /* sem conexão ou script antigo: segue sem alertas */ }
+  render();
+}
+function infoPub(placa){
+  if(!PUB) return null;
+  var k=String(placa||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  for(var i=0;i<PUB.carros.length;i++){ if(String(PUB.carros[i].placa).toUpperCase().replace(/[^A-Z0-9]/g,'')===k) return PUB.carros[i]; }
+  return null;
+}
+function badgesCarro(info){
+  if(!info) return '';
+  var h='', r=info.revisao||{};
+  if(r.estado==='VENCIDA') h+='<span class="badge b-vm">🔧 Revisão vencida ('+cfNum(-r.restante_km)+' km)</span>';
+  else if(r.estado==='PROXIMA') h+='<span class="badge b-av">🔧 Revisão em '+cfNum(r.restante_km)+' km</span>';
+  (info.docs||[]).forEach(function(d){
+    if(d.estado==='VENCIDO') h+='<span class="badge b-vm">📄 '+cfEsc(d.tipo)+' vencido</span>';
+    else if(d.estado==='PROXIMO') h+='<span class="badge b-av">📄 '+cfEsc(d.tipo)+' vence em '+d.dias+' d</span>';
+  });
+  return h;
+}
+function caixaAlertas(){
+  if(!PUB) return '';
+  var l=[];
+  PUB.carros.forEach(function(c){
+    if(!c.ativo) return;
+    var r=c.revisao||{};
+    if(r.estado==='VENCIDA') l.push('<span class="vm">🔧 '+cfEsc(c.placa)+': revisão vencida há '+cfNum(-r.restante_km)+' km</span>');
+    else if(r.estado==='PROXIMA') l.push('🔧 <b>'+cfEsc(c.placa)+'</b>: revisão em '+cfNum(r.restante_km)+' km');
+    (c.docs||[]).forEach(function(d){
+      if(d.estado==='VENCIDO') l.push('<span class="vm">📄 '+cfEsc(c.placa)+': '+cfEsc(d.tipo)+' vencido</span>');
+      else if(d.estado==='PROXIMO') l.push('📄 <b>'+cfEsc(c.placa)+'</b>: '+cfEsc(d.tipo)+' vence em '+d.dias+' dia(s)');
+    });
+  });
+  return l.length ? '<div class="alerta-box"><b>⚠️ Atenção</b><br>'+l.join('<br>')+'</div>' : '';
+}
+function horasEmUso(reg){
+  var m=String(reg.data_saida||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  if(!m) return 0;
+  var d=new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0));
+  return (Date.now()-d.getTime())/3600000;
+}
+
+// ── regras aplicadas na saída/retorno ──────────────────────────
+function regra(k, padrao){ return (PUB && PUB.regras && PUB.regras[k]!==undefined) ? PUB.regras[k] : padrao; }
+function checarKm(kmInformado, kmReferencia, rotulo){
+  var modo=regra('km_coerente','AVISAR'); if(modo==='NAO') return true;
+  var n=parseInt(kmInformado,10), ref=parseInt(kmReferencia,10);
+  if(isNaN(n)||isNaN(ref)||!ref||n>=ref) return true;
+  if(modo==='BLOQUEAR'){ toast('KM menor que '+rotulo+' ('+cfNum(ref)+')','err'); return false; }
+  return confirm('O KM informado ('+cfNum(n)+') é menor que '+rotulo+' ('+cfNum(ref)+').\nConfirmar mesmo assim?');
+}
+
+// ── chamadas ao servidor ───────────────────────────────────────
+async function cfgCall(action, params){
+  var u=cfgUser(), q=new URLSearchParams();
+  q.set('action',action); q.set('email',u.email||''); q.set('token',u.sessionToken||''); q.set('_',Date.now());
+  Object.keys(params||{}).forEach(function(k){ if(params[k]!==null && params[k]!==undefined) q.set(k,params[k]); });
+  var res=await fetch(SCRIPT_URL+'?'+q.toString());
+  return await res.json();
+}
+function cfgMsgErro(j){ return (j && j.msg) ? j.msg : 'Não foi possível concluir. Tente de novo.'; }
+
+var CFG={ carros:[], regras:{}, viagens:[], log:[], aba:'carros', pronto:false };
+
+function cfgIniciar(){
+  var b=document.getElementById('tab-cfg'); if(!b) return;
+  if(cfgPerm()) b.classList.remove('cfg-hide');
+}
+async function cfgAbrirAba(){
+  var div=document.getElementById('cfg-corpo');
+  if(!cfgPerm()){ div.innerHTML='<div class="empty">🔒 Você não tem permissão para configurar este módulo.</div>'; return; }
+  div.innerHTML='<div class="loading">⏳ Carregando...</div>';
+  try{
+    var j=await cfgCall('cfg_carregar');
+    if(!j.ok){ div.innerHTML='<div class="empty">'+cfEsc(cfgMsgErro(j))+(j.codigo==='SESSAO_INVALIDA'?'<br><br>Saia do app e entre de novo.':'')+'</div>'; return; }
+    if(!Array.isArray(j.carros)){ div.innerHTML='<div class="empty">⚙️ O script do módulo ainda não foi atualizado com o arquivo de Configuração.<br>Peça ao administrador para instalar o arquivo Config (veja o guia).</div>'; return; }
+    CFG.carros=j.carros||[]; CFG.regras=j.regras||{}; CFG.pronto=true;
+    cfgDesenhar();
+  }catch(e){
+    div.innerHTML='<div class="empty">❌ Sem conexão com o servidor, ou o script ainda não foi atualizado.</div>';
+  }
+}
+function cfgSub(nome){ CFG.aba=nome; cfgDesenhar(); }
+function cfgDesenhar(){
+  var abas=[['carros','🚗 Carros'],['viagens','🧾 Viagens'],['regras','📏 Regras'],['log','🕘 Registro']];
+  var h='<div class="cfg-sub">'+abas.map(function(a){ return '<button class="'+(CFG.aba===a[0]?'on':'')+'" onclick="cfgSub(\''+a[0]+'\')">'+a[1]+'</button>'; }).join('')+'</div>';
+  document.getElementById('cfg-corpo').innerHTML=h+'<div id="cfg-sec"></div>';
+  if(CFG.aba==='carros') cfgDesenharCarros();
+  else if(CFG.aba==='viagens') cfgCarregarViagens();
+  else if(CFG.aba==='regras') cfgDesenharRegras();
+  else cfgCarregarLog();
+}
+
+// ── CARROS ─────────────────────────────────────────────────────
+function cfgDesenharCarros(){
+  var h='<button class="cfg-add" onclick="cfgEditarCarro(-1)">➕ Adicionar carro</button>';
+  if(!CFG.carros.length) h+='<div class="empty">Nenhum carro cadastrado.</div>';
+  CFG.carros.forEach(function(c,i){
+    var rv=c.revisao||{}, b=badgesCarro(c);
+    if(c.em_uso) b='<span class="badge b-av">🔴 Em uso</span>'+b;
+    if(!c.ativo) b='<span class="badge b-cz">Desativado</span>'+b;
+    h+='<div class="cfg-card'+(c.ativo?'':' inativo')+'">'+
+      '<div class="cfg-top"><div class="cfg-placa">🚗 '+cfEsc(c.placa)+'</div></div>'+
+      '<div class="cfg-lin">'+cfEsc(c.modelo)+(c.cor?' · '+cfEsc(c.cor):'')+(c.ano?' · '+cfEsc(c.ano):'')+'</div>'+
+      '<div class="cfg-lin">KM atual: <b>'+cfNum(c.km_atual)+'</b>'+(rv.proxima_km?' · Próxima revisão: <b>'+cfNum(rv.proxima_km)+' km</b>':' · <i>Revisão sem base (informe a última)</i>')+'</div>'+
+      '<div>'+b+'</div>'+
+      '<div class="cfg-acoes">'+
+        '<button onclick="cfgEditarCarro('+i+')">✏️ Editar</button>'+
+        '<button onclick="cfgRevisaoFeita('+i+')">🔧 Revisão feita</button>'+
+        (c.ativo?'<button class="perigo" onclick="cfgAtivar('+i+',false)">⛔ Desativar</button>':'<button onclick="cfgAtivar('+i+',true)">✅ Reativar</button>')+
+      '</div></div>';
+  });
+  document.getElementById('cfg-sec').innerHTML=h;
+}
+function dBR2ISO(s){ var m=String(s||'').match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m?m[3]+'-'+m[2]+'-'+m[1]:''; }
+function cfgFld(id,rotulo,valor,tipo,ph,dica){
+  return '<div class="fld"><label class="lbl">'+rotulo+'</label><input class="inp" id="'+id+'" type="'+(tipo||'text')+'" value="'+cfEsc(valor)+'"'+(ph?' placeholder="'+cfEsc(ph)+'"':'')+'>'+(dica?'<div class="cfg-hint">'+dica+'</div>':'')+'</div>';
+}
+function cfgModal(titulo, corpo, botoes){
+  document.getElementById('cfg-m-titulo').textContent=titulo;
+  document.getElementById('cfg-m-corpo').innerHTML=corpo+'<div class="cfg-err" id="cfg-m-err"></div>';
+  document.getElementById('cfg-m-btn').innerHTML=botoes;
+  document.getElementById('modal-cfg').classList.add('on');
+}
+function cfgErro(t){ var e=document.getElementById('cfg-m-err'); if(e) e.textContent=t||''; }
+function cfgFechar(){ fecharModal('modal-cfg'); }
+var _cfgBusy=false;
+async function cfgEnviar(action, params, aoOk){
+  if(_cfgBusy) return; _cfgBusy=true; cfgErro('');
+  try{
+    var j=await cfgCall(action, params);
+    if(j && j.ok){ cfgFechar(); toast('✅ Salvo','ok'); if(aoOk) await aoOk(j); pubCarregar(); }
+    else cfgErro(cfgMsgErro(j)+(j && j.codigo==='SESSAO_INVALIDA'?' (saia do app e entre de novo)':''));
+  }catch(e){ cfgErro('Sem conexão. Nada foi alterado.'); }
+  _cfgBusy=false;
+}
+
+function cfgEditarCarro(i){
+  var novo=i<0, c=novo?{}:CFG.carros[i];
+  var dica=(CFG.regras.revisao_intervalo_km||10000);
+  var corpo=
+    cfgFld('cf-placa','Placa *',c.placa||'','text','ABC1D23')+
+    '<div class="cfg-2">'+cfgFld('cf-modelo','Modelo *',c.modelo||'','text','Ex: Strada')+cfgFld('cf-cor','Cor',c.cor||'','text')+'</div>'+
+    '<div class="cfg-2">'+cfgFld('cf-ano','Ano',c.ano||'','number','2022')+cfgFld('cf-km','KM atual',c.km_base===null||c.km_base===undefined?'':c.km_base,'number','Ex: 45230')+'</div>'+
+    '<div class="modal-title" style="font-size:13px;margin:6px 0 8px">🔧 Revisão preventiva</div>'+
+    '<div class="cfg-2">'+cfgFld('cf-rkm','KM da última revisão',c.rev_ultima_km===null||c.rev_ultima_km===undefined?'':c.rev_ultima_km,'number','Ex: 40000')+cfgFld('cf-rdata','Data da última revisão',dBR2ISO(c.rev_ultima_data),'date')+'</div>'+
+    cfgFld('cf-rint','Intervalo entre revisões (km)',c.rev_intervalo_km===null||c.rev_intervalo_km===undefined?'':c.rev_intervalo_km,'number','Padrão: '+dica,'Deixe vazio para usar o padrão ('+cfNum(dica)+' km), definido em Regras.')+
+    '<div class="modal-title" style="font-size:13px;margin:6px 0 8px">📄 Documentos</div>'+
+    '<div class="cfg-2">'+cfgFld('cf-crlv','Vencimento do CRLV',dBR2ISO(c.crlv_venc),'date')+cfgFld('cf-seg','Vencimento do seguro',dBR2ISO(c.seguro_venc),'date')+'</div>'+
+    cfgFld('cf-obs','Observações',c.obs||'','text');
+  var btn='<button class="btn-cancel" onclick="cfgFechar()">Cancelar</button><button class="btn-confirm btn-saida" onclick="cfgSalvarCarro('+i+')">💾 Salvar</button>';
+  cfgModal(novo?'➕ Novo carro':'✏️ '+c.placa, corpo, btn);
+}
+function cfV(id){ return (document.getElementById(id).value||'').trim(); }
+function cfgSalvarCarro(i){
+  var c=i<0?null:CFG.carros[i];
+  if(!cfV('cf-placa')||!cfV('cf-modelo')){ cfgErro('Preencha a placa e o modelo.'); return; }
+  cfgEnviar('cfg_carro_salvar',{
+    placa_original:c?c.placa:'', placa:cfV('cf-placa'), modelo:cfV('cf-modelo'), cor:cfV('cf-cor'), ano:cfV('cf-ano'), km_atual:cfV('cf-km'),
+    rev_ultima_km:cfV('cf-rkm'), rev_ultima_data:cfV('cf-rdata'), rev_intervalo_km:cfV('cf-rint'),
+    crlv_venc:cfV('cf-crlv'), seguro_venc:cfV('cf-seg'), obs:cfV('cf-obs')
+  }, async function(){ await cfgAbrirAba(); carregar(); });
+}
+function cfgAtivar(i,ativar){
+  var c=CFG.carros[i];
+  var corpo='<div style="font-size:13px;line-height:1.6;margin-bottom:10px">'+(ativar?'Reativar o carro <b>'+cfEsc(c.placa)+'</b>? Ele volta para a lista de saída.':'Desativar <b>'+cfEsc(c.placa)+'</b>? Ele some da lista de saída, mas <b>todo o histórico é mantido</b>. Você pode reativar depois.')+'</div>'+
+    (ativar?'':cfgFld('cf-motivo','Motivo (opcional)','','text','Ex: vendido, em oficina'));
+  var btn='<button class="btn-cancel" onclick="cfgFechar()">Voltar</button><button class="btn-confirm '+(ativar?'btn-saida':'btn-retorno')+'" onclick="cfgConfirmaAtivar('+i+','+ativar+')">'+(ativar?'✅ Reativar':'⛔ Desativar')+'</button>';
+  cfgModal(ativar?'Reativar carro':'Desativar carro',corpo,btn);
+}
+function cfgConfirmaAtivar(i,ativar){
+  var m=document.getElementById('cf-motivo');
+  cfgEnviar('cfg_carro_ativo',{placa:CFG.carros[i].placa,ativo:ativar?'SIM':'NAO',motivo:m?m.value.trim():''}, async function(){ await cfgAbrirAba(); carregar(); });
+}
+function cfgRevisaoFeita(i){
+  var c=CFG.carros[i], hoje=new Date(), iso=hoje.getFullYear()+'-'+('0'+(hoje.getMonth()+1)).slice(-2)+'-'+('0'+hoje.getDate()).slice(-2);
+  var corpo='<div style="font-size:13px;line-height:1.6;margin-bottom:10px">Registrar que a revisão de <b>'+cfEsc(c.placa)+'</b> foi feita. A próxima será calculada a partir deste KM.</div>'+
+    cfgFld('cf-rf-km','KM da revisão',c.km_atual||'','number','')+cfgFld('cf-rf-data','Data da revisão',iso,'date');
+  var btn='<button class="btn-cancel" onclick="cfgFechar()">Cancelar</button><button class="btn-confirm btn-saida" onclick="cfgConfirmaRev('+i+')">🔧 Registrar</button>';
+  cfgModal('🔧 Revisão feita',corpo,btn);
+}
+function cfgConfirmaRev(i){
+  if(!cfV('cf-rf-km')){ cfgErro('Informe o KM da revisão.'); return; }
+  cfgEnviar('cfg_revisao_feita',{placa:CFG.carros[i].placa,km:cfV('cf-rf-km'),data:cfV('cf-rf-data')}, async function(){ await cfgAbrirAba(); });
+}
+
+// ── VIAGENS ────────────────────────────────────────────────────
+async function cfgCarregarViagens(){
+  var sec=document.getElementById('cfg-sec'); sec.innerHTML='<div class="loading">⏳ Carregando viagens...</div>';
+  try{
+    var j=await cfgCall('cfg_viagens');
+    if(!j.ok){ sec.innerHTML='<div class="empty">'+cfEsc(cfgMsgErro(j))+'</div>'; return; }
+    CFG.viagens=j.registros||[];
+    var h='<div class="cfg-nota">Aqui você corrige uma viagem lançada errada (KM, motorista, destino, datas) ou cancela uma viagem lançada por engano. Toda correção exige um motivo e fica no Registro. Mostra as 200 mais recentes.</div>';
+    if(!CFG.viagens.length) h+='<div class="empty">Nenhuma viagem registrada.</div>';
+    CFG.viagens.forEach(function(v,i){
+      var canc=String(v.status||'').toUpperCase()==='CANCELADO', uso=String(v.status||'').toUpperCase().replace(/\s+/g,'_')==='EM_USO';
+      h+='<div class="cfg-card'+(canc?' inativo':'')+'"><div class="cfg-top"><div class="cfg-placa">🚗 '+cfEsc(v.placa)+'</div>'+
+        (canc?'<span class="badge b-cz">Cancelada</span>':uso?'<span class="badge b-av">Em uso</span>':'<span class="badge b-ok">Concluída</span>')+'</div>'+
+        '<div class="cfg-lin">👤 <b>'+cfEsc(v.motorista)+'</b> · 📍 '+cfEsc(v.local)+'</div>'+
+        '<div class="cfg-lin">🕐 '+cfEsc(v.data_saida)+' · KM <b>'+cfEsc(v.km_saida)+'</b>'+(v.data_retorno?'<br>🏁 '+cfEsc(v.data_retorno)+' · KM <b>'+cfEsc(v.km_retorno)+'</b>':'')+'</div>'+
+        (canc?'':'<div class="cfg-acoes"><button onclick="cfgEditarViagem('+i+')">✏️ Corrigir</button><button class="perigo" onclick="cfgCancelarViagem('+i+')">🚫 Cancelar viagem</button></div>')+'</div>';
+    });
+    sec.innerHTML=h;
+  }catch(e){ sec.innerHTML='<div class="empty">❌ Sem conexão.</div>'; }
+}
+function dt2local(s){ var m=String(s||'').match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m?m[3]+'-'+m[2]+'-'+m[1]+'T'+(m[4]||'00')+':'+(m[5]||'00'):''; }
+function local2dt(s){ var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); return m?m[3]+'/'+m[2]+'/'+m[1]+' '+m[4]+':'+m[5]:''; }
+function cfgEditarViagem(i){
+  var v=CFG.viagens[i], uso=String(v.status||'').toUpperCase().replace(/\s+/g,'_')==='EM_USO';
+  var corpo=cfgFld('cv-mot','Motorista *',v.motorista,'text')+cfgFld('cv-loc','Destino / Local *',v.local,'text')+
+    '<div class="cfg-2">'+cfgFld('cv-kms','KM de saída *',v.km_saida,'number')+(uso?'':cfgFld('cv-kmr','KM de retorno',v.km_retorno,'number'))+'</div>'+
+    cfgFld('cv-ds','Data/hora da saída *',dt2local(v.data_saida),'datetime-local')+(uso?'<div class="cfg-hint" style="margin:-6px 0 10px">Viagem em andamento: o retorno é registrado pelo botão do carro na tela inicial.</div>':cfgFld('cv-dr','Data/hora do retorno',dt2local(v.data_retorno),'datetime-local'))+
+    cfgFld('cv-mt','Motivo da correção *','','text','Ex: KM digitado errado');
+  var btn='<button class="btn-cancel" onclick="cfgFechar()">Cancelar</button><button class="btn-confirm btn-saida" onclick="cfgSalvarViagem('+i+','+uso+')">💾 Salvar</button>';
+  cfgModal('✏️ Corrigir viagem '+v.placa,corpo,btn);
+}
+function cfgSalvarViagem(i,uso){
+  var v=CFG.viagens[i];
+  if(cfV('cv-mt').length<3){ cfgErro('Informe o motivo da correção.'); return; }
+  var dr=uso?'':local2dt(cfV('cv-dr'));
+  if(!uso && cfV('cv-dr') && !dr){ cfgErro('Data de retorno inválida.'); return; }
+  if(!local2dt(cfV('cv-ds'))){ cfgErro('Informe a data/hora da saída.'); return; }
+  cfgEnviar('cfg_viagem_editar',{id:v.id,motorista:cfV('cv-mot'),local:cfV('cv-loc'),km_saida:cfV('cv-kms'),km_retorno:uso?'':cfV('cv-kmr'),
+    data_saida:local2dt(cfV('cv-ds')),data_retorno:dr,motivo:cfV('cv-mt')}, async function(){ await cfgCarregarViagens(); carregar(); });
+}
+function cfgCancelarViagem(i){
+  var v=CFG.viagens[i];
+  var corpo='<div style="font-size:13px;line-height:1.6;margin-bottom:10px">Cancelar a viagem de <b>'+cfEsc(v.placa)+'</b> ('+cfEsc(v.motorista)+', '+cfEsc(v.data_saida)+')?<br>Ela fica no histórico como <b>CANCELADA</b>, não conta KM e o carro fica livre se estiver em uso.</div>'+cfgFld('cv-mt','Motivo *','','text','Ex: lançada por engano');
+  var btn='<button class="btn-cancel" onclick="cfgFechar()">Voltar</button><button class="btn-confirm btn-retorno" onclick="cfgConfirmaCancelar('+i+')">🚫 Cancelar viagem</button>';
+  cfgModal('Cancelar viagem',corpo,btn);
+}
+function cfgConfirmaCancelar(i){
+  if(cfV('cv-mt').length<3){ cfgErro('Informe o motivo.'); return; }
+  cfgEnviar('cfg_viagem_cancelar',{id:CFG.viagens[i].id,motivo:cfV('cv-mt')}, async function(){ await cfgCarregarViagens(); carregar(); });
+}
+
+// ── REGRAS ─────────────────────────────────────────────────────
+var _rg={};
+function cfgSw(k,v){ _rg[k]=v; cfgDesenharRegras(true); }
+function cfgDesenharRegras(manter){
+  if(!manter){ _rg={}; Object.keys(CFG.regras).forEach(function(k){ _rg[k]=CFG.regras[k]; }); }
+  function sw(k,rot,ops){
+    return '<div class="fld"><label class="lbl">'+rot+'</label><div class="cfg-sw">'+ops.map(function(o){ return '<button class="'+(String(_rg[k])===o[0]?'on':'')+'" onclick="cfgSw(\''+k+'\',\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</div></div>';
+  }
+  var h='<div class="cfg-nota">Regras valem para todos os usuários do módulo, na hora em que forem salvas.</div>'+
+    sw('foto_saida_obrigatoria','📷 Foto de saída obrigatória',[['SIM','Sim'],['NAO','Não']])+
+    sw('foto_retorno_obrigatoria','📷 Foto de retorno obrigatória',[['SIM','Sim'],['NAO','Não']])+
+    sw('km_coerente','🔢 KM menor que o último registrado',[['NAO','Ignorar'],['AVISAR','Avisar'],['BLOQUEAR','Bloquear']])+
+    cfgFld('rg-uso','⏱️ Alertar carro em uso há mais de (horas)',_rg.alerta_uso_horas,'number','','0 desliga o alerta.')+
+    cfgFld('rg-int','🔧 Revisão preventiva a cada (km)',_rg.revisao_intervalo_km,'number','','Padrão 10.000 km. Cada carro pode ter o seu próprio intervalo (em Carros → Editar).')+
+    cfgFld('rg-av','🔧 Avisar quando faltar (km)',_rg.revisao_aviso_km,'number','','Ex: 1.000 → avisa quando faltarem 1.000 km para a revisão.')+
+    cfgFld('rg-doc','📄 Avisar vencimento de documento com (dias)',_rg.doc_aviso_dias,'number','','CRLV e seguro.')+
+    '<div class="cfg-err" id="rg-err"></div><button class="cfg-add" onclick="cfgSalvarRegras()">💾 Salvar regras</button>';
+  document.getElementById('cfg-sec').innerHTML=h;
+}
+async function cfgSalvarRegras(){
+  if(_cfgBusy) return; _cfgBusy=true;
+  var er=document.getElementById('rg-err'); er.textContent='';
+  try{
+    var j=await cfgCall('cfg_regras_salvar',{foto_saida_obrigatoria:_rg.foto_saida_obrigatoria,foto_retorno_obrigatoria:_rg.foto_retorno_obrigatoria,km_coerente:_rg.km_coerente,
+      alerta_uso_horas:cfV('rg-uso'),revisao_intervalo_km:cfV('rg-int'),revisao_aviso_km:cfV('rg-av'),doc_aviso_dias:cfV('rg-doc')});
+    if(j.ok){ CFG.regras=j.regras||CFG.regras; toast('✅ Regras salvas','ok'); pubCarregar(); cfgDesenharRegras(); }
+    else er.textContent=cfgMsgErro(j);
+  }catch(e){ er.textContent='Sem conexão. Nada foi alterado.'; }
+  _cfgBusy=false;
+}
+
+// ── REGISTRO DE ALTERAÇÕES ─────────────────────────────────────
+var NOMES_ACAO={CARRO_CRIADO:'Carro adicionado',CARRO_EDITADO:'Carro editado',CARRO_PLACA_ALTERADA:'Placa alterada',CARRO_ATIVADO:'Carro reativado',CARRO_DESATIVADO:'Carro desativado',
+  REVISAO_FEITA:'Revisão feita',VIAGEM_EDITADA:'Viagem corrigida',VIAGEM_CANCELADA:'Viagem cancelada',REGRAS_ALTERADAS:'Regras alteradas',INSTALAR:'Instalação'};
+async function cfgCarregarLog(){
+  var sec=document.getElementById('cfg-sec'); sec.innerHTML='<div class="loading">⏳ Carregando...</div>';
+  try{
+    var j=await cfgCall('cfg_log');
+    if(!j.ok){ sec.innerHTML='<div class="empty">'+cfEsc(cfgMsgErro(j))+'</div>'; return; }
+    var h='<div class="cfg-nota">As 80 últimas alterações feitas por este menu: quem, o quê e quando.</div>';
+    if(!j.itens.length) h+='<div class="empty">Nenhuma alteração ainda.</div>';
+    j.itens.forEach(function(l){
+      h+='<div class="cfg-card"><div class="cfg-top"><b>'+cfEsc(NOMES_ACAO[l.acao]||l.acao)+'</b><span class="cfg-lin">'+cfEsc(l.quando)+'</span></div>'+
+        '<div class="cfg-lin">'+cfEsc(l.alvo)+' · por <b>'+cfEsc(l.usuario)+'</b></div>'+(l.motivo?'<div class="cfg-lin">Motivo: '+cfEsc(l.motivo)+'</div>':'')+'</div>';
+    });
+    sec.innerHTML=h;
+  }catch(e){ sec.innerHTML='<div class="empty">❌ Sem conexão.</div>'; }
+}
+
 // ── INIT ───────────────────────────────────────────────────────
 carregar();
 motCarregarLista();
+cfgIniciar();
+pubCarregar();
 </script>
 <script>
 // ══ SERVICE WORKER + AUTO-ATUALIZAÇÃO SILENCIOSA ══
