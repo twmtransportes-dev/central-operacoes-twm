@@ -233,7 +233,7 @@ body{
       Central
     </button>
     <span class="ios-nav-title">Check List</span>
-    <button class="ios-nav-action" onclick="mostrarHistoricoGeral()">Histórico</button>
+    <span style="display:flex;gap:14px;align-items:center"><button class="ios-nav-action" id="btn-cfg-chk" style="display:none" onclick="abrirConfigChecklist()">⚙️ Config</button><button class="ios-nav-action" onclick="mostrarHistoricoGeral()">Histórico</button></span>
   </div>
   <div style="padding:12px 20px 0">
     <div class="ios-large-title">Caminhões</div>
@@ -1620,6 +1620,350 @@ if ('serviceWorker' in navigator) {
     <button id="valida-btn" onclick="fecharValida()">Entendi, vou preencher</button>
   </div>
 </div>
+
+
+<!-- ═══ Config do Checklist (só master) — embutida neste módulo ═══ -->
+<script>
+(function(){
+var CFG_CSS = "\n:host{--bg:#0A0A0F;--bg2:#0F0F18;--bg3:#13131E;--brd:rgba(255,255,255,.06);--brd2:rgba(255,255,255,.13);--tx:#F0EEF8;--mu:#7A7890;--blue2:#60A5FA;--green:#10B981;--red:#EF4444;--amber:#F59E0B}\n:host(.light){--bg:#F4F3FF;--bg2:#fff;--bg3:#fafafa;--brd:rgba(0,0,0,.07);--brd2:rgba(0,0,0,.13);--tx:#1A1A2E;--mu:#6B6880;--blue2:#1D4ED8}\n*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}\n.cfgwrap{font-family:'Barlow',system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}\n.hd{background:#111827;padding:0 14px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}\n.hd-title{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#fff}\n.hd-back{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.8);text-decoration:none}\n.tabs{display:flex;gap:6px;padding:10px 14px 0;max-width:820px;margin:0 auto;overflow-x:auto}\n.tab{flex:1;min-width:78px;padding:10px 6px;border:1.5px solid var(--brd2);border-radius:10px;background:transparent;color:var(--mu);font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;cursor:pointer}\n.tab.on{background:var(--blue2);border-color:var(--blue2);color:#fff}\n.content{padding:14px;max-width:820px;margin:0 auto}\n.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}\n.stat{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:12px 14px}\n.stat b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:30px;font-weight:900;line-height:1}\n.stat span{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;font-weight:700}\n.stat.bad b{color:var(--red)}.stat.good b{color:var(--green)}.stat.warn b{color:var(--amber)}\n.box{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:14px;margin-bottom:12px}\n.box h3{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}\n.box p{font-size:13px;color:var(--mu);line-height:1.45;margin-bottom:10px}\n.btn{display:inline-block;padding:11px 14px;border:none;border-radius:11px;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#fff;background:var(--blue2);cursor:pointer;margin:0 6px 6px 0;text-decoration:none}\n.btn.red{background:var(--red)}.btn.green{background:var(--green)}.btn.gray{background:transparent;border:1.5px solid var(--brd2);color:var(--mu)}\n.btn:disabled{opacity:.5}\n.inp{width:100%;background:var(--bg);border:1.5px solid var(--brd2);border-radius:10px;color:var(--tx);font-family:'Barlow',sans-serif;font-size:14px;padding:11px 12px;outline:none}\n.inp:focus{border-color:var(--blue2)}\n.lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--mu);display:block;margin:10px 0 4px}\n.item{background:var(--bg2);border:1px solid var(--brd2);border-left:4px solid var(--blue2);border-radius:12px;padding:11px 13px;margin-bottom:8px;cursor:pointer}\n.item.off{opacity:.6;border-left-color:var(--mu)}.item.bad{border-left-color:var(--red)}.item.canc{opacity:.55;border-left-color:var(--mu)}\n.item b{font-size:15px}.item small{display:block;color:var(--mu);font-size:12px;margin-top:2px}\n.chip{display:inline-block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;padding:2px 8px;border-radius:8px;margin:5px 5px 0 0;background:rgba(122,120,144,.2);color:var(--mu)}\n.chip.r{background:rgba(239,68,68,.15);color:var(--red)}.chip.g{background:rgba(16,185,129,.15);color:var(--green)}.chip.a{background:rgba(245,158,11,.18);color:var(--amber)}\n.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:300;align-items:flex-end;justify-content:center}\n.overlay.on{display:flex}\n.modal{background:var(--bg3);border-radius:20px 20px 0 0;padding:18px 16px 28px;width:100%;max-width:580px;max-height:92vh;overflow-y:auto;border-top:3px solid var(--blue2)}\n.modal h2{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--blue2);margin-bottom:8px;display:flex;justify-content:space-between}\n.modal h2 button{background:none;border:none;color:var(--mu);font-size:22px;cursor:pointer}\n.msg{font-size:13px;margin:8px 0;padding:9px 11px;border-radius:9px}\n.msg.err{background:rgba(239,68,68,.12);color:var(--red)}.msg.ok{background:rgba(16,185,129,.12);color:var(--green)}\n.log{font-size:12px;border-bottom:1px solid var(--brd);padding:7px 2px;line-height:1.4;word-break:break-word}\n.log b{font-size:11px}.log .t{color:var(--mu)}\n.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--bg3);border:1px solid var(--brd2);border-radius:12px;padding:10px 18px;font-size:13px;font-weight:600;z-index:400;transition:transform .25s;max-width:92vw}\n.toast.on{transform:translateX(-50%) translateY(0)}\n.toast.ok{border-color:rgba(16,185,129,.5);color:var(--green)}.toast.err{border-color:rgba(239,68,68,.5);color:var(--red)}\n.vazio{text-align:center;color:var(--mu);padding:30px 10px;font-size:14px}\n.irow{display:grid;grid-template-columns:1fr 62px 62px;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid var(--brd);font-size:13px}\n.irow input[type=checkbox]{width:20px;height:20px;justify-self:center}\n.resp{display:grid;grid-template-columns:1fr 84px;gap:6px;align-items:center;padding:4px 0;font-size:12px}\n.resp select{padding:6px;font-size:12px}\n.crit{display:flex;flex-wrap:wrap;gap:6px}.crit label{font-size:12px;border:1px solid var(--brd2);border-radius:9px;padding:6px 9px;display:flex;gap:6px;align-items:center}\n@media(min-width:700px){.overlay{align-items:center}.modal{border-radius:20px}.grid{grid-template-columns:repeat(4,1fr)}}\n";
+var CFG_HTML = "<div class=\"cfgwrap\"><div class=\"hd\"><a class=\"hd-back\" id=\"cfg-voltar\" style=\"cursor:pointer\">‹ Checklist</a><div class=\"hd-title\">⚙️ Config do Checklist</div><div style=\"width:70px\"></div></div><div id=\"app\"></div><div class=\"overlay\" id=\"ov\"><div class=\"modal\" id=\"md\"></div></div><div class=\"toast\" id=\"toast\"></div></div>";
+var host = null;
+
+var CFG_URL = SCRIPT_URL;   // mesmo script do Checklist
+var S = {aba:'painel', dados:null, painel:null, regs:[], regsBusca:'', regsSo:'', frotaBusca:'', log:[], carregando:false};
+
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+var R = null;   // raiz isolada (Shadow DOM): o CSS e os ids da Config não encostam no Checklist
+function $(id){ return R.getElementById(id); }
+function user(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
+function ehMaster(){ try{ return !!JSON.parse(localStorage.getItem('twm_permissoes')||'{}').admin_master; }catch(e){ return false; } }
+var _tt;
+function toast(m,t){ var e=$('toast'); e.textContent=m; e.className='toast on '+(t||''); clearTimeout(_tt); _tt=setTimeout(function(){ e.className='toast'; },3600); }
+
+// ── servidor (a permissão de verdade é conferida lá; aqui é só a tela) ──
+async function api(action, params){
+  var u=user(), q=new URLSearchParams();
+  q.set('action',action); q.set('email',u.email||''); q.set('token',u.sessionToken||''); q.set('_',Date.now());
+  Object.keys(params||{}).forEach(function(k){ if(params[k]!==null && params[k]!==undefined) q.set(k,params[k]); });
+  var j;
+  try{ var res=await fetch(CFG_URL+'?'+q.toString()); j=await res.json(); }
+  catch(e){ return {ok:false,msg:'Sem conexão com o servidor. Tente de novo.'}; }
+  if(j && (j.codigo==='SESSAO_INVALIDA' || j.codigo==='SEM_PERMISSAO')) negar(j.msg);
+  if(j && j.ok===undefined) return {ok:false,msg:'Resposta inesperada. O arquivo Config está instalado no Script do Checklist?'};
+  return j;
+}
+function negar(msg){
+  $('app').innerHTML='<div class="content"><div class="box"><h3>🔒 Acesso restrito</h3><p>'+esc(msg||'Este módulo é só do administrador master.')+'</p><a class="btn" href="index.html">Voltar</a></div></div>';
+  fechar();
+}
+
+// ── janelas ────────────────────────────────────────────────────
+function abrir(html){ $('md').innerHTML=html; $('ov').classList.add('on'); }
+function fechar(){ $('ov').classList.remove('on'); $('md').innerHTML=''; }
+
+// Formulário genérico. campos: [{id,label,tipo:'text'|'number'|'textarea'|'select'|'lista',valor,opcoes:[[valor,rotulo]],obrig,dica,lista:[]}]
+function formulario(titulo, texto, campos, rotulo, cor){
+  return new Promise(function(res){
+    var h='<h2>'+esc(titulo)+'<button data-x="1">×</button></h2>';
+    if(texto) h+='<p style="font-size:13px;color:var(--mu);line-height:1.45;margin-bottom:6px">'+texto+'</p>';
+    campos.forEach(function(c){
+      h+='<label class="lbl">'+esc(c.label)+(c.obrig?' *':'')+'</label>';
+      if(c.tipo==='textarea') h+='<textarea class="inp" id="f-'+c.id+'" rows="2">'+esc(c.valor||'')+'</textarea>';
+      else if(c.tipo==='select') h+='<select class="inp" id="f-'+c.id+'">'+c.opcoes.map(function(o){ return '<option value="'+esc(o[0])+'"'+(String(o[0])===String(c.valor)?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select>';
+      else h+='<input class="inp" id="f-'+c.id+'" type="'+(c.tipo==='number'?'number':'text')+'" value="'+esc(c.valor===undefined?'':c.valor)+'" autocomplete="off"'+(c.lista?' list="dl-'+c.id+'"':'')+'>'
+        +(c.lista?'<datalist id="dl-'+c.id+'">'+c.lista.map(function(x){ return '<option value="'+esc(x)+'">'; }).join('')+'</datalist>':'');
+      if(c.dica) h+='<div style="font-size:11px;color:var(--mu);margin-top:3px">'+esc(c.dica)+'</div>';
+    });
+    h+='<div class="msg err" id="f-err" style="display:none"></div><div style="margin-top:14px"><button class="btn gray" data-x="1">Cancelar</button><button class="btn '+(cor||'')+'" id="f-ok">'+esc(rotulo||'Salvar')+'</button></div>';
+    abrir(h);
+    var fim=function(v){ fechar(); res(v); };
+    Array.prototype.forEach.call($('md').querySelectorAll('[data-x]'),function(b){ b.onclick=function(){ fim(null); }; });
+    $('f-ok').onclick=function(){
+      var v={};
+      for(var i=0;i<campos.length;i++){
+        var c=campos[i], val=$('f-'+c.id).value.trim();
+        if(c.obrig && !val){ var er=$('f-err'); er.textContent='Preencha: '+c.label; er.style.display='block'; return; }
+        v[c.id]=val;
+      }
+      fim(v);
+    };
+  });
+}
+function confirmar(titulo, texto, rotulo, cor){
+  return new Promise(function(res){
+    abrir('<h2>'+esc(titulo)+'<button data-x="1">×</button></h2><p style="font-size:13px;color:var(--mu);line-height:1.45;margin-bottom:8px">'+texto+'</p>'
+      +'<div style="margin-top:14px"><button class="btn gray" data-x="1">Não</button><button class="btn '+(cor||'')+'" id="cf-ok">'+esc(rotulo||'Confirmar')+'</button></div>');
+    Array.prototype.forEach.call($('md').querySelectorAll('[data-x]'),function(b){ b.onclick=function(){ fechar(); res(false); }; });
+    $('cf-ok').onclick=function(){ fechar(); res(true); };
+  });
+}
+
+// ── abas ───────────────────────────────────────────────────────
+var ABAS=[['painel','Painel'],['frota','Frota'],['registros','Registros'],['itens','Itens'],['regras','Regras'],['log','Registro']];
+function render(){
+  $('app').innerHTML='<div class="tabs">'+ABAS.map(function(n){ return '<button class="tab '+(S.aba===n[0]?'on':'')+'" data-aba="'+n[0]+'">'+n[1]+'</button>'; }).join('')+'</div><div class="content" id="corpo"></div>';
+  Array.prototype.forEach.call(R.querySelectorAll('.tab'),function(b){ b.onclick=function(){ S.aba=b.dataset.aba; render(); carregarAba(); }; });
+  desenhar();
+}
+function desenhar(){
+  var c=$('corpo'); if(!c) return;
+  var f={painel:htmlPainel,frota:htmlFrota,registros:htmlRegistros,itens:htmlItens,regras:htmlRegras,log:htmlLog}[S.aba];
+  c.innerHTML=S.carregando?'<div class="vazio">Carregando…</div>':f();
+  ligar(c);
+}
+async function carregarAba(){
+  S.carregando=true; desenhar();
+  var r;
+  if(S.aba==='painel'){ r=await api('cfgchk_painel'); if(r.ok) S.painel=r; }
+  else if(S.aba==='registros'){ r=await api('cfgchk_registros',{q:S.regsBusca,so:S.regsSo}); if(r.ok) S.regs=r.registros;
+    if(r.ok && !S.dados){ var dd=await api('cfgchk_carregar'); if(dd.ok) S.dados=dd; } }
+  else if(S.aba==='log'){ r=await api('cfgchk_log'); if(r.ok) S.log=r.itens; }
+  else { r=await api('cfgchk_carregar'); if(r.ok) S.dados=r; }
+  S.carregando=false;
+  if(r && !r.ok && r.codigo!=='SESSAO_INVALIDA' && r.codigo!=='SEM_PERMISSAO'){ toast(r.msg||'Erro','err'); }
+  if($('corpo')) desenhar();
+}
+async function recarregarTudo(){ S.dados=null; await carregarAba(); }
+
+// ── PAINEL ─────────────────────────────────────────────────────
+function htmlPainel(){
+  var p=S.painel; if(!p) return '<div class="vazio">Sem dados.</div>';
+  var m=p.manutencao||{disponivel:false};
+  var h='<div class="grid"><div class="stat good"><b>'+p.checklists_hoje+'</b><span>Checklists hoje ('+p.veiculos_hoje+' de '+p.veiculos_ativos+' veículos)</span></div>'
+   +'<div class="stat"><b>'+p.checklists_mes+(p.mes_parcial?'+':'')+'</b><span>Checklists no mês'+(p.mes_parcial?' (parcial)':'')+'</span></div>'
+   +'<div class="stat '+(p.alertas_mes?'bad':'good')+'"><b>'+p.alertas_mes+'</b><span>Com alerta no mês</span></div>'
+   +'<div class="stat '+(p.sem_checklist.length?'bad':'good')+'"><b>'+(p.dias_regra?p.sem_checklist.length:'-')+'</b><span>Veículos sem checklist</span></div>';
+  if(m.disponivel) h+='<div class="stat '+(m.pendencias?'bad':'good')+'"><b>'+m.pendencias+'</b><span>Pendências (manutenção)</span></div>'
+   +'<div class="stat '+(m.abertos?'bad':'good')+'"><b>'+m.abertos+'</b><span>Pedidos de manutenção em aberto</span></div>'
+   +'<div class="stat"><b>'+m.do_checklist_abertos+'</b><span>Em aberto vindos do checklist</span></div>'
+   +'<div class="stat"><b>'+m.do_checklist_mes+'</b><span>Pedidos do checklist no mês</span></div>';
+  h+='</div>';
+  if(!m.disponivel) h+='<div class="box"><h3>Manutenção</h3><p>Não foi possível ler os números da Manutenção'+(m.erro?': '+esc(m.erro):'')+'.</p></div>';
+  else h+='<div class="box"><h3>Pedidos de manutenção por situação</h3>'
+   +'<span class="chip">Abertas '+m.por_status.aberta+'</span><span class="chip a">Andamento '+m.por_status.andando+'</span><span class="chip a">Ag. peça '+m.por_status.agpeca+'</span><span class="chip a">Externa '+m.por_status.externa+'</span><span class="chip g">Concluídas '+m.por_status.concl+'</span>'
+   +'<p style="margin-top:6px">Total de pedidos: '+m.total+'. Cancelados do checklist: '+p.cancelados+'. Checklists nos últimos 7 dias: '+p.checklists_7dias+'.</p></div>';
+  h+='<div class="box"><h3>Sem checklist'+(p.dias_regra?' há '+p.dias_regra+'+ dias':'')+'</h3>';
+  if(!p.dias_regra) h+='<p>Regra desligada (aba Regras).</p>';
+  else if(!p.sem_checklist.length) h+='<p>Todos os veículos ativos fizeram checklist no prazo.</p>';
+  else h+=p.sem_checklist.map(function(v){ return '<span class="chip a">'+esc(v.vp)+' · '+(v.dias===null?'nunca':v.dias+' d')+'</span>'; }).join('');
+  h+='</div><div class="box"><h3>Alertas dos últimos 7 dias</h3>';
+  if(!p.alertas_7dias.length) h+='<p>Nenhum.</p>';
+  else h+=p.alertas_7dias.map(function(a){ return '<div class="log"><b>'+esc(a.veiculo)+'</b> · '+esc(a.motorista)+' <span class="t">'+esc(a.data_hora)+'</span><br><span style="color:var(--red)">'+esc(a.alerta)+'</span></div>'; }).join('');
+  return h+'</div>';
+}
+
+// ── FROTA ──────────────────────────────────────────────────────
+function htmlFrota(){
+  var d=S.dados; if(!d) return '<div class="vazio">Sem dados.</div>';
+  var b=S.frotaBusca.toUpperCase();
+  var lista=d.frota.map(function(v,i){ return {v:v,i:i}; }).filter(function(x){ return !b||(x.v.vp+' '+x.v.placa+' '+x.v.carreta+' '+x.v.modelo).toUpperCase().indexOf(b)>=0; });
+  var h='<input class="inp" id="busca-f" placeholder="Buscar frota, placa ou carreta" value="'+esc(S.frotaBusca)+'" style="margin-bottom:8px"><button class="btn green" id="nova-f">+ Nova frota</button>';
+  if(!lista.length) return h+'<div class="vazio">Nada encontrado.</div>';
+  return h+lista.map(function(x){ var v=x.v;
+    return '<div class="item '+(v.inativo?'off':'')+'" data-fi="'+x.i+'"><b>'+esc(v.vp)+'</b> <small style="display:inline">'+esc(v.placa)+' · '+esc(v.marca)+' '+esc(v.modelo)+' '+esc(v.ano)+'</small>'
+      +'<div>'+(v.carreta&&v.carreta!=='-'?'<span class="chip g">Carreta '+esc(v.carreta)+'</span>':'<span class="chip">Sem carreta</span>')+(v.inativo?'<span class="chip r">Desativada</span>':'')+'</div></div>'; }).join('');
+}
+function ligarFrota(c){
+  var bf=$('busca-f'); if(bf) bf.oninput=function(){ S.frotaBusca=bf.value; var pos=bf.selectionStart; desenhar(); var n=$('busca-f'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} } };
+  var nf=$('nova-f'); if(nf) nf.onclick=function(){ editarFrota(null); };
+  Array.prototype.forEach.call(c.querySelectorAll('[data-fi]'),function(el){ el.onclick=function(){ menuFrota(+el.dataset.fi); }; });
+}
+function menuFrota(i){
+  var v=S.dados.frota[i];
+  abrir('<h2>'+esc(v.vp)+'<button data-x="1">×</button></h2><p style="font-size:13px;color:var(--mu);margin-bottom:10px">'+esc(v.placa)+' · carreta atual: <b>'+esc(v.carreta||'-')+'</b></p>'
+    +'<button class="btn" id="m-car">Trocar carreta</button><button class="btn gray" id="m-ed">Editar dados</button>'
+    +'<button class="btn '+(v.inativo?'green':'red')+'" id="m-at">'+(v.inativo?'Reativar':'Desativar')+'</button>');
+  $('md').querySelector('[data-x]').onclick=fechar;
+  $('m-car').onclick=function(){ trocarCarreta(i); };
+  $('m-ed').onclick=function(){ editarFrota(i); };
+  $('m-at').onclick=function(){ ativarFrota(i); };
+}
+async function trocarCarreta(i){
+  var v=S.dados.frota[i], atuais=(v.carreta&&v.carreta!=='-')?v.carreta.split('/').map(function(x){ x=x.trim().toUpperCase(); return /^\d+$/.test(x)?'RB-'+x:x; }):[];
+  var lista=S.dados.carretas.map(function(c){ return c.codigo; });
+  var info=S.dados.carretas.filter(function(c){ return c.em.length; }).map(function(c){ return c.codigo+' → '+c.em.join(', '); }).join(' · ');
+  var r=await formulario('Trocar carreta de '+v.vp,'Escolha ou digite a carreta (deixe vazio para tirar). Se ela estiver em outro cavalo, o sistema pergunta antes de mover.<br><small>'+esc(info)+'</small>',
+    [{id:'c1',label:'Carreta 1',valor:atuais[0]||'',lista:lista},{id:'c2',label:'Carreta 2 (se tiver)',valor:atuais[1]||'',lista:lista},{id:'motivo',label:'Motivo (opcional)',valor:''}],'Trocar');
+  if(!r) return;
+  var cars=[r.c1,r.c2].filter(function(x){ return x; }).map(function(x){ return x.toUpperCase(); }).join('/')||'-';
+  var res=await api('cfgchk_carreta_trocar',{vp:v.vp,carretas:cars,motivo:r.motivo});
+  if(!res.ok && res.codigo==='CONFLITO'){
+    var ok=await confirmar('Carreta em outro cavalo',esc(res.msg),'Mover mesmo assim','red');
+    if(!ok) return;
+    res=await api('cfgchk_carreta_trocar',{vp:v.vp,carretas:cars,motivo:r.motivo,mover:'SIM'});
+  }
+  toast(res.msg||'Erro',res.ok?'ok':'err'); if(res.ok) recarregarTudo();
+}
+async function editarFrota(i){
+  var v=i===null?{vp:'',placa:'',carreta:'-',marca:'',ano:'',modelo:''}:S.dados.frota[i];
+  var r=await formulario(i===null?'Nova frota':'Editar '+v.vp,'',[
+    {id:'vp',label:'Número da frota',valor:v.vp,obrig:true,dica:'Ex.: VP-183 ou VPL-185'},
+    {id:'placa',label:'Placa',valor:v.placa},{id:'marca',label:'Marca',valor:v.marca},{id:'modelo',label:'Modelo',valor:v.modelo},{id:'ano',label:'Ano',valor:v.ano},
+    {id:'carreta',label:'Carreta',valor:v.carreta,dica:'Ex.: RB-98 ou RB-98/99. Use - se não tem.',lista:S.dados.carretas.map(function(c){ return c.codigo; })}],'Salvar','green');
+  if(!r) return;
+  var p={vp:r.vp,placa:r.placa,marca:r.marca,modelo:r.modelo,ano:r.ano,carreta:r.carreta||'-'}; if(i!==null) p.vp_original=v.vp;
+  var res=await api('cfgchk_frota_salvar',p);
+  toast(res.msg||'Erro',res.ok?'ok':'err'); if(res.ok) recarregarTudo();
+}
+async function ativarFrota(i){
+  var v=S.dados.frota[i];
+  if(v.inativo){ var r1=await api('cfgchk_frota_ativo',{vp:v.vp,inativo:'NAO'}); toast(r1.msg||'Erro',r1.ok?'ok':'err'); if(r1.ok) recarregarTudo(); return; }
+  var r=await formulario('Desativar '+v.vp,'Ela some da lista do motorista no checklist. Nada é apagado e dá para reativar.',[{id:'motivo',label:'Motivo',obrig:true,valor:''}],'Desativar','red');
+  if(!r) return;
+  var res=await api('cfgchk_frota_ativo',{vp:v.vp,inativo:'SIM',motivo:r.motivo});
+  toast(res.msg||'Erro',res.ok?'ok':'err'); if(res.ok) recarregarTudo();
+}
+
+// ── REGISTROS ──────────────────────────────────────────────────
+function htmlRegistros(){
+  var h='<input class="inp" id="busca-r" placeholder="Buscar veículo, motorista ou código" value="'+esc(S.regsBusca)+'" style="margin-bottom:8px">'
+   +'<select class="inp" id="so-r" style="margin-bottom:10px"><option value="">Todos</option><option value="alerta"'+(S.regsSo==='alerta'?' selected':'')+'>Só com alerta</option><option value="cancelado"'+(S.regsSo==='cancelado'?' selected':'')+'>Só cancelados</option></select>';
+  if(!S.regs.length) return h+'<div class="vazio">Nenhum registro.</div>';
+  return h+S.regs.map(function(r,i){
+    return '<div class="item '+(r.cancelado?'canc':(r.alerta?'bad':''))+'" data-ri="'+i+'"><b>'+esc(r.veiculo)+'</b> <small style="display:inline">'+esc(r.data_hora)+' · '+esc(r.motorista)+' · km '+esc(r.km)+'</small>'
+     +'<div>'+(r.cancelado?'<span class="chip">Cancelado</span>':'')+(r.nao?'<span class="chip a">'+r.nao+' com NÃO</span>':'')+(r.alerta?'<span class="chip r">'+esc(r.alerta)+'</span>':'')+(r.editado_em?'<span class="chip g">Corrigido</span>':'')+'</div></div>'; }).join('');
+}
+function ligarRegistros(c){
+  var b=$('busca-r'); if(b){ b.onkeydown=function(e){ if(e.key==='Enter'){ S.regsBusca=b.value.trim(); carregarAba(); } }; b.onchange=function(){ S.regsBusca=b.value.trim(); carregarAba(); }; }
+  var s=$('so-r'); if(s) s.onchange=function(){ S.regsSo=s.value; carregarAba(); };
+  Array.prototype.forEach.call(c.querySelectorAll('[data-ri]'),function(el){ el.onclick=function(){ abrirRegistro(+el.dataset.ri); }; });
+}
+function abrirRegistro(i){
+  var r=S.regs[i], d=S.dados;
+  var nomes={}; if(d) d.itens.forEach(function(it){ nomes[it.id]=it.texto; });
+  var ids=Object.keys(r.respostas);
+  var h='<h2>'+esc(r.id)+'<button data-x="1">×</button></h2><p style="font-size:12px;color:var(--mu)">'+esc(r.data_hora)+' · '+esc(r.email)+'</p>';
+  if(r.alerta) h+='<div class="msg err">'+esc(r.alerta)+'</div>';
+  if(r.os) h+='<div class="msg ok">Pedido de manutenção gerado: <b>'+esc(r.os)+'</b><br><small>Corrigir a solicitação aqui não muda o pedido. Edite o pedido no módulo Manutenção.</small></div>';
+  if(r.cancelado) h+='<div class="msg err">Cancelado por '+esc(r.cancelado_por)+' em '+esc(r.cancelado_em)+': '+esc(r.cancelado_motivo)+'</div>';
+  if(!r.cancelado){
+    h+=[['veiculo','Veículo',r.veiculo],['carreta_reserva','Carreta reserva',r.carreta_reserva],['placa','Placa',r.placa],['motorista','Motorista',r.motorista],['km','KM',r.km]]
+      .map(function(c){ return '<label class="lbl">'+c[1]+'</label><input class="inp" id="e-'+c[0]+'" value="'+esc(c[2])+'">'; }).join('');
+    h+='<label class="lbl">Justificativa</label><textarea class="inp" id="e-justificativa" rows="2">'+esc(r.justificativa)+'</textarea>'
+      +'<label class="lbl">Solicitação de manutenção</label><textarea class="inp" id="e-solicitacao" rows="2">'+esc(r.solicitacao)+'</textarea>'
+      +'<label class="lbl">Respostas (toque para corrigir)</label>'
+      +ids.map(function(id){ var v=r.respostas[id]; return '<div class="resp"><span>'+esc(nomes[id]||id)+'</span><select class="inp" data-resp="'+esc(id)+'">'
+        +['Sim','Não','N/A'].map(function(o){ return '<option'+(o===v?' selected':'')+'>'+o+'</option>'; }).join('')+(['Sim','Não','N/A'].indexOf(v)<0?'<option selected>'+esc(v)+'</option>':'')+'</select></div>'; }).join('')
+      +'<label class="lbl">Motivo da correção *</label><input class="inp" id="e-motivo" placeholder="Ex.: digitou o KM errado">'
+      +'<div class="msg err" id="e-err" style="display:none"></div>'
+      +'<div style="margin-top:14px"><button class="btn green" id="e-salvar">Salvar correção</button><button class="btn red" id="e-cancelar">Cancelar registro</button></div>';
+  } else {
+    h+='<div style="margin-top:14px"><button class="btn green" id="e-restaurar">Restaurar registro</button></div>';
+  }
+  abrir(h);
+  $('md').querySelector('[data-x]').onclick=fechar;
+  var sv=$('e-salvar'); if(sv) sv.onclick=async function(){
+    var motivo=$('e-motivo').value.trim(), er=$('e-err');
+    if(!motivo){ er.textContent='Escreva o motivo da correção.'; er.style.display='block'; return; }
+    var campos={veiculo:$('e-veiculo').value,carreta_reserva:$('e-carreta_reserva').value,placa:$('e-placa').value,motorista:$('e-motorista').value,km:$('e-km').value,
+                justificativa:$('e-justificativa').value,solicitacao:$('e-solicitacao').value,respostas:{}};
+    Array.prototype.forEach.call($('md').querySelectorAll('[data-resp]'),function(s){ campos.respostas[s.dataset.resp]=s.value; });
+    var res=await api('cfgchk_registro_editar',{id:r.id,campos:JSON.stringify(campos),motivo:motivo});
+    if(res.ok){ fechar(); toast(res.msg,'ok'); carregarAba(); } else { er.textContent=res.msg||'Erro'; er.style.display='block'; }
+  };
+  var ca=$('e-cancelar'); if(ca) ca.onclick=async function(){
+    var m=await formulario('Cancelar '+r.id,'O registro continua na planilha (cinza), mas some do histórico do motorista. Dá para restaurar.',[{id:'motivo',label:'Motivo',obrig:true,valor:''}],'Cancelar registro','red');
+    if(!m) return;
+    var res=await api('cfgchk_registro_cancelar',{id:r.id,motivo:m.motivo}); toast(res.msg||'Erro',res.ok?'ok':'err'); if(res.ok) carregarAba();
+  };
+  var rs=$('e-restaurar'); if(rs) rs.onclick=async function(){
+    var res=await api('cfgchk_registro_restaurar',{id:r.id}); fechar(); toast(res.msg||'Erro',res.ok?'ok':'err'); if(res.ok) carregarAba();
+  };
+}
+
+// ── ITENS ──────────────────────────────────────────────────────
+function htmlItens(){
+  var d=S.dados; if(!d) return '<div class="vazio">Sem dados.</div>';
+  var h='<div class="box"><h3>Itens do checklist</h3><p>Mude o texto, desative ou deixe opcional. Desativado não aparece para o motorista e vai para a planilha como N/A. Os itens novos exigem mudança na planilha, por isso não se criam aqui. O ajuste chega ao celular do motorista na próxima vez que ele abrir o checklist com internet.</p>'
+    +'<div class="irow" style="font-weight:700;font-size:11px;color:var(--mu)"><span>TEXTO</span><span style="text-align:center">ATIVO</span><span style="text-align:center">OBRIG.</span></div>';
+  h+=d.itens.map(function(it,i){ return '<div class="irow"><input class="inp" data-it="'+i+'" data-k="texto" value="'+esc(it.texto)+'" style="padding:8px"><input type="checkbox" data-it="'+i+'" data-k="ativo"'+(it.ativo?' checked':'')+'><input type="checkbox" data-it="'+i+'" data-k="obrigatorio"'+(it.obrigatorio?' checked':'')+'></div>'; }).join('');
+  return h+'<label class="lbl">Motivo (opcional)</label><input class="inp" id="it-motivo"><div style="margin-top:12px"><button class="btn green" id="it-salvar">Salvar itens</button></div></div>';
+}
+function ligarItens(){
+  var b=$('it-salvar'); if(!b) return;
+  b.onclick=async function(){
+    var itens=S.dados.itens.map(function(it){ return {id:it.id,texto:it.texto,ativo:it.ativo,obrigatorio:it.obrigatorio}; });
+    Array.prototype.forEach.call(R.querySelectorAll('[data-it]'),function(el){
+      var i=+el.dataset.it, k=el.dataset.k; itens[i][k]=el.type==='checkbox'?el.checked:el.value;
+    });
+    var res=await api('cfgchk_itens_salvar',{itens:JSON.stringify(itens),motivo:$('it-motivo').value});
+    toast(res.msg||'Erro',res.ok?'ok':'err'); if(res.ok) recarregarTudo();
+  };
+}
+
+// ── REGRAS ─────────────────────────────────────────────────────
+function htmlRegras(){
+  var d=S.dados; if(!d) return '<div class="vazio">Sem dados.</div>';
+  var r=d.regras, crit=String(r.itens_criticos||'').split(',');
+  var h='<div class="box"><h3>Regras e limites de alerta</h3><p>Valem para os próximos checklists. O alerta aparece na planilha (coluna ALERTA, linha vermelha) e no Painel desta tela. Não bloqueia o motorista.</p>'
+   +'<label class="lbl">KM menor que o último do mesmo veículo</label><select class="inp" id="r-km_coerente"><option value="AVISAR"'+(r.km_coerente==='AVISAR'?' selected':'')+'>Avisar</option><option value="NAO"'+(r.km_coerente==='NAO'?' selected':'')+'>Não avisar</option></select>'
+   +'<label class="lbl">Salto de KM acima de (0 = desligado)</label><input class="inp" type="number" id="r-km_salto_max" value="'+esc(r.km_salto_max)+'">'
+   +'<label class="lbl">Alertar com tantos itens "Não" (0 = desligado)</label><input class="inp" type="number" id="r-nao_limite" value="'+esc(r.nao_limite)+'">'
+   +'<label class="lbl">Dias sem checklist para entrar no Painel (0 = desligado)</label><input class="inp" type="number" id="r-dias_sem_checklist" value="'+esc(r.dias_sem_checklist)+'">'
+   +'<label class="lbl">Itens críticos (um "Não" nestes já gera alerta)</label><div class="crit">'
+   +d.itens.map(function(it){ return '<label><input type="checkbox" data-crit="'+esc(it.id)+'"'+(crit.indexOf(it.id)>=0?' checked':'')+'>'+esc(it.texto.split(' (')[0])+'</label>'; }).join('')+'</div>'
+   +'<label class="lbl">Motivo (opcional)</label><input class="inp" id="r-motivo"><div style="margin-top:12px"><button class="btn green" id="r-salvar">Salvar regras</button></div></div>';
+  return h;
+}
+function ligarRegras(){
+  var b=$('r-salvar'); if(!b) return;
+  b.onclick=async function(){
+    var crit=[]; Array.prototype.forEach.call(R.querySelectorAll('[data-crit]'),function(c){ if(c.checked) crit.push(c.dataset.crit); });
+    var regras={km_coerente:$('r-km_coerente').value,km_salto_max:$('r-km_salto_max').value,nao_limite:$('r-nao_limite').value,dias_sem_checklist:$('r-dias_sem_checklist').value,itens_criticos:crit.join(',')};
+    var res=await api('cfgchk_regras_salvar',{regras:JSON.stringify(regras),motivo:$('r-motivo').value});
+    toast(res.msg||'Erro',res.ok?'ok':'err'); if(res.ok) recarregarTudo();
+  };
+}
+
+// ── REGISTRO DE ALTERAÇÕES ─────────────────────────────────────
+function htmlLog(){
+  if(!S.log.length) return '<div class="vazio">Nada registrado ainda.</div>';
+  return '<div class="box"><h3>Quem mudou o quê</h3>'+S.log.map(function(l){
+    return '<div class="log"><b>'+esc(l.acao)+'</b> · '+esc(l.alvo)+' <span class="t">'+esc(l.quando)+' · '+esc(l.usuario)+'</span>'
+      +(l.antes||l.depois?'<br><span class="t">antes:</span> '+esc(l.antes)+'<br><span class="t">depois:</span> '+esc(l.depois):'')+(l.motivo?'<br><span class="t">motivo:</span> '+esc(l.motivo):'')+'</div>'; }).join('')+'</div>';
+}
+
+function ligar(c){
+  if(S.aba==='frota') ligarFrota(c);
+  else if(S.aba==='registros') ligarRegistros(c);
+  else if(S.aba==='itens') ligarItens();
+  else if(S.aba==='regras') ligarRegras();
+}
+
+// ── início ─────────────────────────────────────────────────────
+function iniciar(){
+  if(!user().email || !user().sessionToken){ negar('Entre no aplicativo com o seu usuário primeiro.'); return; }
+  if(!ehMaster()){ negar('Somente o administrador master pode configurar o Checklist.'); return; }
+  render(); carregarAba();
+}
+
+function claro(){ var p=localStorage.getItem('twm_tema')||'auto'; var h=new Date().getHours(); return p==='claro'||(p!=='escuro'&&h>=6&&h<18); }
+function montar(){
+  if(host) return;
+  host = document.createElement('div');
+  host.id = 'cfgchk-host';
+  host.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:9000;display:none;overflow:auto;background:#0A0A0F';
+  if(claro()) host.classList.add('light');
+  R = host.attachShadow({mode:'open'});
+  R.innerHTML = '<style>'+CFG_CSS+'</style>'+CFG_HTML;
+  document.body.appendChild(host);
+  $('ov').addEventListener('click',function(e){ if(e.target===$('ov')) fechar(); });
+  $('cfg-voltar').onclick = function(){ fechar(); host.style.display='none'; document.body.style.overflow=''; };
+}
+window.abrirConfigChecklist = function(){
+  try{
+    montar();
+    host.style.display = 'block'; document.body.style.overflow = 'hidden';
+    iniciar();
+  }catch(e){ try{ if(host) host.style.display='none'; document.body.style.overflow=''; }catch(x){} }
+};
+// O botão ⚙️ só aparece para o master. O servidor confere de novo a cada pedido.
+try{
+  var b = document.getElementById('btn-cfg-chk');
+  if(b && ehMaster()) b.style.display = '';
+}catch(e){}
+})();
+</script>
 
 </body>
 </html>
