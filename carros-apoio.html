@@ -38,6 +38,8 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .carro-status.s-disp{background:rgba(16,185,129,.12);color:var(--green)}
 .carro-status.s-uso{background:rgba(239,68,68,.12);color:var(--red)}
 .carro-modelo{font-size:12px;color:var(--mu);margin-bottom:4px}
+.carro-km{font-size:13px;font-weight:700;color:var(--tx);margin:2px 0 4px}
+.carro-km span{color:var(--mu);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
 .carro-detalhe{font-size:11px;color:var(--tx);line-height:1.5;margin-top:6px;padding-top:6px;border-top:1px solid var(--brd)}
 .carro-hint{font-size:11px;color:var(--mu);margin-top:4px}
 
@@ -362,9 +364,18 @@ function render(){
     return '<div class="carro-card '+cls+'" data-placa="'+c.placa+'" onclick="abrirCarro(\''+c.placa+'\')">'+
       '<div class="carro-topo"><div class="carro-placa">🚗 '+c.placa+'</div>'+statusHtml+'</div>'+
       '<div class="carro-modelo">'+c.modelo+(c.cor?' · '+c.cor:'')+(c.ano?' · '+c.ano:'')+'</div>'+
+      ultimoKmHtml(c,emUso)+
       detalhe+avisoPreventiva(c.placa,true)+badgesCarro(infoPub(c.placa),true)+
     '</div>';
   }).join('');
+}
+
+// Último KM conhecido do carro (do servidor; se o script for antigo, usa o KM da saída em andamento)
+function ultimoKmHtml(c,emUso){
+  var info=infoPub(c.placa), km=info&&info.km_atual?parseInt(info.km_atual,10):0;
+  if(!km && emUso){ km=parseInt(String(emUso.km_saida||'').replace(/\D/g,''),10)||0; }
+  if(!km) return '';
+  return '<div class="carro-km"><span>Último KM</span> '+cfNum(km)+' km</div>';
 }
 
 // ── ABRIR CARRO ────────────────────────────────────────────────
