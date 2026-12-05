@@ -238,6 +238,7 @@ body{
   <div style="padding:12px 20px 0">
     <div class="ios-large-title">Caminhões</div>
   </div>
+  <div id="resumo-op" style="display:none;margin:8px 16px 0;background:var(--ios-bg2);border-radius:var(--ios-radius);padding:12px 14px"></div>
   <div class="ios-search-wrap">
     <div class="ios-search">
       <span style="color:var(--ios-gray);font-size:15px">🔍</span>
@@ -433,6 +434,36 @@ function aplicarConfigItens(itens) {
           try { localStorage.setItem('twm_cl_itens_cfg', JSON.stringify(j.itens)); } catch(e) {}
           aplicarConfigItens(j.itens);
         }
+      }).catch(function(){});
+  } catch(e) {}
+})();
+
+// ── Resumo da operação (todos veem; só números) ──
+function desenharResumoOp(r) {
+  try {
+    var el = document.getElementById('resumo-op');
+    if (!el || !r || !r.ok) return;
+    var n = function(v, cor, rot) { return '<div style="flex:1;min-width:70px;text-align:center"><div style="font-size:24px;font-weight:700;color:' + cor + '">' + v + '</div><div style="font-size:11px;color:var(--ios-label2)">' + rot + '</div></div>'; };
+    var g = 'var(--ios-green)', o = 'var(--ios-orange)', L = 'var(--ios-label)';
+    var h = '<div style="font-size:12px;font-weight:600;color:var(--ios-label2);margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">Resumo da operação</div><div style="display:flex;flex-wrap:wrap;gap:8px">';
+    h += n(r.hoje, g, 'Checklists hoje<br>(' + r.veiculos_hoje + ' de ' + r.veiculos_ativos + ' veíc.)');
+    h += n(r.mes + (r.mes_parcial ? '+' : ''), L, 'No mês');
+    if (r.regra_sem) h += n(r.sem_checklist, r.sem_checklist ? o : g, 'Sem checklist<br>há ' + r.regra_sem + '+ dias');
+    if (r.manut) {
+      h += n(r.manut.pendencias, r.manut.pendencias ? o : g, 'Pendências');
+      h += n(r.manut.abertos, r.manut.abertos ? o : g, 'Pedidos de<br>manutenção abertos');
+    }
+    el.innerHTML = h + '</div>';
+    el.style.display = 'block';
+  } catch (e) {}
+}
+(function(){
+  try { desenharResumoOp(JSON.parse(localStorage.getItem('twm_cl_resumo') || 'null')); } catch(e) {}
+  try {
+    fetch(SCRIPT_URL + '?action=cfgchk_resumo&_=' + Date.now())
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j && j.ok) { try { localStorage.setItem('twm_cl_resumo', JSON.stringify(j)); } catch(e) {} desenharResumoOp(j); }
       }).catch(function(){});
   } catch(e) {}
 })();
