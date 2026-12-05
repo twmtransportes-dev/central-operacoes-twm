@@ -118,6 +118,11 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .alerta-box{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.4);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:12px;line-height:1.6;color:var(--tx)}
 .alerta-box b{color:var(--go)}
 .alerta-box .vm{color:var(--red);font-weight:700}
+.aviso-prev{background:rgba(245,158,11,.14);border:1.5px solid rgba(245,158,11,.6);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:13px;line-height:1.5;color:var(--tx)}
+.aviso-prev.sm{margin:8px 0 0;font-size:12px;padding:7px 10px;border-radius:10px}
+.aviso-prev b{color:var(--go)}
+.aviso-prev.vm{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.6)}
+.aviso-prev.vm b{color:var(--red)}
 .badge{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:7px;margin:4px 4px 0 0}
 .b-ok{background:rgba(16,185,129,.12);color:var(--green)}
 .b-av{background:rgba(245,158,11,.14);color:var(--go)}
@@ -183,6 +188,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 <div class="overlay" id="modal-saida">
   <div class="modal">
     <div class="modal-title"><span id="ms-titulo">Registrar Saída</span><button class="modal-x" onclick="fecharModal('modal-saida')">✕</button></div>
+    <div id="ms-aviso-prev"></div>
     <div class="fld">
       <label class="lbl">Motorista *</label>
       <div class="busca-wrap">
@@ -221,6 +227,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 <div class="overlay" id="modal-retorno">
   <div class="modal">
     <div class="modal-title"><span id="mr-titulo">Registrar Retorno</span><button class="modal-x" onclick="fecharModal('modal-retorno')">✕</button></div>
+    <div id="mr-aviso-prev"></div>
     <div id="mr-info" style="margin-bottom:12px;font-size:12px;color:var(--mu);line-height:1.6"></div>
     <div class="fld"><label class="lbl">KM de Retorno *</label><input class="inp" id="mr-km" type="number" placeholder="Ex: 45380"></div>
     <div class="fld">
@@ -355,7 +362,7 @@ function render(){
     return '<div class="carro-card '+cls+'" data-placa="'+c.placa+'" onclick="abrirCarro(\''+c.placa+'\')">'+
       '<div class="carro-topo"><div class="carro-placa">🚗 '+c.placa+'</div>'+statusHtml+'</div>'+
       '<div class="carro-modelo">'+c.modelo+(c.cor?' · '+c.cor:'')+(c.ano?' · '+c.ano:'')+'</div>'+
-      detalhe+badgesCarro(infoPub(c.placa))+
+      detalhe+avisoPreventiva(c.placa,true)+badgesCarro(infoPub(c.placa),true)+
     '</div>';
   }).join('');
 }
@@ -371,8 +378,20 @@ function abrirCarro(placa){
 }
 
 // ── FORM SAÍDA ─────────────────────────────────────────────────
+// Aviso de preventiva na saída: amarelo (perto) ou vermelho (vencida). Só avisa; não impede a saída.
+function avisoPreventiva(placa, compacto){
+  try{
+    var info=infoPub(placa); if(!info) return '';
+    var r=info.revisao||{}, sm=compacto?' sm':'';
+    if(r.estado==='PROXIMA') return '<div class="aviso-prev'+sm+'"><b>🔧 Preventiva em '+cfNum(r.restante_km)+' km</b><br>Direcionar o carro à <b>concessionária</b> para a preventiva.</div>';
+    if(r.estado==='VENCIDA') return '<div class="aviso-prev vm'+sm+'"><b>🔧 Preventiva vencida ('+cfNum(-r.restante_km)+' km)</b><br>Direcionar o carro à <b>concessionária</b> para a preventiva.</div>';
+  }catch(e){}
+  return '';
+}
+
 function abrirSaida(carro){
   document.getElementById('ms-titulo').textContent='🚗 '+carro.placa+' — Saída';
+  document.getElementById('ms-aviso-prev').innerHTML=avisoPreventiva(carro.placa);
   document.getElementById('ms-motorista').value='';
   motLimpar(true);
   motCarregarLista();   // atualiza a lista de nomes da planilha
@@ -439,6 +458,7 @@ async function confirmarSaida(){
 // ── FORM RETORNO ───────────────────────────────────────────────
 function abrirRetorno(carro, reg){
   document.getElementById('mr-titulo').textContent='🔴 '+carro.placa+' — Retorno';
+  document.getElementById('mr-aviso-prev').innerHTML=avisoPreventiva(carro.placa);
   document.getElementById('mr-info').innerHTML=
     '👤 '+reg.motorista+' &nbsp;·&nbsp; 📍 '+reg.local+'<br>🕐 Saída: '+reg.data_saida+' &nbsp;·&nbsp; KM: '+reg.km_saida;
   document.getElementById('mr-km').value='';
@@ -779,10 +799,11 @@ function infoPub(placa){
   for(var i=0;i<PUB.carros.length;i++){ if(String(PUB.carros[i].placa).toUpperCase().replace(/[^A-Z0-9]/g,'')===k) return PUB.carros[i]; }
   return null;
 }
-function badgesCarro(info){
+function badgesCarro(info, semRevisao){
   if(!info) return '';
   var h='', r=info.revisao||{};
-  if(r.estado==='VENCIDA') h+='<span class="badge b-vm">🔧 Revisão vencida ('+cfNum(-r.restante_km)+' km)</span>';
+  if(semRevisao){}
+  else if(r.estado==='VENCIDA') h+='<span class="badge b-vm">🔧 Revisão vencida ('+cfNum(-r.restante_km)+' km)</span>';
   else if(r.estado==='PROXIMA') h+='<span class="badge b-av">🔧 Revisão em '+cfNum(r.restante_km)+' km</span>';
   (info.docs||[]).forEach(function(d){
     if(d.estado==='VENCIDO') h+='<span class="badge b-vm">📄 '+cfEsc(d.tipo)+' vencido</span>';
