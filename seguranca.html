@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111827">
+<title>TWM — Segurança e Credenciais</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+(function(){var p=localStorage.getItem('twm_tema')||'auto';var h=new Date().getHours();var claro=p==='claro'||(p!=='escuro'&&h>=6&&h<18);if(claro)document.documentElement.classList.add('light');}());
+</script>
+<style>
+:root{--bg:#0A0A0F;--bg2:#0F0F18;--bg3:#13131E;--brd:rgba(255,255,255,.06);--brd2:rgba(255,255,255,.13);--tx:#F0EEF8;--mu:#7A7890;--blue:#1F2937;--blue2:#60A5FA;--green:#10B981;--red:#EF4444;--amber:#F59E0B}
+.light{--bg:#F4F3FF;--bg2:#fff;--bg3:#fafafa;--brd:rgba(0,0,0,.07);--brd2:rgba(0,0,0,.13);--tx:#1A1A2E;--mu:#6B6880;--blue2:#1D4ED8}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.hd{background:#111827;padding:0 14px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.hd-title{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#fff}
+.hd-back{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.8);text-decoration:none}
+.tabs{display:flex;gap:6px;padding:10px 14px 0;max-width:760px;margin:0 auto;overflow-x:auto}
+.tab{flex:1;min-width:84px;padding:10px 6px;border:1.5px solid var(--brd2);border-radius:10px;background:transparent;color:var(--mu);font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;cursor:pointer}
+.tab.on{background:var(--blue2);border-color:var(--blue2);color:#fff}
+.content{padding:14px;max-width:760px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+.stat{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:30px;font-weight:900;line-height:1}
+.stat span{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.stat.bad b{color:var(--red)}.stat.good b{color:var(--green)}.stat.warn b{color:var(--amber)}
+.box{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:14px;margin-bottom:12px}
+.box h3{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.box p{font-size:13px;color:var(--mu);line-height:1.45;margin-bottom:10px}
+.btn{display:inline-block;padding:11px 14px;border:none;border-radius:11px;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#fff;background:var(--blue2);cursor:pointer;margin:0 6px 8px 0}
+.btn.red{background:var(--red)}.btn.green{background:var(--green)}.btn.gray{background:transparent;border:1.5px solid var(--brd2);color:var(--mu)}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.inp{width:100%;background:var(--bg);border:1.5px solid var(--brd2);border-radius:10px;color:var(--tx);font-family:'Barlow',sans-serif;font-size:14px;padding:11px 12px;outline:none}
+.inp:focus{border-color:var(--blue2)}
+.lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--mu);display:block;margin:10px 0 4px}
+.user{background:var(--bg2);border:1px solid var(--brd2);border-left:4px solid var(--blue2);border-radius:12px;padding:11px 13px;margin-bottom:8px;cursor:pointer}
+.user.off{opacity:.6;border-left-color:var(--mu)}
+.user b{font-size:15px}.user small{display:block;color:var(--mu);font-size:12px;margin-top:2px;word-break:break-all}
+.chip{display:inline-block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;padding:2px 8px;border-radius:8px;margin:5px 5px 0 0;background:rgba(122,120,144,.2);color:var(--mu)}
+.chip.r{background:rgba(239,68,68,.15);color:var(--red)}.chip.g{background:rgba(16,185,129,.15);color:var(--green)}.chip.a{background:rgba(245,158,11,.18);color:var(--amber)}
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:300;align-items:flex-end;justify-content:center}
+.overlay.on{display:flex}
+.modal{background:var(--bg3);border-radius:20px 20px 0 0;padding:18px 16px 28px;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-top:3px solid var(--blue2)}
+.modal h2{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--blue2);margin-bottom:8px;display:flex;justify-content:space-between}
+.modal h2 button{background:none;border:none;color:var(--mu);font-size:22px;cursor:pointer}
+.perms{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.perm{display:flex;gap:8px;align-items:center;font-size:12px;padding:7px 9px;border:1px solid var(--brd2);border-radius:9px;background:var(--bg)}
+.perm input{width:18px;height:18px}
+.secret{font-family:monospace;font-size:26px;font-weight:700;text-align:center;letter-spacing:2px;padding:16px;margin:10px 0;background:var(--bg);border:2px dashed var(--amber);border-radius:12px;word-break:break-all;user-select:all}
+.msg{font-size:13px;margin:8px 0;padding:9px 11px;border-radius:9px}
+.msg.err{background:rgba(239,68,68,.12);color:var(--red)}.msg.ok{background:rgba(16,185,129,.12);color:var(--green)}
+.log{font-size:12px;border-bottom:1px solid var(--brd);padding:7px 2px;line-height:1.4}
+.log b{font-size:11px}.log .t{color:var(--mu)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--bg3);border:1px solid var(--brd2);border-radius:12px;padding:10px 18px;font-size:13px;font-weight:600;z-index:999;transition:.3s;max-width:92vw}
+.toast.on{transform:translateX(-50%) translateY(0)}
+.toast.ok{border-color:rgba(16,185,129,.5);color:var(--green)}.toast.err{border-color:rgba(239,68,68,.5);color:var(--red)}
+.vazio{text-align:center;color:var(--mu);padding:30px 10px;font-size:14px}
+@media(min-width:700px){.overlay{align-items:center}.modal{border-radius:20px}.grid{grid-template-columns:repeat(5,1fr)}}
+</style>
+</head>
+<body>
+<div class="hd"><a class="hd-back" href="index.html">‹ Início</a><div class="hd-title">🔐 Segurança e Credenciais</div><div style="width:50px"></div></div>
+<div id="app"></div>
+<div class="overlay" id="ov"><div class="modal" id="md"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwAskGgXeNOKDB5sdt8VWdbpwPY6rYU1XVzPNzKgDvw9OF9XW92FJ_-wZMaYh5d6LzE/exec';
+var S = {aba:'painel', usuarios:[], permissoes:[], painel:null, cfg:null, log:[], busca:'', filtro:'todos'};
+
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function $(id){ return document.getElementById(id); }
+function user(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
+function ehMaster(){ try{ return !!JSON.parse(localStorage.getItem('twm_permissoes')||'{}').admin_master; }catch(e){ return false; } }
+var _tt;
+function toast(m,t){ var e=$('toast'); e.textContent=m; e.className='toast on '+(t||''); clearTimeout(_tt); _tt=setTimeout(function(){ e.className='toast'; },3200); }
+
+// ── servidor ───────────────────────────────────────────────────
+async function api(action, params){
+  var u=user(), q=new URLSearchParams();
+  q.set('action',action); q.set('email',u.email||''); q.set('token',u.sessionToken||''); q.set('_',Date.now());
+  Object.keys(params||{}).forEach(function(k){ if(params[k]!==null && params[k]!==undefined) q.set(k,params[k]); });
+  var j;
+  try{ var res=await fetch(SCRIPT_URL+'?'+q.toString()); j=await res.json(); }
+  catch(e){ return {ok:false,msg:'Sem conexão com o servidor. Tente de novo.'}; }
+  if(j && (j.codigo==='SESSAO_INVALIDA' || j.codigo==='SEM_PERMISSAO')) { negar(j.msg); }
+  if(j && j.ok===undefined) return {ok:false,msg:'Resposta inesperada. O arquivo Seguranca está instalado no Script login?'};
+  return j;
+}
+function negar(msg){
+  $('app').innerHTML='<div class="content"><div class="box"><h3>🔒 Acesso restrito</h3><p>'+esc(msg||'Este módulo é só do administrador master.')+'</p><a class="btn" href="index.html">Voltar</a></div></div>';
+  fechar();
+}
+
+// ── modal ──────────────────────────────────────────────────────
+function abrir(html){ $('md').innerHTML=html; $('ov').classList.add('on'); }
+function fechar(){ $('ov').classList.remove('on'); $('md').innerHTML=''; }
+$('ov').addEventListener('click',function(e){ if(e.target===$('ov') && !$('md').querySelector('.secret')) fechar(); });
+
+function confirmar(titulo, texto, palavra, rotulo, cor){
+  return new Promise(function(res){
+    abrir('<h2>'+esc(titulo)+'<button onclick="window._cf(false)">×</button></h2><p style="font-size:13px;color:var(--mu);line-height:1.45;margin-bottom:8px">'+texto+'</p>'
+      +(palavra?'<label class="lbl">Digite '+esc(palavra)+' para confirmar</label><input class="inp" id="cf-p" autocomplete="off" autocapitalize="characters">':'')
+      +'<div style="margin-top:14px"><button class="btn gray" onclick="window._cf(false)">Cancelar</button><button class="btn '+(cor||'')+'" id="cf-ok" '+(palavra?'disabled':'')+' onclick="window._cf(true)">'+esc(rotulo||'Confirmar')+'</button></div>');
+    window._cf=function(v){ fechar(); res(v); };
+    var p=$('cf-p'); if(p) p.oninput=function(){ $('cf-ok').disabled = p.value.trim().toUpperCase()!==palavra; };
+  });
+}
+function mostrarSenha(titulo, senha){
+  abrir('<h2>'+esc(titulo)+'</h2><p style="font-size:13px;color:var(--mu);line-height:1.45">Anote ou copie agora. <b>Esta senha não aparece de novo.</b> Passe para a pessoa em particular.</p>'
+    +'<div class="secret" id="sec">'+esc(senha)+'</div>'
+    +'<button class="btn green" id="cp">Copiar</button><button class="btn gray" onclick="fechar()">Já anotei, fechar</button>');
+  $('cp').onclick=function(){
+    try{ navigator.clipboard.writeText(senha).then(function(){ toast('Copiada','ok'); },function(){ toast('Toque e segure a senha para copiar','err'); }); }
+    catch(e){ toast('Toque e segure a senha para copiar','err'); }
+  };
+}
+
+// ── abas ───────────────────────────────────────────────────────
+function abaIr(a){ S.aba=a; render(); carregarAba(); }
+function render(){
+  var nomes=[['painel','Painel'],['usuarios','Usuários'],['regras','Regras'],['registro','Registro']];
+  var h='<div class="tabs">'+nomes.map(function(n){ return '<button class="tab '+(S.aba===n[0]?'on':'')+'" data-aba="'+n[0]+'">'+n[1]+'</button>'; }).join('')+'</div><div class="content" id="corpo"></div>';
+  $('app').innerHTML=h;
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){ b.onclick=function(){ abaIr(b.dataset.aba); }; });
+  desenhar();
+}
+function desenhar(){
+  var c=$('corpo'); if(!c) return;
+  if(S.aba==='painel') c.innerHTML=htmlPainel();
+  else if(S.aba==='usuarios') c.innerHTML=htmlUsuarios();
+  else if(S.aba==='regras') c.innerHTML=htmlRegras();
+  else c.innerHTML=htmlRegistro();
+  ligar();
+}
+async function carregarAba(){
+  var c=$('corpo'); if(c && !((S.aba==='painel'&&S.painel)||(S.aba==='usuarios'&&S.usuarios.length)||(S.aba==='regras'&&S.cfg))) c.innerHTML='<div class="vazio">Carregando…</div>';
+  var r;
+  if(S.aba==='painel'){ r=await api('seg_painel'); if(r.ok){ S.painel=r; S.cfg=r.cfg?{cfg:r.cfg}:S.cfg; } }
+  else if(S.aba==='usuarios'){ r=await api('seg_usuarios'); if(r.ok){ S.usuarios=r.usuarios; S.permissoes=r.permissoes; } }
+  else if(S.aba==='regras'){ r=await api('seg_config_ver'); if(r.ok) S.cfg=r; }
+  else { r=await api('seg_log',{q:S.busca,limite:80}); if(r.ok) S.log=r.itens; }
+  if(r && !r.ok){ if(r.codigo) return; var cc=$('corpo'); if(cc) cc.innerHTML='<div class="msg err">'+esc(r.msg||'Erro')+'</div><button class="btn" onclick="carregarAba()">Tentar de novo</button>'; return; }
+  desenhar();
+}
+
+// ── PAINEL ─────────────────────────────────────────────────────
+function htmlPainel(){
+  var p=S.painel; if(!p) return '';
+  var n=p.contagem, h='<div class="grid">'
+   +'<div class="stat"><b>'+n.ativos+'</b><span>Usuários ativos</span></div>'
+   +'<div class="stat '+(n.senha_texto?'bad':'good')+'"><b>'+n.senha_texto+'</b><span>Senhas em texto</span></div>'
+   +'<div class="stat good"><b>'+n.protegidas+'</b><span>Senhas protegidas</span></div>'
+   +'<div class="stat '+(n.bloqueados?'warn':'')+'"><b>'+n.bloqueados+'</b><span>Bloqueados</span></div>'
+   +'<div class="stat"><b>'+n.trocar+'</b><span>Troca pendente</span></div></div>';
+  h+='<div class="box"><h3>🔒 Proteção das senhas</h3>';
+  if(n.senha_texto>0){
+    h+='<p>Hoje <b>'+n.senha_texto+'</b> senha(s) estão escritas em texto na planilha. Ao proteger, cada senha vira um código que não dá para ler de volta. <b>Ninguém precisa trocar a senha:</b> todos entram com a mesma de sempre. Antes de mexer, o sistema faz uma cópia de segurança numa aba oculta.</p>'
+     +'<button class="btn red" id="b-proteger">Proteger senhas agora</button>';
+  } else h+='<p>✅ Todas as senhas estão protegidas.</p>';
+  if(p.migracao||(p.backups&&p.backups.length)){
+    h+='<p style="margin-top:6px">Cópia de segurança: <b>'+esc(p.migracao?p.migracao.backup:(p.backups||[]).join(', '))+'</b>'+(p.migracao?' ('+esc(p.migracao.quando)+', '+p.migracao.qtd+' senhas)':'')+'.<br>Ela guarda as senhas antigas em texto. <b>Apague quando tiver certeza de que está tudo certo</b> (depois disso não dá mais para desfazer).</p>';
+    if(p.migracao) h+='<button class="btn gray" id="b-desfazer">Desfazer proteção</button>';
+    h+='<button class="btn gray" id="b-apagar">Apagar cópia de segurança</button>';
+  }
+  h+='</div><div class="box"><h3>Ações para todos</h3><p>Use com cuidado. Seu acesso não é derrubado.</p>'
+    +'<button class="btn gray" id="b-liberar">Liberar todos os bloqueados</button>'
+    +'<button class="btn gray" id="b-derrubar">Encerrar sessões de todos</button>'
+    +'<button class="btn gray" id="b-trocar">Exigir troca de senha de todos</button>'
+    +'<p style="margin:4px 0 0;font-size:11px">A exigência de troca só passa a valer quando a tela de troca de senha do app for instalada.</p></div>';
+  return h;
+}
+
+// ── USUÁRIOS ───────────────────────────────────────────────────
+function chips(u){
+  var c='';
+  if(!u.ativo) c+='<span class="chip r">Inativo</span>';
+  if(u.bloqueio) c+='<span class="chip r">'+(u.bloqueio==='TRAVADO'?'Travado':'Bloqueado')+'</span>';
+  if(u.senha==='TEXTO') c+='<span class="chip a">Senha em texto</span>'; else if(u.senha==='PROTEGIDA') c+='<span class="chip g">Protegida</span>'; else c+='<span class="chip r">Sem senha</span>';
+  if(u.trocar) c+='<span class="chip a">Trocar senha</span>';
+  if(u.sessao) c+='<span class="chip g">Logado</span>';
+  if(u.aparelhos) c+='<span class="chip">'+u.aparelhos+' aparelho(s)</span>';
+  return c;
+}
+function listaFiltrada(){
+  var q=S.busca.trim().toLowerCase();
+  return S.usuarios.filter(function(u){
+    if(q && (u.nome+' '+u.email+' '+u.cargo+' '+u.matricula).toLowerCase().indexOf(q)<0) return false;
+    if(S.filtro==='ativos') return u.ativo; if(S.filtro==='inativos') return !u.ativo;
+    if(S.filtro==='bloqueados') return !!u.bloqueio; if(S.filtro==='texto') return u.senha==='TEXTO';
+    return true;
+  });
+}
+function htmlUsuarios(){
+  var h='<div class="row"><button class="btn" id="b-novo">+ Novo usuário</button><button class="btn gray" id="b-perm">+ Nova permissão</button></div>'
+   +'<div class="row"><input class="inp" id="busca" placeholder="Buscar por nome, e-mail, cargo…" value="'+esc(S.busca)+'" style="flex:2;min-width:160px">'
+   +'<select class="inp" id="filtro" style="flex:1;min-width:120px">'+[['todos','Todos'],['ativos','Ativos'],['inativos','Inativos'],['bloqueados','Bloqueados'],['texto','Senha em texto']].map(function(o){ return '<option value="'+o[0]+'" '+(S.filtro===o[0]?'selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></div>';
+  var l=listaFiltrada();
+  h+='<div id="lista">'+(l.length?l.map(function(u){ var i=S.usuarios.indexOf(u);
+    return '<div class="user '+(u.ativo?'':'off')+'" data-i="'+i+'"><b>'+esc(u.nome||'(sem nome)')+'</b><small>'+esc(u.email)+' · '+esc(u.cargo)+'</small>'+chips(u)+'</div>'; }).join(''):'<div class="vazio">Nenhum usuário.</div>')+'</div>';
+  return h;
+}
+function checkPerms(marcadas){
+  return '<div class="perms">'+S.permissoes.map(function(p){ return '<label class="perm"><input type="checkbox" data-p="'+esc(p)+'" '+(marcadas&&marcadas[p]?'checked':'')+'>'+esc(p)+'</label>'; }).join('')+'</div>';
+}
+function lerPerms(){ return Array.prototype.map.call(document.querySelectorAll('#md input[data-p]:checked'),function(x){ return x.dataset.p; }).join('|'); }
+function campos(u){
+  u=u||{};
+  return '<label class="lbl">Nome</label><input class="inp" id="f-nome" value="'+esc(u.nome)+'">'
+   +'<label class="lbl">E-mail (é o login)</label><input class="inp" id="f-email" value="'+esc(u.email)+'" autocapitalize="none">'
+   +'<div class="row" style="margin:0"><div style="flex:1;min-width:120px"><label class="lbl">Cargo</label><input class="inp" id="f-cargo" value="'+esc(u.cargo||'Motorista')+'"></div>'
+   +'<div style="flex:1;min-width:120px"><label class="lbl">Matrícula</label><input class="inp" id="f-mat" value="'+esc(u.matricula)+'" '+(u.email?'disabled':'')+'></div></div>'
+   +'<div class="row" style="margin:0"><div style="flex:1;min-width:120px"><label class="lbl">Telefone</label><input class="inp" id="f-tel" value="'+esc(u.telefone)+'"></div>'
+   +'<div style="flex:1;min-width:120px"><label class="lbl">Veículo</label><input class="inp" id="f-vei" value="'+esc(u.veiculo)+'"></div></div>';
+}
+function abrirUsuario(i){
+  var u=S.usuarios[i]; if(!u) return;
+  var eu=(u.email===String(user().email||'').toLowerCase());
+  abrir('<h2>'+esc(u.nome)+'<button onclick="fechar()">×</button></h2><div>'+chips(u)+'</div>'
+   +(u.ultimo_login?'<p style="font-size:12px;color:var(--mu);margin-top:6px">Último acesso: '+esc(u.ultimo_login)+'</p>':'')
+   +campos(u)
+   +'<label class="lbl">Aviso de aparelho novo vai para (vazio = e-mail do login · NAO = não avisar)</label><input class="inp" id="f-aviso" value="'+esc(u.aviso_email)+'" autocapitalize="none">'
+   +'<label class="perm" style="margin-top:12px"><input type="checkbox" id="f-ativo" '+(u.ativo?'checked':'')+' '+(eu?'disabled':'')+'> Acesso ativo</label>'
+   +'<label class="lbl">Permissões</label>'+checkPerms(u.perms)
+   +'<div id="m-msg"></div><div style="margin-top:14px"><button class="btn green" id="u-salvar">Salvar</button></div>'
+   +'<label class="lbl">Credenciais</label>'
+   +'<button class="btn gray" id="u-senha">🔑 Redefinir senha</button>'
+   +'<button class="btn gray" id="u-troca">Exigir troca</button>'
+   +(u.bloqueio?'<button class="btn gray" id="u-liberar">Liberar acesso</button>':'')
+   +(eu?'':'<button class="btn gray" id="u-derrubar">Encerrar sessões</button>')
+   +'<button class="btn gray" id="u-aps">📱 Aparelhos</button>');
+  var seg=function(id,fn){ var e=$(id); if(e) e.onclick=fn; };
+  seg('u-salvar',function(){ salvarUsuario(u); });
+  seg('u-senha',function(){ redefinirSenha(u); });
+  seg('u-troca',async function(){ var r=await api('seg_exigir_troca',{alvo:u.email}); toast(r.msg||'Erro',r.ok?'ok':'err'); if(r.ok){ await recarregarUsuarios(); } });
+  seg('u-liberar',async function(){ var r=await api('seg_desbloquear',{alvo:u.email}); toast(r.msg||'Erro',r.ok?'ok':'err'); if(r.ok){ fechar(); await recarregarUsuarios(); } });
+  seg('u-derrubar',async function(){ if(!await confirmar('Encerrar sessões','A pessoa será desconectada de todos os aparelhos e precisará entrar de novo.','','Encerrar','red')) return; var r=await api('seg_derrubar',{alvo:u.email}); toast(r.msg||'Erro',r.ok?'ok':'err'); await recarregarUsuarios(); });
+  seg('u-aps',function(){ abrirAparelhos(u); });
+}
+async function recarregarUsuarios(){ var r=await api('seg_usuarios'); if(r.ok){ S.usuarios=r.usuarios; S.permissoes=r.permissoes; if(S.aba==='usuarios') desenhar(); } }
+async function salvarUsuario(u){
+  var b=$('u-salvar'); b.disabled=true;
+  var r=await api('seg_usuario_salvar',{alvo:u.email,nome:$('f-nome').value,novo_email:$('f-email').value,cargo:$('f-cargo').value,telefone:$('f-tel').value,veiculo:$('f-vei').value,
+    aviso_email:$('f-aviso').value,ativo:$('f-ativo').checked?'SIM':'NAO',perms_def:'1',perms:lerPerms()});
+  if(!r.ok){ b.disabled=false; $('m-msg').innerHTML='<div class="msg err">'+esc(r.msg||'Erro')+'</div>'; return; }
+  toast(r.msg||'Salvo','ok'); fechar(); await recarregarUsuarios();
+}
+async function redefinirSenha(u){
+  abrir('<h2>Redefinir senha<button onclick="fechar()">×</button></h2><p style="font-size:13px;color:var(--mu);line-height:1.45">Para <b>'+esc(u.nome)+'</b>. Deixe em branco para o sistema <b>gerar uma senha</b>, ou digite uma (mínimo 8, com letras e números). As sessões dela serão encerradas.</p>'
+   +'<label class="lbl">Senha (opcional)</label><input class="inp" id="n-senha" autocomplete="off"><div id="m-msg"></div>'
+   +'<div style="margin-top:14px"><button class="btn gray" onclick="fechar()">Cancelar</button><button class="btn red" id="n-ok">Redefinir</button></div>');
+  $('n-ok').onclick=async function(){
+    $('n-ok').disabled=true; var s=$('n-senha').value.trim();
+    var r=await api('seg_senha_redefinir',s?{alvo:u.email,senha:s}:{alvo:u.email});
+    if(!r.ok){ $('n-ok').disabled=false; $('m-msg').innerHTML='<div class="msg err">'+esc(r.msg||'Erro')+'</div>'; return; }
+    if(r.senha_provisoria) mostrarSenha('Senha de '+u.nome,r.senha_provisoria); else { toast(r.msg,'ok'); fechar(); }
+    recarregarUsuarios();
+  };
+}
+async function abrirAparelhos(u){
+  abrir('<h2>Aparelhos de '+esc(u.nome)+'<button onclick="abrirUsuario('+S.usuarios.indexOf(u)+')">‹</button></h2><div class="vazio">Carregando…</div>');
+  var r=await api('seg_aparelhos',{alvo:u.email});
+  if(!r.ok){ abrir('<h2>Aparelhos<button onclick="fechar()">×</button></h2><div class="msg err">'+esc(r.msg||'Erro')+'</div>'); return; }
+  var h='<h2>Aparelhos de '+esc(u.nome)+'<button onclick="fechar()">×</button></h2>';
+  if(r.alerta) h+='<div class="msg err">⚠️ Aparelho novo: '+esc(r.alerta.nome)+' ('+esc(r.alerta.quando)+')</div>';
+  h+=r.aparelhos.length?r.aparelhos.map(function(a,k){ return '<div class="log"><b>'+esc(a.nome)+'</b><div class="t">Primeiro: '+esc(a.primeiro)+' · Último: '+esc(a.ultimo)+'</div><button class="btn gray" style="margin-top:6px" data-k="'+k+'">Remover da lista</button></div>'; }).join(''):'<div class="vazio">Nenhum aparelho registrado.</div>';
+  h+='<p style="font-size:11px;color:var(--mu);margin-top:8px">Remover da lista não desconecta o aparelho: use "Encerrar sessões". Se ele entrar de novo, aparece como aparelho novo.</p>';
+  if(r.aparelhos.length) h+='<button class="btn gray" id="a-limpar">Limpar todos</button>';
+  abrir(h);
+  Array.prototype.forEach.call(document.querySelectorAll('#md button[data-k]'),function(b){ b.onclick=async function(){ var x=await api('seg_aparelho_remover',{alvo:u.email,id:r.aparelhos[+b.dataset.k].id}); toast(x.msg||'Erro',x.ok?'ok':'err'); recarregarUsuarios(); abrirAparelhos(u); }; });
+  var l=$('a-limpar'); if(l) l.onclick=async function(){ var x=await api('seg_aparelho_remover',{alvo:u.email,id:'*'}); toast(x.msg||'Erro',x.ok?'ok':'err'); recarregarUsuarios(); abrirAparelhos(u); };
+}
+function novoUsuario(){
+  abrir('<h2>Novo usuário<button onclick="fechar()">×</button></h2>'+campos({})
+   +'<label class="lbl">Senha (opcional — vazio = o sistema gera)</label><input class="inp" id="f-senha" autocomplete="off">'
+   +'<label class="lbl">Permissões</label>'+checkPerms({})+'<div id="m-msg"></div>'
+   +'<div style="margin-top:14px"><button class="btn gray" onclick="fechar()">Cancelar</button><button class="btn green" id="c-ok">Criar</button></div>');
+  $('c-ok').onclick=async function(){
+    $('c-ok').disabled=true; var s=$('f-senha').value.trim();
+    var p={nome:$('f-nome').value,novo_email:$('f-email').value,cargo:$('f-cargo').value,matricula:$('f-mat').value,telefone:$('f-tel').value,veiculo:$('f-vei').value,perms:lerPerms()};
+    if(s) p.senha=s;
+    var r=await api('seg_usuario_criar',p);
+    if(!r.ok){ $('c-ok').disabled=false; $('m-msg').innerHTML='<div class="msg err">'+esc(r.msg||'Erro')+'</div>'; return; }
+    if(r.senha_provisoria) mostrarSenha('Senha de '+$('f-nome').value,r.senha_provisoria); else { toast(r.msg,'ok'); fechar(); }
+    recarregarUsuarios();
+  };
+}
+function novaPermissao(){
+  abrir('<h2>Nova permissão<button onclick="fechar()">×</button></h2><p style="font-size:13px;color:var(--mu);line-height:1.45">Cria uma coluna nova no fim da planilha (nada muda de lugar). Use letras, números, espaço e _ — por exemplo CONFIG CARROS APOIO. Depois, marque a permissão em cada usuário.</p>'
+   +'<label class="lbl">Nome da permissão</label><input class="inp" id="p-nome" autocapitalize="characters"><div id="m-msg"></div>'
+   +'<div style="margin-top:14px"><button class="btn gray" onclick="fechar()">Cancelar</button><button class="btn green" id="p-ok">Criar</button></div>');
+  $('p-ok').onclick=async function(){
+    $('p-ok').disabled=true; var r=await api('seg_permissao_criar',{nome:$('p-nome').value});
+    if(!r.ok){ $('p-ok').disabled=false; $('m-msg').innerHTML='<div class="msg err">'+esc(r.msg||'Erro')+'</div>'; return; }
+    toast(r.msg,'ok'); fechar(); recarregarUsuarios();
+  };
+}
+
+// ── REGRAS ─────────────────────────────────────────────────────
+function htmlRegras(){
+  var c=S.cfg&&S.cfg.cfg; if(!c) return '';
+  var h='<div class="box"><h3>Regras de acesso</h3><p>Valem na hora, para todos. "Voltar ao padrão" devolve os valores do código.</p>';
+  Object.keys(c).forEach(function(k){
+    var d=c[k]; h+='<label class="lbl">'+esc(d.rotulo)+'</label>';
+    if(d.tipo==='bool') h+='<select class="inp" data-k="'+k+'"><option value="SIM" '+(d.valor?'selected':'')+'>Sim</option><option value="NAO" '+(d.valor?'':'selected')+'>Não</option></select>';
+    else h+='<input class="inp" type="number" inputmode="numeric" data-k="'+k+'" min="'+d.min+'" max="'+d.max+'" value="'+esc(d.valor)+'">';
+  });
+  h+='<div id="r-msg"></div><div style="margin-top:14px"><button class="btn green" id="r-salvar">Salvar regras</button><button class="btn gray" id="r-padrao">Voltar ao padrão</button></div></div>';
+  var f=(S.cfg.fixos||[]);
+  if(f.length) h+='<div class="box"><h3>Fixas (só no código)</h3>'+f.map(function(x){ return '<p style="margin-bottom:4px"><b>'+esc(x.rotulo)+':</b> '+esc(x.valor)+' — '+esc(x.motivo)+'</p>'; }).join('')+'</div>';
+  return h;
+}
+
+// ── REGISTRO ───────────────────────────────────────────────────
+function htmlRegistro(){
+  return '<div class="row"><input class="inp" id="lq" placeholder="Filtrar (nome, ação…)" value="'+esc(S.busca)+'" style="flex:1"><button class="btn" id="lbusca">Buscar</button></div>'
+   +(S.log.length?S.log.map(function(l){ return '<div class="log"><b>'+esc(l.acao)+' · '+esc(l.resultado)+'</b> <span class="t">'+esc(l.quando)+'</span><br>'+esc(l.usuario)+(l.detalhe?' — '+esc(l.detalhe):'')+'</div>'; }).join(''):'<div class="vazio">Nada no registro.</div>');
+}
+
+// ── ligações dos botões de cada aba ────────────────────────────
+function ligar(){
+  var b=function(id,fn){ var e=$(id); if(e) e.onclick=fn; };
+  b('b-proteger',async function(){
+    if(!await confirmar('Proteger senhas','O sistema vai guardar uma cópia numa aba oculta e depois proteger todas as senhas. <b>Todos continuam entrando com a mesma senha.</b> Pode demorar alguns segundos.','PROTEGER','Proteger','red')) return;
+    toast('Protegendo… aguarde'); var r=await api('seg_proteger_senhas',{confirmar:'PROTEGER'});
+    toast(r.msg||'Erro',r.ok?'ok':'err'); carregarAba();
+  });
+  b('b-desfazer',async function(){
+    if(!await confirmar('Desfazer proteção','As senhas voltam ao texto, a partir da cópia de segurança. Quem trocou a senha depois continua com a nova (protegida).','DESFAZER','Desfazer','red')) return;
+    var r=await api('seg_proteger_desfazer',{confirmar:'DESFAZER'}); toast(r.msg||'Erro',r.ok?'ok':'err'); carregarAba();
+  });
+  b('b-apagar',async function(){
+    if(!await confirmar('Apagar cópia de segurança','A cópia guarda as senhas antigas em texto. Depois de apagar, não dá mais para desfazer a proteção.','APAGAR','Apagar','red')) return;
+    var r=await api('seg_backup_apagar',{confirmar:'APAGAR'}); toast(r.msg||'Erro',r.ok?'ok':'err'); carregarAba();
+  });
+  b('b-liberar',async function(){ var r=await api('seg_desbloquear',{todos:'1'}); toast(r.msg||'Erro',r.ok?'ok':'err'); carregarAba(); });
+  b('b-derrubar',async function(){
+    if(!await confirmar('Encerrar sessões de todos','Todas as pessoas (menos você) serão desconectadas e precisarão entrar de novo.','','Encerrar todos','red')) return;
+    var r=await api('seg_derrubar',{todos:'1'}); toast(r.msg||'Erro',r.ok?'ok':'err'); carregarAba();
+  });
+  b('b-trocar',async function(){
+    if(!await confirmar('Exigir troca de senha de todos','Marca todos para trocar a senha. Só passa a valer quando a tela de troca de senha estiver instalada no app.','','Marcar todos')) return;
+    var r=await api('seg_exigir_troca',{todos:'1'}); toast(r.msg||'Erro',r.ok?'ok':'err'); carregarAba();
+  });
+  b('b-novo',novoUsuario); b('b-perm',novaPermissao);
+  var q=$('busca'); if(q) q.oninput=function(){ S.busca=q.value; var l=$('lista'); var pos=q.selectionStart; desenhar(); var n=$('busca'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} } };
+  var f=$('filtro'); if(f) f.onchange=function(){ S.filtro=f.value; desenhar(); };
+  Array.prototype.forEach.call(document.querySelectorAll('.user'),function(e){ e.onclick=function(){ abrirUsuario(+e.dataset.i); }; });
+  b('r-salvar',async function(){
+    var p={}; Array.prototype.forEach.call(document.querySelectorAll('[data-k]'),function(e){ p[e.dataset.k]=e.value; });
+    var r=await api('seg_config_salvar',p);
+    if(!r.ok){ $('r-msg').innerHTML='<div class="msg err">'+esc(r.msg||'Erro')+'</div>'; return; }
+    S.cfg=r; toast(r.msg,'ok'); desenhar();
+  });
+  b('r-padrao',async function(){ if(!await confirmar('Voltar ao padrão','As regras voltam aos valores do código.','','Voltar ao padrão')) return; var r=await api('seg_config_padrao'); toast(r.msg||'Erro',r.ok?'ok':'err'); S.cfg=null; carregarAba(); });
+  b('lbusca',function(){ S.busca=$('lq').value; carregarAba(); });
+  var lq=$('lq'); if(lq) lq.onkeydown=function(e){ if(e.key==='Enter'){ S.busca=lq.value; carregarAba(); } };
+}
+
+// ── início ─────────────────────────────────────────────────────
+(function(){
+  var u=user();
+  if(!u.email || !u.sessionToken){ negar('Sessão não encontrada. Entre no app e abra este módulo de novo.'); return; }
+  if(!ehMaster()){ negar('Este módulo é só do administrador master.'); return; }
+  render(); carregarAba();
+})();
+</script>
+</body>
+</html>
