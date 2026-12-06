@@ -302,16 +302,16 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
 .btn-nova-geral{display:none}
 .tab-btn{padding:6px 6px;font-size:10px}
 /* filtros de status: uma linha, sem rolagem lateral */
-.resumo{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px;overflow:visible}
-.res-card{flex:0 0 auto;min-width:0;padding:5px 12px 5px;display:flex;align-items:baseline;gap:7px;border-radius:10px;border-top-width:3px}
+.resumo{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;padding:8px 14px;overflow:visible}
+.res-card{min-width:0;padding:6px 12px 6px;display:flex;align-items:baseline;justify-content:center;gap:8px;border-radius:10px;border-top-width:3px}
 .res-n{font-size:17px}
 .res-l{font-size:10px;margin-top:0}
 .res-card .l-short{display:none}
 .res-card.ativo{box-shadow:0 0 0 2px var(--ac);background:var(--ac-bg)}
 /* grade em colunas: sem buracos entre cards de alturas diferentes */
-.board-wrap{display:block;columns:var(--card-min,240px) auto;column-gap:10px;padding:6px 14px 80px;min-height:0}
-.board-wrap>.card{break-inside:avoid;-webkit-column-break-inside:avoid;display:inline-block;width:100%;margin:0 0 10px}
-.board-wrap>.board-vazio{column-span:all}
+.board-wrap{display:flex;align-items:flex-start;gap:10px;padding:6px 14px 80px;min-height:0}
+.board-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px}
+.board-wrap>.board-vazio{flex:1}
 .card-top{padding:8px 11px 6px}
 .card-frota{font-size:16px;margin-bottom:3px}
 .card-meta{gap:5px}
@@ -363,7 +363,7 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
   .res-n{font-size:16px;line-height:1}
   .res-l{font-size:7.5px;letter-spacing:.2px;margin-top:2px;white-space:nowrap}
   .res-card .l-full{display:none}.res-card .l-short{display:inline}
-  .board-wrap{columns:1;padding:4px 8px 80px}
+  .board-wrap{padding:4px 8px 80px}
   .concl-wrap{padding:4px 8px 80px}
   .concl-tab thead{display:none}
   .concl-tab,.concl-tab tbody,.concl-tab tr,.concl-tab td{display:block;width:100%}
@@ -1098,9 +1098,33 @@ function render(){
   board.innerHTML = grupos.length ? grupos.map(renderCardGrupo).join('') :
     '<div class="board-vazio">Nenhuma O.S. em andamento. Toque em “＋ Nova O.S.” para abrir uma.</div>';
 
+  [].forEach.call(board.querySelectorAll('.card'),function(c,i){ c.setAttribute('data-ord',i); });
   // Aplica filtros ativos
   aplicarFiltros();
 }
+
+
+// ── v1.5b: cards preenchem da esquerda para a direita; ao fechar a linha, seguem na de baixo ──
+function layoutBoard(){
+  var bd=document.getElementById('board'); if(!bd) return;
+  var cards=[].slice.call(bd.querySelectorAll('.card')).sort(function(a,b){return (+a.getAttribute('data-ord')||0)-(+b.getAttribute('data-ord')||0);});
+  if(!cards.length) return;
+  var min=parseFloat(getComputedStyle(bd).getPropertyValue('--card-min'))||240;
+  var cs=getComputedStyle(bd), larg=bd.clientWidth-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0);
+  var n=Math.max(1,Math.floor((larg+10)/(min+10)));
+  var frag=document.createDocumentFragment(), cols=[];
+  for(var i=0;i<n;i++){ var c=document.createElement('div'); c.className='board-col'; cols.push(c); }
+  // coloca todos fora da tela primeiro (mantém os cards vivos, só troca o pai)
+  bd.innerHTML=''; cols.forEach(function(c){ bd.appendChild(c); });
+  cards.forEach(function(card,idx){
+    var alvo=cols[0], menor=Infinity;
+    if(idx<n){ alvo=cols[idx]; }                       // 1ª linha: um card por coluna, em ordem
+    else cols.forEach(function(c){ if(c.offsetHeight<menor){ menor=c.offsetHeight; alvo=c; } });  // demais: na coluna mais baixa
+    alvo.appendChild(card);
+  });
+}
+var _lbT=null;
+window.addEventListener('resize',function(){ clearTimeout(_lbT); _lbT=setTimeout(layoutBoard,120); });
 
 // Extrai as unidades (cavalo + carretas) de um código de frota.
 // "VP-520" → ["VP-520"];  "VPL-185 RB-185" → ["VP-185","RB-185"];
@@ -1247,6 +1271,7 @@ function aplicarFiltros(){
       r.classList.toggle('oculto-sv', !!_filtroCol && r.getAttribute('data-st')!==_filtroCol);
     });
   });
+  if(!emConcl) layoutBoard();
 }
 
 function buscar(q){
@@ -2495,6 +2520,7 @@ function marcarResolvida(svId) {
     });
     if(btn) btn.textContent = zoomed ? '－' : '＋';
     localStorage.setItem('twm_manut_zoom', zoomed ? '1' : '0');
+    if(window.layoutBoard) layoutBoard();
   }
 
   window.toggleZoom = function(){
