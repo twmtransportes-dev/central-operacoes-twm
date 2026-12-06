@@ -404,6 +404,49 @@
   .truck-alerts { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; margin-top: 2px; }
 
 
+
+  /* ══ v1.3: MANUTENÇÃO PARA TODOS + VISUAL ═════════════════ */
+  :root{ --red:#ef4444; --manut-bg:#3a1212; --manut-icon:#ef4444; }
+  .icon-manut { background: var(--manut-bg); color: var(--manut-icon); }
+  .dot-manut  { background: var(--red); box-shadow:0 0 0 4px rgba(239,68,68,.18); }
+  .badge-manut{ background: var(--manut-bg); color: var(--red); }
+  .kpi-manut .kpi-number { color: var(--red); }
+  .kpi-manut { grid-column: 1 / -1; display:flex; align-items:center; justify-content:center; gap:14px; padding:12px 14px; }
+  .kpi-manut .kpi-label { margin-top:0; }
+  .kpi-manut .kpi-number { font-size:30px; }
+
+  .truck-card {
+    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0) 55%), var(--surface);
+    border-radius: 14px; overflow: hidden;
+    box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 6px 16px rgba(0,0,0,.28);
+  }
+  .truck-card::before { content:''; position:absolute; left:0; right:0; top:0; height:3px; background:var(--gray); opacity:.9; }
+  .truck-card.card-viagem::before  { background: var(--purple-lt); }
+  .truck-card.card-desc::before    { background: var(--orange); }
+  .truck-card.card-retorno::before { background: var(--green); }
+  .truck-card.card-manut::before   { background: var(--red); }
+  .truck-card.tem-manut { border-color: rgba(239,68,68,.45); }
+  .truck-card.card-manut { border-color: rgba(239,68,68,.55); background: linear-gradient(180deg, rgba(239,68,68,.10), rgba(239,68,68,0) 60%), var(--surface); }
+  .truck-plate { font-size: 15px; font-weight: 800; letter-spacing: .03em; }
+  .truck-carretas { display:flex; flex-wrap:wrap; gap:3px; justify-content:center; margin-top:4px; }
+  .car-chip { font-size:9.5px; font-weight:700; letter-spacing:.02em; color:var(--muted);
+    background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); border-radius:7px; padding:1px 6px; }
+  .car-chip.com-os   { color:#fecaca; background: rgba(239,68,68,.22); border-color: rgba(239,68,68,.5); }
+  .car-chip.com-pend { color:#fde68a; background: rgba(245,158,11,.2); border-color: rgba(245,158,11,.5); }
+  .truck-sem-viagem { font-size:9.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:3px; }
+  .alert-peca { background: rgba(56,189,248,.18); color:#38bdf8; }
+  .alert-ext  { background: rgba(168,85,247,.2);  color:#c084fc; }
+  .alert-urg  { background: var(--red); color:#fff; animation: muralPisca 1.2s ease-in-out infinite; }
+  .section-header { padding-bottom:8px; border-bottom:1px solid var(--border); }
+  .section-count { background: var(--surface2); border:1px solid var(--border); border-radius:12px; padding:1px 10px; color:var(--text); }
+  .section-nota { font-size:11px; color:var(--muted); margin:-4px 0 10px; line-height:1.4; }
+  @media (min-width: 900px) {
+    .truck-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    .kpi-manut { grid-column: 1 / -1; }
+    .sections { padding: 22px 24px 0; }
+  }
+
   /* ── ALERT MODAL ITEMS ─── */
   .alert-item {
     background: var(--bg);
@@ -533,6 +576,10 @@
     <div class="kpi-number" id="kpiGaragem">0</div>
     <div class="kpi-label">Na Garagem</div>
   </div>
+  <div class="kpi-card kpi-manut" onclick="toggleManut()" title="Mostrar só quem tem manutenção">
+    <div class="kpi-number" id="kpiManut">0</div>
+    <div class="kpi-label">🔧 Caminhões com manutenção ou pendência<br><span id="kpiManutSub" style="text-transform:none;letter-spacing:0;font-weight:600"></span></div>
+  </div>
 </div>
 
 <!-- BARRA DE FILTROS -->
@@ -550,6 +597,8 @@
     </select>
     <div class="f-chip" id="chipManut" onclick="toggleManut()">🔧 Só c/ manutenção</div>
   </div>
+
+  <div id="avisoSemFrota" style="display:none;margin-top:8px;padding:9px 12px;border-radius:10px;border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.1);color:#fbbf24;font-size:12px;line-height:1.45"></div>
 
   <div class="f-ativo" id="filtroAtivo" style="display:none">
     <span id="filtroAtivoTxt"></span>
@@ -625,6 +674,7 @@ const STATUS_META = {
   desc:    { label:'DESCARREGANDO',color:'var(--orange)',    icon:'📦', iconClass:'icon-desc',    dotClass:'dot-desc',    badgeClass:'badge-desc' },
   retorno: { label:'RETORNO',      color:'var(--green)',     icon:'🔄', iconClass:'icon-retorno', dotClass:'dot-retorno', badgeClass:'badge-retorno' },
   garagem: { label:'NA GARAGEM',   color:'var(--gray)',      icon:'🏠', iconClass:'icon-garagem', dotClass:'dot-garagem', badgeClass:'badge-garagem' },
+  manut:   { label:'EM MANUTENÇÃO · SEM VIAGEM PROGRAMADA', color:'var(--red)', icon:'🔧', iconClass:'icon-manut', dotClass:'dot-manut', badgeClass:'badge-manut' },
 };
 
 // ── STATE ──────────────────────────────────────────────────────
@@ -634,6 +684,7 @@ var pendencias  = {};   // { frota: [pend, ...] }
 var placaParaVP = {};   // { 'RML0I14': 'VP183' }  → normalizado, p/ cruzar alertas
 var placaParaVPLabel = {}; // { 'RML0I14': 'VP-183' } → formatado, p/ exibir no card
 var vpCarretas = {};       // { 'V183': ['RB-175','RB-176'] } carretas do conjunto
+var frotaLista = [];       // cadastro completo (aba FROTA) — acha caminhões com manutenção que não têm viagem
 
 // ── STATUS RESOLVER ────────────────────────────────────────────
 function resolveStatus(raw) {
@@ -675,6 +726,65 @@ function fmtCarregamento(s) {
   var d = new Date(t);
   function z(n){ return (n < 10 ? '0' : '') + n; }
   return z(d.getDate()) + '/' + z(d.getMonth()+1) + ' · ' + z(d.getHours()) + ':' + z(d.getMinutes());
+}
+
+
+// ── v1.3: resumo de manutenção do conjunto (cavalo + carretas) ──
+function rotuloCav(v) { return v._vp || frotaLabel(v.cavalo); }
+function ehCavaloLabel(l) { return /^V[A-Z]*-?\d/i.test(String(l || '').trim()); }
+function resumoManut(al) {
+  var r = { os: al.os.length, pend: al.pends.length, agpeca: 0, externa: 0, andando: 0, urg: false };
+  al.os.forEach(function(o) {
+    if (String(o.prioridade || '').toLowerCase().indexOf('urg') === 0) r.urg = true;
+    (o.servicos || []).forEach(function(sv) {
+      var st = String(sv.status || '').toLowerCase();
+      if (st === 'agpeca') r.agpeca++; else if (st === 'externa') r.externa++; else if (st === 'andando') r.andando++;
+    });
+  });
+  return r;
+}
+// chips das carretas do conjunto (menores que o cavalo); destaca a que tem OS/pendência
+function htmlCarretas(al) {
+  var cs = al.alvos.filter(function(a) { return a.tipo === 'carreta'; });
+  if (!cs.length) return '';
+  return '<div class="truck-carretas">' + cs.map(function(a) {
+    var nos = (manutOS[a.chave] || []).length;      // direto da fonte: vale mesmo se a OS foi contada no cavalo
+    var npe = (pendencias[a.chave] || []).length;
+    var cls = nos ? ' com-os' : (npe ? ' com-pend' : '');
+    return '<span class="car-chip' + cls + '">' + esc(a.label) + (nos ? ' 🔧' : '') + (npe ? ' ⚠️' : '') + '</span>';
+  }).join('') + '</div>';
+}
+// caminhões com manutenção que NÃO estão na programação (cavalo é a referência; OS de carreta sobe para o cavalo)
+function itensSemViagem(programados, cobertos) {
+  var extras = [];
+  frotaLista.forEach(function(f) {
+    if (!ehCavaloLabel(f.vp)) return;
+    var k = chaveFlex(f.vp);
+    if (programados[k]) return;
+    var v = { cavalo: f.placa || f.vp, _vp: String(f.vp).trim(), status: 'manut', motorista: '', rota: '', cliente: '', material: '', carreta1: '', carreta2: '', carreg: '', semViagem: true };
+    var a = getAlertas(v);
+    if (!a.os.length && !a.pends.length) return;
+    a.alvos.forEach(function(x) { cobertos[x.chave] = 1; });
+    extras.push({ v: v, alertas: a, nAlertas: a.os.length + a.pends.length });
+  });
+  return extras;
+}
+// OS/pendência de veículos que não achei em nenhum conjunto (carreta reserva ou frota fora do cadastro)
+function itensAvulsos(cobertos) {
+  var vistos = {}, extras = [];
+  function ver(mapa) {
+    Object.keys(mapa).forEach(function(k) {
+      if (cobertos[k] || vistos[k]) return;
+      vistos[k] = 1;
+      var amostra = mapa[k][0] || {};
+      var label = String(amostra.frota || k).trim().toUpperCase();
+      var v = { cavalo: label, _vp: label, _tipo: ehCavaloLabel(label) ? 'cavalo' : 'carreta', status: 'manut', motorista: '', rota: '', cliente: '', material: '', carreta1: '', carreta2: '', carreg: '', semViagem: true, avulso: true };
+      var a = getAlertas(v);
+      if (a.os.length || a.pends.length) extras.push({ v: v, alertas: a, nAlertas: a.os.length + a.pends.length });
+    });
+  }
+  ver(manutOS); ver(pendencias);
+  return extras;
 }
 
 // ── ESTADO DOS FILTROS ────────────────────────────────────────
@@ -792,27 +902,48 @@ function osEstaAberta(st) {
 }
 
 // ── CARREGAR MAPEAMENTO PLACA → FROTA + CARRETAS ──────────────
+var mapaDiag = {estado:'', veiculos:0, comPlaca:0, msg:''};
+function aplicarMapeamentoFrota(frotas) {
+  frotaLista = (frotas || []).filter(function(f){ return f && f.vp; });
+  placaParaVP = {};
+  placaParaVPLabel = {};
+  vpCarretas = {};
+  mapaDiag.veiculos = 0; mapaDiag.comPlaca = 0;
+  frotas.forEach(function(f) {
+    if (!f || !f.vp) return;
+    mapaDiag.veiculos++;
+    if (f.placa) {
+      var kp = chaveFrota(f.placa);
+      if (kp) {
+        placaParaVP[kp]      = chaveFlex(f.vp);     // V183  → cruzar alertas
+        placaParaVPLabel[kp] = String(f.vp).trim(); // VP-183 → exibir no card
+        mapaDiag.comPlaca++;
+      }
+    }
+    // Carretas acopladas a este cavalo (coluna F da aba FROTA)
+    var cs = listaCarretas(f.carreta);
+    if (cs.length) vpCarretas[chaveFlex(f.vp)] = cs;
+  });
+}
 function carregarMapeamentoFrota() {
   return fetch(SCRIPT_BASE + '?action=getFrotasChecklist&_=' + Date.now())
     .then(function(r){ return r.json(); })
     .then(function(res) {
-      placaParaVP = {};
-      placaParaVPLabel = {};
-      vpCarretas = {};
-      if (res.ok && Array.isArray(res.frotas)) {
-        res.frotas.forEach(function(f) {
-          if (!f.vp) return;
-          if (f.placa) {
-            var kp = chaveFrota(f.placa);
-            placaParaVP[kp]      = chaveFlex(f.vp);     // V183  → cruzar alertas
-            placaParaVPLabel[kp] = String(f.vp).trim(); // VP-183 → exibir no card
-          }
-          // Carretas acopladas a este cavalo (coluna F da aba FROTA)
-          var cs = listaCarretas(f.carreta);
-          if (cs.length) vpCarretas[chaveFlex(f.vp)] = cs;
-        });
+      if (res && res.ok && Array.isArray(res.frotas)) {
+        aplicarMapeamentoFrota(res.frotas);
+        mapaDiag.estado = 'ok';
+        try { localStorage.setItem('twm_mapa_placas', JSON.stringify(res.frotas)); } catch(e) {}
+      } else {
+        throw new Error((res && res.msg) || 'resposta inválida');
       }
-    }).catch(function(){});
+    }).catch(function(err) {
+      // sem rede / script fora do ar: usa o último cadastro lido
+      var cache = [];
+      try { cache = JSON.parse(localStorage.getItem('twm_mapa_placas') || '[]'); } catch(e) {}
+      if (cache.length) { aplicarMapeamentoFrota(cache); mapaDiag.estado = 'cache'; }
+      else { mapaDiag.estado = 'erro'; }
+      mapaDiag.msg = String((err && err.message) || err || '');
+    });
 }
 
 // Nº de frota para exibir (VP-183). Se o caminhão não estiver
@@ -830,10 +961,17 @@ function carregarManutencao() {
       if (res.ok && Array.isArray(res.ordens)) {
         res.ordens.forEach(function(os) {
           if (!osEstaAberta(os.status)) return;
-          var k = chaveFlex(os.frota);   // aceita VP-313 e VPL-313 como o mesmo
-          if (!k) return;
-          if (!manutOS[k]) manutOS[k] = [];
-          manutOS[k].push(os);
+          // a célula FROTA pode ter cavalo + carreta ("VPL-185 RB-185"): a OS vale para os dois
+          var cods = String(os.frota || '').toUpperCase().split(/[\s,\/;]+/).filter(function(x){ return /^[A-Z]{1,3}L?-?\d/.test(x); });
+          if (cods.length < 2) cods = [os.frota];
+          cods.forEach(function(cod) {
+            var k = chaveFlex(cod);   // aceita VP-313 e VPL-313 como o mesmo
+            if (!k) return;
+            var o2 = os;
+            if (cods.length > 1) { o2 = {}; for (var kk in os) o2[kk] = os[kk]; o2.frota = cod; }
+            if (!manutOS[k]) manutOS[k] = [];
+            manutOS[k].push(o2);
+          });
         });
       }
     }).catch(function(){});
@@ -862,7 +1000,7 @@ function carregarPendencias() {
 // pode estar em qualquer um deles, então checa todos e marca a origem.
 function getAlertas(v) {
   var placa = (typeof v === 'string') ? v : (v && v.cavalo) || '';
-  var vpLabel = placaParaVPLabel[chaveFrota(placa)] || '';
+  var vpLabel = (v && v._vp) || placaParaVPLabel[chaveFrota(placa)] || '';
 
   // Monta a lista de veículos do conjunto
   var alvos = [];
@@ -874,7 +1012,7 @@ function getAlertas(v) {
     alvos.push({ label: String(label).trim(), chave: ch, tipo: tipo });
   }
 
-  addAlvo(vpLabel, 'cavalo');
+  addAlvo(vpLabel, (v && v._tipo) || 'cavalo');
 
   // Carretas do cadastro (aba FROTA, coluna CARRETA)
   if (vpLabel) {
@@ -886,15 +1024,18 @@ function getAlertas(v) {
     listaCarretas(v.carreta2).forEach(function(c){ addAlvo(c, 'carreta'); });
   }
 
-  var os = [], pends = [];
+  var os = [], pends = [], vistoOs = {}, vistoPend = {};
   alvos.forEach(function(a) {
     (manutOS[a.chave] || []).forEach(function(o) {
+      if (o.id) { if (vistoOs[o.id]) return; vistoOs[o.id] = 1; }   // OS com cavalo+carreta na mesma célula conta uma vez
       var copia = {};
       for (var kk in o) copia[kk] = o[kk];
       copia._orig = a.label; copia._tipo = a.tipo;
       os.push(copia);
     });
     (pendencias[a.chave] || []).forEach(function(p) {
+      var kp = p.sv_id || p.id;
+      if (kp) { if (vistoPend[kp]) return; vistoPend[kp] = 1; }
       var copia = {};
       for (var kk in p) copia[kk] = p[kk];
       copia._orig = a.label; copia._tipo = a.tipo;
@@ -1060,6 +1201,35 @@ function carregarTudo() {
 }
 
 // ── RENDER ──────────────────────────────────────────────────────
+function souMaster() {
+  try { var p = JSON.parse(localStorage.getItem('twm_permissoes') || '{}'); return !!(p && p.admin_master); } catch(e) { return false; }
+}
+// Aviso só para o master: placas do painel sem Nº de frota no cadastro
+function atualizarAvisoSemFrota() {
+  var el = document.getElementById('avisoSemFrota');
+  if (!el) return;
+  if (!souMaster()) { el.style.display = 'none'; return; }
+  var vistos = {}, faltam = [];
+  fleetData.forEach(function(v) {
+    var pl = String(v.cavalo || '').trim();
+    if (!pl || pl === 'SEM PLACA') return;
+    var k = chaveFrota(pl);
+    if (vistos[k]) return; vistos[k] = 1;
+    if (!placaParaVPLabel[k]) faltam.push(pl);
+  });
+  var html = '';
+  if (mapaDiag.estado === 'erro') {
+    html = '⚠️ Não consegui ler o cadastro de frotas (' + esc(mapaDiag.msg) + '). Por isso aparecem as placas.';
+  } else if (faltam.length) {
+    html = '⚠️ <b>' + faltam.length + ' placa(s) sem Nº de frota</b> no cadastro (aba FROTA, coluna PLACA): ' +
+           faltam.map(esc).join(', ') +
+           '. Cadastre em <b>Check List → ⚙ Config → Frota</b> (editar a frota e preencher a placa) e elas passam a aparecer como VP-xxx.' +
+           (mapaDiag.estado === 'cache' ? ' <i>(usando o último cadastro salvo no aparelho)</i>' : '');
+  }
+  el.innerHTML = html;
+  el.style.display = html ? 'block' : 'none';
+}
+
 function renderDashboard() {
   _alertasCache = [];
 
@@ -1072,6 +1242,20 @@ function renderDashboard() {
     var a = getAlertas(v);
     return { v: v, alertas: a, nAlertas: a.os.length + a.pends.length };
   });
+
+  atualizarAvisoSemFrota();
+
+  // v1.3: caminhões com manutenção/pendência SEM viagem programada também entram no quadro
+  var programados = {}, cobertos = {};
+  itens.forEach(function(it) {
+    programados[chaveFlex(rotuloCav(it.v))] = 1;
+    it.alertas.alvos.forEach(function(a) { cobertos[a.chave] = 1; });
+  });
+  var semViagem = itensSemViagem(programados, cobertos).concat(itensAvulsos(cobertos));
+  var comManutTotal = itens.filter(function(it) { return it.nAlertas; }).length + semViagem.length;
+  var kM = document.getElementById('kpiManut'); if (kM) kM.textContent = comManutTotal;
+  var kS = document.getElementById('kpiManutSub');
+  if (kS) kS.textContent = semViagem.length ? (semViagem.length + ' sem viagem programada') : 'todos com viagem programada';
 
   // KPIs sempre mostram o total geral (panorama da operação)
   var totais = { viagem:0, desc:0, retorno:0, garagem:0 };
@@ -1091,13 +1275,22 @@ function renderDashboard() {
   if (chip) chip.classList.toggle('on', filtroManut);
 
   // ── FILTRAR ──
+  var visSV = semViagem.filter(function(it) {
+    if (filtroStatus) return false;          // filtro de status de viagem não se aplica a quem não tem viagem
+    if (busca) {
+      var alvo2 = [rotuloCav(it.v), it.v.cavalo, it.alertas.alvos.map(function(a){ return a.label; }).join(' ')].join(' ').toLowerCase();
+      if (alvo2.indexOf(busca) < 0) return false;
+    }
+    return true;
+  });
   var vis = itens.filter(function(it) {
     if (filtroStatus && it.v.status !== filtroStatus) return false;
     if (filtroManut  && !it.nAlertas) return false;
     if (busca) {
       var alvo = [
         frotaLabel(it.v.cavalo), it.v.cavalo, it.v.motorista,
-        it.v.rota, it.v.cliente, it.v.material, it.v.carreta1, it.v.carreta2
+        it.v.rota, it.v.cliente, it.v.material, it.v.carreta1, it.v.carreta2,
+        it.alertas.alvos.map(function(a){ return a.label; }).join(' ')
       ].join(' ').toLowerCase();
       if (alvo.indexOf(busca) < 0) return false;
     }
@@ -1146,7 +1339,8 @@ function renderDashboard() {
   var sections = document.getElementById('sections');
   sections.innerHTML = '';
 
-  if (!vis.length) {
+  visSV.sort(function(a, b) { return b.nAlertas - a.nAlertas; });
+  if (!vis.length && !visSV.length) {
     sections.innerHTML = '<div class="empty-state"><div class="big-icon">🔍</div>'
       + '<h3>Nenhum caminhão encontrado</h3><p>Ajuste os filtros para ver mais resultados.</p></div>';
     document.getElementById('timestamp').textContent =
@@ -1154,7 +1348,8 @@ function renderDashboard() {
     return;
   }
 
-  ['viagem','desc','retorno','garagem'].forEach(function(key) {
+  groups.manut = visSV;
+  ['manut','viagem','desc','retorno','garagem'].forEach(function(key) {
     var list = groups[key];
     if (!list.length) return;
     var meta = STATUS_META[key];
@@ -1164,6 +1359,7 @@ function renderDashboard() {
     sec.innerHTML = '<div class="section-header"><div class="section-label">'
       + '<span class="section-dot ' + meta.dotClass + '"></span>' + meta.label
       + '</div><span class="section-count">' + list.length + '</span></div>'
+      + (key === 'manut' ? '<div class="section-nota">Caminhões com ordem de serviço ou pendência que ainda não têm viagem programada. Veja antes de programar. A referência é o cavalo; as carretas aparecem menores.</div>' : '')
       + '<div class="truck-grid" id="grid-' + key + '"></div>';
     sections.appendChild(sec);
 
@@ -1179,6 +1375,15 @@ function renderDashboard() {
       }
       if (alertas.pends.length) {
         alertHtml += '<span class="alert-badge alert-pend alert-badge-click" onclick="event.stopPropagation();abrirAlertaPend(' + _idx + ')" style="cursor:pointer">⚠️ ' + alertas.pends.length + ' Pend.</span>';
+      }
+
+      // v1.3: selos extras — urgente, aguardando peça, oficina externa
+      var rm = resumoManut(alertas);
+      var clk = ' alert-badge-click" onclick="event.stopPropagation();abrirAlertaOS(' + _idx + ')" style="cursor:pointer"';
+      if (alertas.os.length) {
+        if (rm.urg)     alertHtml += '<span class="alert-badge alert-urg' + clk + '>❗ Urgente</span>';
+        if (rm.agpeca)  alertHtml += '<span class="alert-badge alert-peca' + clk + '>🛒 ' + rm.agpeca + ' aguard. peça</span>';
+        if (rm.externa) alertHtml += '<span class="alert-badge alert-ext' + clk + '>🏢 ' + rm.externa + ' oficina ext.</span>';
       }
 
       // Carregamento: destaca em laranja se for nas próximas 6h
@@ -1209,7 +1414,7 @@ function renderDashboard() {
       }
 
       var card = document.createElement('div');
-      card.className = 'truck-card card-' + key;
+      card.className = 'truck-card card-' + key + (it.nAlertas ? ' tem-manut' : '');
       card.onclick = function() { openModal(v); };
       // balão do mural: se este caminhão (VP) tem mensagem aberta, mostra 💬
       var mv = muralVps[chaveFlex(v.cavalo)];
@@ -1218,8 +1423,9 @@ function renderDashboard() {
         + mv.n + '</div>' : '';
       card.innerHTML = '<div class="truck-icon-wrap ' + meta.iconClass + '">' + meta.icon + '</div>'
         + muralHtml
-        + '<div class="truck-plate">' + esc(frotaLabel(v.cavalo)) + '</div>'
-        + '<div class="truck-driver">' + esc(shortName(v.motorista)) + '</div>'
+        + '<div class="truck-plate">' + esc(rotuloCav(v)) + '</div>'
+        + htmlCarretas(alertas)
+        + (v.semViagem ? '<div class="truck-sem-viagem">sem viagem programada</div>' : '<div class="truck-driver">' + esc(shortName(v.motorista)) + '</div>')
         + gpsHtml
         + (carreg ? '<div class="truck-load' + (urgente ? ' urgente' : '') + '">🕐 ' + carreg + '</div>' : '')
         + (alertHtml ? '<div class="truck-alerts">' + alertHtml + '</div>' : '');
@@ -1236,7 +1442,7 @@ function openModal(v) {
   const meta = STATUS_META[v.status];
   document.getElementById('modalIcon').className = 'modal-icon ' + meta.iconClass;
   document.getElementById('modalIcon').textContent = meta.icon;
-  document.getElementById('modalPlate').textContent = frotaLabel(v.cavalo);
+  document.getElementById('modalPlate').textContent = rotuloCav(v);
   document.getElementById('modalDriver').textContent = v.motorista || '—';
 
   // badge do status + detalhe do GPS (indo para X, faltam Y km)
