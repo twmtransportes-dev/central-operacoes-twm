@@ -285,6 +285,35 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
 .btn-save{width:100%;padding:13px;background:var(--ac);border:none;border-radius:var(--r2);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:6px;transition:.15s}
 .btn-save:hover{background:var(--ac2)}
 .btn-save:disabled{opacity:.6;cursor:not-allowed}
+
+/* ── v1.4: quadro de pedido de compra (Ag. Peça) ── */
+.modal.pc{max-width:560px;max-height:92vh;border-radius:20px 20px 0 0;padding:0;overflow:hidden;display:flex;flex-direction:column}
+.pc-head{padding:16px 18px 12px;background:linear-gradient(135deg,rgba(91,141,239,.22),rgba(91,141,239,0));border-bottom:1px solid var(--brd2)}
+.pc-head .modal-title{margin:0 0 4px}
+.pc-sub{font-size:11px;color:var(--tx3)}
+.pc-body{padding:14px 18px;overflow-y:auto;flex:1}
+.pc-foot{padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--brd2);background:var(--bg2)}
+.pc-seg{display:flex;gap:6px}
+.pc-seg button{flex:1;padding:10px;border:1.5px solid var(--brd2);border-radius:10px;background:var(--bg3);color:var(--tx2,var(--tx));font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
+.pc-seg button.on-n{border-color:var(--cyan);background:var(--cyan-bg);color:var(--cyan)}
+.pc-seg button.on-u{border-color:var(--red);background:var(--red-bg);color:var(--red)}
+.pc-eq{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.pc-eq button{padding:6px 12px;border-radius:16px;border:1.5px solid var(--brd2);background:var(--bg3);color:var(--tx);font-weight:700;font-size:12px;cursor:pointer;font-family:inherit}
+.pc-eq button.on{border-color:var(--cyan);background:var(--cyan-bg);color:var(--cyan)}
+.pc-item{border:1.5px solid var(--brd2);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--bg3);position:relative}
+.pc-item-n{font-size:10px;font-weight:800;letter-spacing:.7px;color:var(--cyan);text-transform:uppercase;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.pc-item-n button{background:none;border:none;color:var(--tx3);font-size:16px;cursor:pointer}
+.pc-row{display:flex;gap:8px;margin-top:8px;align-items:stretch}
+.pc-row .inp{flex:1}
+.pc-qtd{display:flex;align-items:center;border:1.5px solid var(--brd2);border-radius:10px;background:var(--bg2);overflow:hidden}
+.pc-qtd button{width:34px;border:none;background:none;color:var(--tx);font-size:18px;font-weight:700;cursor:pointer}
+.pc-qtd input{width:40px;text-align:center;border:none;background:none;color:var(--tx);font-size:14px;font-weight:700;outline:none;font-family:inherit}
+.pc-foto{display:flex;align-items:center;gap:10px;margin-top:8px}
+.pc-foto label{display:inline-flex;align-items:center;gap:6px;padding:9px 12px;border-radius:10px;background:var(--cyan-bg);color:var(--cyan);font-weight:700;font-size:12px;cursor:pointer}
+.pc-foto img{width:46px;height:46px;border-radius:8px;object-fit:cover;border:1.5px solid var(--brd2)}
+.pc-add{width:100%;padding:12px;border:2px dashed var(--cyan);border-radius:12px;background:none;color:var(--cyan);font-weight:800;font-size:13px;cursor:pointer;font-family:inherit;margin-bottom:12px}
+.pc-sec{padding:11px;border:1.5px solid var(--brd2);border-radius:10px;background:var(--bg3);color:var(--tx);font-weight:700;font-size:12px;cursor:pointer;font-family:inherit;width:100%;margin-top:8px}
+
 .btn-add-manut{width:100%;padding:11px;background:transparent;border:1.5px dashed var(--ac);border-radius:var(--r2);color:var(--ac);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin-bottom:10px;transition:.15s}
 .btn-add-manut:hover{background:var(--ac-bg,rgba(99,91,255,.08))}
 .n-chip{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--brd2);border-radius:var(--r2);padding:8px 10px;margin-bottom:6px;font-size:12px}
@@ -621,12 +650,30 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
   <button class="btn-save" onclick="confirmarMec()">✓ Atribuir</button>
 </div></div>
 
-<!-- Ag. Peça -->
-<div class="overlay" id="m-agp"><div class="modal">
-  <div class="modal-title">🔵 Aguardando Peça <button class="modal-x" onclick="fM('m-agp')">✕</button></div>
-  <div class="fld"><label class="lbl">Qual peça? *</label><input class="inp" id="agp-peca" placeholder="Ex: Pneu 295/80, Módulo ECU..."></div>
-  <div class="fld"><label class="lbl">Previsão chegada</label><input class="inp" id="agp-prev" type="date"></div>
-  <button class="btn-save" onclick="confirmarAgP()">✓ Confirmar</button>
+<!-- Ag. Peça + pedido de compra -->
+<div class="overlay" id="m-agp"><div class="modal pc">
+  <div class="pc-head">
+    <div class="modal-title">🛒 Aguardando peça · Pedido de compra <button class="modal-x" onclick="fM('m-agp')">✕</button></div>
+    <div class="pc-sub" id="pc-sub">—</div>
+  </div>
+  <div class="pc-body">
+    <div class="fld"><label class="lbl">Equipamento do pedido</label>
+      <div class="pc-eq" id="pc-eq"></div>
+      <input class="inp" id="pc-frota" placeholder="Cavalo (VP-183) ou carreta (RB-175)">
+    </div>
+    <div class="fld"><label class="lbl">Urgência</label>
+      <div class="pc-seg"><button id="pc-un" onclick="pcUrg('NORMAL')">Normal</button><button id="pc-uu" onclick="pcUrg('URGENTE')">🔥 Urgente</button></div>
+    </div>
+    <label class="lbl">Peças</label>
+    <div id="pc-itens"></div>
+    <button class="pc-add" onclick="pcAdd()">＋ Adicionar mais uma peça</button>
+    <div class="fld"><label class="lbl">Previsão de chegada (opcional)</label><input class="inp" id="agp-prev" type="date"></div>
+    <div class="fld"><label class="lbl">Observação (opcional)</label><input class="inp" id="pc-obs" placeholder="Detalhes para o comprador..."></div>
+  </div>
+  <div class="pc-foot">
+    <button class="btn-save" id="pc-enviar" onclick="pcEnviar(true)" style="margin-top:0">📤 Enviar pedido de compra</button>
+    <button class="pc-sec" onclick="pcEnviar(false)">Só marcar aguardando peça (sem pedido)</button>
+  </div>
 </div></div>
 
 <!-- Oficina Externa -->
@@ -1598,28 +1645,191 @@ function confirmarMec(){
   if(_fcOsId===_ctxOS) abrirFC(_ctxOS);
 }
 
+// ── Pedido de compra direto da Manutenção (v1.4) ──
+var COMPRAS_URL = localStorage.getItem('twm_compras_script') ||
+  'https://script.google.com/macros/s/AKfycbyEG37aoa1NuTtmyeXRNeNYa7-BvOiK5WwBdr2jsfdppoexxZ5yeFiULWORO47BCQPZ/exec';
+var IMGBB_KEY_MN = '4a02e2a2c68223fd6a37ebbffefe4501';
+var FILA_PC_KEY  = 'twm_pedidos_compra_fila';
+var _pcItens = [], _pcUrg = 'NORMAL', _pcEnviando = false;
+
+function pcTokens(frota){
+  var t=String(frota||'').toUpperCase().split(/[\s,\/;]+/).filter(function(x){return /^[A-Z]{1,3}L?-?\d/.test(x);});
+  return t.length?t:(frota?[String(frota).toUpperCase()]:[]);
+}
+function pcUrg(u){
+  _pcUrg=u;
+  document.getElementById('pc-un').className=u==='NORMAL'?'on-n':'';
+  document.getElementById('pc-uu').className=u==='URGENTE'?'on-u':'';
+}
+function pcEquip(v){
+  document.getElementById('pc-frota').value=v;
+  [].forEach.call(document.querySelectorAll('#pc-eq button'),function(b){b.className=(b.getAttribute('data-v')===v)?'on':'';});
+}
+function pcAdd(){
+  pcLer();
+  _pcItens.push({spec:'',pn:'',qty:1,foto:''});
+  pcRender();
+  var inp=document.querySelectorAll('#pc-itens .pc-spec'); if(inp.length) inp[inp.length-1].focus();
+}
+function pcDel(i){ pcLer(); _pcItens.splice(i,1); if(!_pcItens.length)_pcItens.push({spec:'',pn:'',qty:1,foto:''}); pcRender(); }
+function pcQtd(i,d){ pcLer(); _pcItens[i].qty=Math.max(1,(parseFloat(_pcItens[i].qty)||1)+d); pcRender(); }
+function pcLer(){
+  [].forEach.call(document.querySelectorAll('#pc-itens .pc-item'),function(el,i){
+    if(!_pcItens[i])return;
+    _pcItens[i].spec=el.querySelector('.pc-spec').value;
+    _pcItens[i].pn=el.querySelector('.pc-pn').value;
+    _pcItens[i].qty=parseFloat(el.querySelector('.pc-q').value)||1;
+  });
+}
+function pcRender(){
+  var h='';
+  _pcItens.forEach(function(it,i){
+    h+='<div class="pc-item"><div class="pc-item-n"><span>Peça '+(i+1)+'</span>'+(_pcItens.length>1?'<button onclick="pcDel('+i+')" title="Remover">✕</button>':'')+'</div>'
+      +'<input class="inp pc-spec" placeholder="Especificação (ex.: Filtro de ar Scania R450)" value="'+esc(it.spec)+'">'
+      +'<div class="pc-row"><input class="inp pc-pn" placeholder="Part number" value="'+esc(it.pn)+'">'
+      +'<div class="pc-qtd"><button onclick="pcQtd('+i+',-1)">−</button><input class="pc-q" type="number" min="1" value="'+it.qty+'"><button onclick="pcQtd('+i+',1)">+</button></div></div>'
+      +'<div class="pc-foto"><label>📷 '+(it.foto?'Trocar foto':'Foto da peça / part number')+'<input type="file" accept="image/*" capture="environment" style="display:none" onchange="pcFoto('+i+',this)"></label>'
+      +(it.foto?'<img src="'+it.foto+'" alt="">':'')+'</div></div>';
+  });
+  document.getElementById('pc-itens').innerHTML=h;
+}
+function pcFoto(i,inp){
+  var f=inp.files&&inp.files[0]; if(!f)return;
+  pcLer();
+  var r=new FileReader();
+  r.onload=function(e){ pcComprimir(e.target.result,1000,.72).then(function(d){ _pcItens[i].foto=d; pcLer(); pcRender(); }); };
+  r.readAsDataURL(f);
+}
+function pcComprimir(dataUrl,max,q){
+  return new Promise(function(res){
+    var im=new Image(); var feito=false;
+    var fim=function(v){ if(feito)return; feito=true; res(v); };
+    setTimeout(function(){fim(dataUrl);},8000);
+    im.onload=function(){
+      try{
+        var w=im.width,h=im.height,k=Math.min(1,max/Math.max(w,h));
+        var c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k);
+        c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+        fim(c.toDataURL('image/jpeg',q));
+      }catch(err){ fim(dataUrl); }
+    };
+    im.onerror=function(){fim(dataUrl);};
+    im.src=dataUrl;
+  });
+}
+function pcUpload(dataUrl){
+  var fd=new FormData(); fd.append('key',IMGBB_KEY_MN); fd.append('image',String(dataUrl).split(',')[1]);
+  var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  var to=setTimeout(function(){ if(ctl)ctl.abort(); },25000);
+  return fetch('https://api.imgbb.com/1/upload',{method:'POST',body:fd,signal:ctl?ctl.signal:undefined})
+    .then(function(r){return r.json();})
+    .then(function(d){clearTimeout(to);return (d&&d.success&&d.data)?d.data.url:'';})
+    .catch(function(){clearTimeout(to);return '';});
+}
 function abrirAgP(osId,svId){
   _ctxOS=osId;_ctxSV=svId;
-  document.getElementById('agp-peca').value='';
+  ordens=lerOS();
+  var os=ordens.find(function(o){return o.id===osId;})||{};
+  var sv=(os.servicos||[]).find(function(s){return s.id===svId;})||{};
+  document.getElementById('pc-sub').textContent=(os.frota||'')+' · '+(sv.tipo||'')+(sv.descricao?' — '+String(sv.descricao).slice(0,70):'');
+  var tk=pcTokens(os.frota);
+  document.getElementById('pc-eq').innerHTML=tk.length>1?tk.map(function(t){return '<button data-v="'+esc(t)+'" onclick="pcEquip(this.getAttribute(\'data-v\'))">'+esc(t)+'</button>';}).join(''):'';
+  pcEquip(tk[0]||os.frota||'');
+  pcUrg(os.prioridade==='urgente'||os.prioridade==='critica'?'URGENTE':'NORMAL');
+  _pcItens=[{spec:'',pn:'',qty:1,foto:''}]; pcRender();
   document.getElementById('agp-prev').value='';
+  document.getElementById('pc-obs').value='';
+  _pcEnviando=false; document.getElementById('pc-enviar').disabled=false;
   oM('m-agp');
 }
-function confirmarAgP(){
-  var peca=(document.getElementById('agp-peca').value||'').trim();
+function pcResumo(){
+  return _pcItens.filter(function(i){return String(i.spec).trim();}).map(function(i){
+    return (i.qty>1?i.qty+'x ':'')+String(i.spec).trim()+(String(i.pn).trim()?' (PN '+String(i.pn).trim()+')':'');
+  }).join('; ');
+}
+function pcUsuario(){ try{var u=JSON.parse(localStorage.getItem('twm_user_cache')||'{}');return u.nome||'';}catch(e){return '';} }
+function pcMarcar(nPed){
+  // marca o serviço como Aguardando peça (mesmo efeito do modal antigo) e registra o pedido
   var prev=document.getElementById('agp-prev').value;
-  if(!peca){toast('Informe a peça','err');return;}
   ordens=lerOS();
   var os=ordens.find(function(o){return o.id===_ctxOS;});
   var sv=os&&os.servicos.find(function(s){return s.id===_ctxSV;});
-  if(!sv) return;
-  sv.status='agpeca';sv.ag_peca=peca;
+  if(!sv) return false;
+  sv.status='agpeca'; sv.ag_peca=pcResumo();
+  if(nPed) sv.pedido_compra=nPed;
   if(prev){var p=prev.split('-');sv.ag_prev=p[2]+'/'+p[1]+'/'+p[0];}
   os.status='agpeca';
-  addHistorico(os,'Aguardando peça: '+peca);
+  addHistorico(os,'Aguardando peça: '+sv.ag_peca+(nPed?' · Pedido de compra #'+nPed:''));
   sync(os); salvarOS(); fM('m-agp'); render();
-  toast('🔵 Aguardando peça','');
   if(_fcOsId===_ctxOS) abrirFC(_ctxOS);
+  return true;
 }
+function pcEnviar(comPedido){
+  if(_pcEnviando) return;
+  pcLer();
+  var validos=_pcItens.filter(function(i){return String(i.spec).trim();});
+  if(!validos.length){ toast('Descreva ao menos uma peça','err'); return; }
+  if(!comPedido){ pcMarcar(''); toast('🔵 Aguardando peça','' ); return; }
+  var frota=String(document.getElementById('pc-frota').value||'').trim().toUpperCase();
+  if(!frota){ toast('Informe o equipamento','err'); return; }
+  _pcEnviando=true;
+  var btn=document.getElementById('pc-enviar'); btn.disabled=true; btn.textContent='⏳ Enviando fotos...';
+  var os=(lerOS().find(function(o){return o.id===_ctxOS;}))||{};
+  var obsUser=String(document.getElementById('pc-obs').value||'').trim();
+  var obs='Manutenção · OS '+(os.id||'')+(obsUser?' · '+obsUser:'');
+  var dataNec=document.getElementById('agp-prev').value||'';
+  if(dataNec){var p=dataNec.split('-');dataNec=p[2]+'/'+p[1]+'/'+p[0];}
+  // 1) sobe as fotos (uma falha de foto não derruba o pedido)
+  var fotosOk=0, fotosFalha=0;
+  var ups=validos.map(function(it){
+    if(!it.foto) return Promise.resolve('');
+    return pcUpload(it.foto).then(function(u){ if(u)fotosOk++; else fotosFalha++; return u; });
+  });
+  Promise.all(ups).then(function(urls){
+    var itens=validos.map(function(it){ return {prod:String(it.spec).trim(), pn:String(it.pn).trim(), qty:it.qty||1}; });
+    var payload={action:'savePedido', nivel:_pcUrg, frota:frota, obs:obs, solicitante:pcUsuario(), dataNec:dataNec,
+      itens:JSON.stringify(itens), fotos:JSON.stringify(urls.filter(Boolean))};
+    btn.textContent='⏳ Enviando pedido...';
+    return pcPost(payload).then(function(res){
+      if(res&&res.ok){
+        pcMarcar(res.nPed);
+        toast('✅ Pedido #'+res.nPed+' enviado'+(fotosFalha?' (sem '+fotosFalha+' foto)':''),'ok');
+      } else {
+        throw new Error((res&&res.msg)||'resposta inválida');
+      }
+    }).catch(function(err){
+      if(err&&err._rede){
+        // sem conexão: guarda na fila e reenvia sozinho; o serviço já fica Aguardando peça
+        var fila=[]; try{fila=JSON.parse(localStorage.getItem(FILA_PC_KEY)||'[]');}catch(e){}
+        fila.push({payload:payload,os:_ctxOS,ts:Date.now()});
+        try{localStorage.setItem(FILA_PC_KEY,JSON.stringify(fila));}catch(e){}
+        pcMarcar('');
+        toast('📡 Sem conexão: pedido guardado e será enviado sozinho','');
+      } else {
+        toast('⚠️ Pedido não enviado: '+(err&&err.message||'erro'),'err');
+      }
+    });
+  }).then(function(){ _pcEnviando=false; btn.disabled=false; btn.textContent='📤 Enviar pedido de compra'; });
+}
+function pcPost(payload){
+  return fetch(COMPRAS_URL+'?'+new URLSearchParams(payload).toString()).then(function(r){return r.json();},function(e){e=e||new Error('rede');e._rede=true;throw e;});
+}
+// reenvia pedidos que ficaram na fila (sem sinal)
+function pcDescarregarFila(){
+  var fila=[]; try{fila=JSON.parse(localStorage.getItem(FILA_PC_KEY)||'[]');}catch(e){}
+  if(!fila.length||!navigator.onLine) return;
+  var it=fila[0];
+  pcPost(it.payload).then(function(res){
+    if(res&&res.ok){
+      fila.shift(); try{localStorage.setItem(FILA_PC_KEY,JSON.stringify(fila));}catch(e){}
+      toast('✅ Pedido #'+res.nPed+' enviado (estava na fila)','ok');
+      if(fila.length) pcDescarregarFila();
+    }
+  }).catch(function(){});
+}
+setInterval(pcDescarregarFila,60000);
+window.addEventListener('online',pcDescarregarFila);
+setTimeout(pcDescarregarFila,4000);
 
 function abrirExt(osId,svId){
   _ctxOS=osId;_ctxSV=svId;
