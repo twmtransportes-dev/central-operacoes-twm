@@ -1754,7 +1754,7 @@ async function carregarAba(){
   if(r && !r.ok && r.codigo!=='SESSAO_INVALIDA' && r.codigo!=='SEM_PERMISSAO'){ toast(r.msg||'Erro','err'); }
   if($('corpo')) desenhar();
 }
-async function recarregarTudo(){ S.dados=null; await carregarAba(); }
+async function recarregarTudo(){ S.dados=null; S.hist=null; await carregarAba(); }
 
 // ── PAINEL ─────────────────────────────────────────────────────
 function htmlPainel(){
@@ -1788,15 +1788,18 @@ function htmlFrota(){
   var d=S.dados; if(!d) return '<div class="vazio">Sem dados.</div>';
   var b=S.frotaBusca.toUpperCase();
   var lista=d.frota.map(function(v,i){ return {v:v,i:i}; }).filter(function(x){ return !b||(x.v.vp+' '+x.v.placa+' '+x.v.carreta+' '+x.v.modelo).toUpperCase().indexOf(b)>=0; });
-  var h='<input class="inp" id="busca-f" placeholder="Buscar frota, placa ou carreta" value="'+esc(S.frotaBusca)+'" style="margin-bottom:8px"><button class="btn green" id="nova-f">+ Nova frota</button>';
+  var h=htmlUltAtt()+'<input class="inp" id="busca-f" placeholder="Buscar frota, placa ou carreta" value="'+esc(S.frotaBusca)+'" style="margin-bottom:8px"><button class="btn green" id="nova-f">+ Nova frota</button><button class="btn" id="imp-f">📥 Importar do Excel</button>';
   if(!lista.length) return h+'<div class="vazio">Nada encontrado.</div>';
   return h+lista.map(function(x){ var v=x.v;
     return '<div class="item '+(v.inativo?'off':'')+'" data-fi="'+x.i+'"><b>'+esc(v.vp)+'</b> <small style="display:inline">'+esc(v.placa)+' · '+esc(v.marca)+' '+esc(v.modelo)+' '+esc(v.ano)+'</small>'
-      +'<div>'+(v.carreta&&v.carreta!=='-'?'<span class="chip g">Carreta '+esc(v.carreta)+'</span>':'<span class="chip">Sem carreta</span>')+(v.inativo?'<span class="chip r">Desativada</span>':'')+'</div></div>'; }).join('');
+      +'<div>'+(v.carreta&&v.carreta!=='-'?'<span class="chip g">Carreta '+esc(v.carreta)+'</span>':'<span class="chip">Sem carreta</span>')+(v.inativo?'<span class="chip r">Desativada'+(S.hist&&S.hist.desde&&S.hist.desde[histChave(v.vp)]?' em '+esc(S.hist.desde[histChave(v.vp)]):'')+'</span>':'')+'</div></div>'; }).join('');
 }
 function ligarFrota(c){
   var bf=$('busca-f'); if(bf) bf.oninput=function(){ S.frotaBusca=bf.value; var pos=bf.selectionStart; desenhar(); var n=$('busca-f'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} } };
   var nf=$('nova-f'); if(nf) nf.onclick=function(){ editarFrota(null); };
+  var imf=$('imp-f'); if(imf) imf.onclick=impAbrir;
+  var uf=$('ult-f'); if(uf) uf.onclick=function(){ histAbrir(0); };
+  if(!S.hist && S.dados) histCarregar();
   Array.prototype.forEach.call(c.querySelectorAll('[data-fi]'),function(el){ el.onclick=function(){ menuFrota(+el.dataset.fi); }; });
 }
 function menuFrota(i){
@@ -1844,6 +1847,278 @@ async function ativarFrota(i){
   var res=await api('cfgchk_frota_ativo',{vp:v.vp,inativo:'SIM',motivo:r.motivo});
   toast(res.msg||'Erro',res.ok?'ok':'err'); if(res.ok) recarregarTudo();
 }
+
+// ── IMPORTAR FROTA DO EXCEL (Relação de Equipamentos) ──────────
+// O arquivo é lido aqui no aparelho; só vão para o servidor: frota, placa,
+// carreta, marca/tipo e ano (nomes, CPF e CNH do arquivo NÃO são enviados).
+var IMP = {lendo:false, lista:null, avisos:[], info:null, arquivo:'', resumo:null, enviando:false};
+var IMP_CODIGO = /^(VPL|VP|VA|RBL|RB|RA)\s*-?\s*(\d{1,5})$/;
+function impNorm(v){ return String(v===null||v===undefined?'':v).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim(); }
+function impCodigo(v){ var m=impNorm(v).match(IMP_CODIGO); return m ? m[1]+'-'+m[2] : ''; }
+function impCavalo(c){ return /^(VPL|VP|VA)-/.test(c); }
+function impVazia(r){ for(var i=0;i<r.length;i++){ if(String(r[i]===null||r[i]===undefined?'':r[i]).trim()) return false; } return true; }
+function impAno(v){ var m=String(v===null||v===undefined?'':v).match(/\b(19|20)\d{2}\b/); return m?m[0]:''; }
+
+// Acha as colunas: pelo cabeçalho (VEÍCULO, PLACA, MARCA, ANO) ou, sem cabeçalho, pela coluna que tem os códigos de frota
+function impColunas(linhas){
+  for(var i=0;i<Math.min(linhas.length,40);i++){
+    var h=(linhas[i]||[]).map(impNorm), iv=h.indexOf('VEICULO'), ip=h.indexOf('PLACA');
+    if(iv>=0 && ip>=0){
+      var im=-1, ia=-1;
+      h.forEach(function(x,j){ if(im<0 && x.indexOf('MARCA')===0) im=j; if(ia<0 && x==='ANO') ia=j; });
+      return {cab:i, v:iv, p:ip, m:im, a:ia};
+    }
+  }
+  var cont={};
+  linhas.forEach(function(r){ (r||[]).forEach(function(c,j){ if(impCodigo(c)) cont[j]=(cont[j]||0)+1; }); });
+  var melhor=-1, n=0; Object.keys(cont).forEach(function(j){ if(cont[j]>n){ n=cont[j]; melhor=+j; } });
+  if(melhor<0) return null;
+  return {cab:-1, v:melhor, p:melhor+1, m:melhor+2, a:melhor+3};
+}
+
+// Regra da relação: cavalo seguido das carretas atreladas nas linhas de baixo;
+// linha em branco ou título encerra o conjunto; carretas soltas = reserva.
+function impMontar(linhas){
+  var col=impColunas(linhas);
+  if(!col) return {erro:'Não achei a coluna dos veículos (VEÍCULO / PLACA) nem códigos de frota no arquivo.'};
+  var unid={}, ordem=[], avisos=[], atual=null, reservas=0, atreladas=0;
+  for(var i=col.cab+1;i<linhas.length;i++){
+    var r=linhas[i]||[], lin=i+1;
+    if(impVazia(r)){ atual=null; continue; }
+    var cel=function(j){ return j>=0 && r[j]!==null && r[j]!==undefined ? String(r[j]).trim() : ''; };
+    var cod=impCodigo(r[col.v]);
+    if(!cod){
+      var txt=impNorm(r[col.v]);
+      if(txt){ atual=null; continue; }                       // título de seção / cabeçalho repetido
+      var pl=cel(col.p);
+      if(/^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/i.test(pl.replace(/\s/g,''))) avisos.push('Linha '+lin+': equipamento sem número de frota (placa '+pl+') — não importado.');
+      continue;                                              // linha de CPF/CNH etc.
+    }
+    var dado={vp:cod, placa:cel(col.p).toUpperCase().replace(/\s+/g,''), marca_tipo:cel(col.m).replace(/\s+/g,' '), ano:impAno(r[col.a]), linha:lin, carreta:'-'};
+    var u=unid[cod];
+    if(!u){ u=dado; u._car=[]; unid[cod]=u; ordem.push(cod); }
+    else {
+      if(impCavalo(cod)) avisos.push('Linha '+lin+': '+cod+' aparece de novo — usei a primeira vez (linha '+u.linha+').');
+      ['placa','marca_tipo','ano'].forEach(function(k){ if(!u[k] && dado[k]) u[k]=dado[k]; });
+    }
+    if(impCavalo(cod)){
+      atual=u;
+      if(/TANQUE/.test(impNorm(dado.marca_tipo))) avisos.push('Linha '+lin+': '+cod+' está descrito como "'+dado.marca_tipo+'" — confira se não é carreta.');
+    } else if(atual){
+      if(atual._car.indexOf(cod)<0){
+        if(atual._car.length<3){ atual._car.push(cod); atreladas++; }
+        else avisos.push('Linha '+lin+': '+atual.vp+' já tem 3 carretas — '+cod+' não foi atrelada.');
+      }
+    } else reservas++;
+  }
+  var lista=ordem.map(function(c){ var u=unid[c]; return {vp:u.vp, placa:u.placa, marca_tipo:u.marca_tipo, ano:u.ano, linha:u.linha, carreta:u._car.length?u._car.join('/'):'-'}; });
+  if(!lista.length) return {erro:'Nenhum código de frota (VP, VPL, VA, RB, RBL, RA) encontrado no arquivo.'};
+  var cav=lista.filter(function(x){ return impCavalo(x.vp); }).length;
+  return {lista:lista, avisos:avisos, info:{cavalos:cav, carretas:lista.length-cav, atreladas:atreladas, reservas:reservas}};
+}
+
+// ── tela de importação (dentro da aba Frota da Config) ──────────
+var IMP_CSS = "\n.imp-zona{border:2px dashed var(--blue2);border-radius:14px;padding:26px 14px;text-align:center;cursor:pointer;background:rgba(96,165,250,.06);margin:8px 0 6px}\n.imp-zona.on{background:rgba(96,165,250,.18)}\n.imp-zona b{display:block;font-size:15px;margin-bottom:4px}\n.imp-zona span{font-size:12px;color:var(--mu)}\n.imp-sec{margin-top:10px}\n.imp-sec h4{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}\n.imp-alt{font-size:12px;border-bottom:1px solid var(--brd);padding:5px 0;line-height:1.4}\n.imp-alt b{font-size:13px}\n.imp-av{font-size:12px;color:var(--amber);line-height:1.45;padding:2px 0}\n";
+
+function impCarregarLib(){
+  return new Promise(function(ok, falha){
+    if(window.XLSX) return ok();
+    var urls=['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'];
+    (function tentar(k){
+      if(k>=urls.length) return falha(new Error('Não consegui carregar o leitor de Excel. Verifique a internet.'));
+      var s=document.createElement('script'); s.src=urls[k]; s.async=true;
+      s.onload=function(){ window.XLSX ? ok() : tentar(k+1); };
+      s.onerror=function(){ tentar(k+1); };
+      document.head.appendChild(s);
+    })(0);
+  });
+}
+
+async function apiPost(action, params){
+  var u=user(), corpo={action:action, email:u.email||'', token:u.sessionToken||''};
+  Object.keys(params||{}).forEach(function(k){ if(params[k]!==null && params[k]!==undefined) corpo[k]=params[k]; });
+  var j;
+  try{
+    var res=await fetch(CFG_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corpo)});
+    j=await res.json();
+  }catch(e){ return {ok:false,msg:'Sem conexão com o servidor (ou o Script ainda não tem a importação instalada). Tente de novo.'}; }
+  if(j && (j.codigo==='SESSAO_INVALIDA' || j.codigo==='SEM_PERMISSAO')) negar(j.msg);
+  if(j && j.ok===undefined) return {ok:false,msg:'Resposta inesperada do servidor.'};
+  return j;
+}
+
+function impAbrir(){
+  IMP={lendo:false, lista:null, avisos:[], info:null, arquivo:'', resumo:null, enviando:false};
+  abrir('<h2>Importar frota do Excel<button data-x="1">×</button></h2>'
+    +'<p style="font-size:13px;color:var(--mu);line-height:1.45">Use a <b>Relação de Equipamentos</b> (cavalo seguido das carretas atreladas nas linhas de baixo; carretas soltas = reserva). Antes de gravar você vê tudo o que vai mudar.</p>'
+    +'<div class="imp-zona" id="imp-zona"><b>📥 Arraste o arquivo aqui</b><span>ou toque para escolher · ou copie o arquivo (ou as células do Excel) e cole aqui com Ctrl+V</span></div>'
+    +'<input type="file" id="imp-arq" accept=".xlsx,.xls,.xlsm,.csv" style="display:none">'
+    +'<div id="imp-corpo"></div>');
+  $('md').querySelector('[data-x]').onclick=fechar;
+  var z=$('imp-zona'), inp=$('imp-arq');
+  z.onclick=function(){ if(!IMP.lendo && !IMP.enviando) inp.click(); };
+  inp.onchange=function(){ if(inp.files && inp.files[0]) impLerArquivo(inp.files[0]); inp.value=''; };
+  z.ondragover=function(e){ e.preventDefault(); z.classList.add('on'); };
+  z.ondragleave=function(){ z.classList.remove('on'); };
+  z.ondrop=function(e){ e.preventDefault(); z.classList.remove('on'); var f=e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if(f) impLerArquivo(f); };
+  if(!window._impColarLigado){
+    window._impColarLigado=true;
+    window.addEventListener('paste', function(e){
+      if(!R || !$('imp-zona') || IMP.lendo || IMP.enviando) return;   // só quando a tela de importação está aberta
+      var cd=e.clipboardData; if(!cd) return;
+      if(cd.files && cd.files.length){ e.preventDefault(); impLerArquivo(cd.files[0]); return; }
+      var txt=cd.getData('text/plain');
+      if(txt && txt.indexOf('\t')>=0){ e.preventDefault(); impProcessar(txt.split(/\r?\n/).map(function(l){ return l.split('\t'); }), 'células coladas'); }
+    });
+  }
+}
+
+function impMsg(html){ var c=$('imp-corpo'); if(c) c.innerHTML=html; }
+
+async function impLerArquivo(arq){
+  if(!/\.(xlsx|xls|xlsm|csv)$/i.test(arq.name||'')){ impMsg('<div class="msg err">Escolha um arquivo do Excel (.xlsx, .xls) ou .csv.</div>'); return; }
+  IMP.lendo=true; impMsg('<div class="vazio">⏳ Lendo '+esc(arq.name)+'…</div>');
+  try{
+    await impCarregarLib();
+    var buf=await arq.arrayBuffer();
+    var wb=window.XLSX.read(buf,{type:'array'});
+    var linhas=null;
+    for(var i=0;i<wb.SheetNames.length;i++){       // a primeira aba que tem VEÍCULO / PLACA
+      var l=window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[i]],{header:1,raw:true,defval:null,blankrows:true});
+      var c=impColunas(l); if(c && c.cab>=0){ linhas=l; break; }
+    }
+    if(!linhas) linhas=window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null,blankrows:true});
+    IMP.lendo=false;
+    await impProcessar(linhas, arq.name);
+  }catch(e){ IMP.lendo=false; impMsg('<div class="msg err">'+esc(e.message||'Não foi possível ler o arquivo.')+'</div>'); }
+}
+
+async function impProcessar(linhas, nome){
+  var m=impMontar(linhas);
+  if(m.erro){ impMsg('<div class="msg err">'+esc(m.erro)+'</div>'); return; }
+  IMP.lista=m.lista; IMP.avisos=m.avisos; IMP.info=m.info; IMP.arquivo=nome||'arquivo';
+  impMsg('<div class="vazio">⏳ Comparando com a frota atual…</div>');
+  IMP.enviando=true;
+  var r=await apiPost('cfgchk_frota_importar',{frota:JSON.stringify(IMP.lista), simular:'SIM', arquivo:IMP.arquivo});
+  IMP.enviando=false;
+  if(!r.ok){ impMsg('<div class="msg err">'+esc(r.msg||'Erro ao comparar.')+'</div>'); return; }
+  IMP.resumo=r; impPrevia();
+}
+
+function impChips(lista, cls, max){
+  max=max||60;
+  var h=lista.slice(0,max).map(function(x){ return '<span class="chip '+(cls||'')+'">'+esc(x)+'</span>'; }).join('');
+  return h+(lista.length>max?'<span class="chip">+'+(lista.length-max)+'</span>':'');
+}
+
+function impPrevia(){
+  var r=IMP.resumo, i=IMP.info;
+  var mudancas=r.novas.length+r.alteradas.length+r.reativadas.length+r.desativadas.length;
+  var h='<div class="box" style="margin:4px 0 8px"><b>'+esc(IMP.arquivo)+'</b><p style="margin:4px 0 0">'+i.cavalos+' cavalos/caminhões · '+i.carretas+' carretas ('+i.atreladas+' atreladas, '+i.reservas+' de reserva)</p></div>';
+  h+='<div class="grid"><div class="stat good"><b>'+r.novas.length+'</b><span>Novas</span></div><div class="stat warn"><b>'+r.alteradas.length+'</b><span>Alteradas</span></div>'
+    +'<div class="stat '+(r.desativadas.length?'bad':'good')+'"><b>'+r.desativadas.length+'</b><span>Serão desativadas</span></div><div class="stat"><b>'+r.sem_mudanca+'</b><span>Sem mudança</span></div></div>';
+  if(r.ativos_antes && r.desativadas.length > Math.max(5, r.ativos_antes*0.25))
+    h+='<div class="msg err">⚠️ Atenção: '+r.desativadas.length+' de '+r.ativos_antes+' frotas ativas vão ser desativadas. Confira se o arquivo está completo antes de confirmar.</div>';
+  if(r.novas.length) h+='<div class="imp-sec"><h4>Novas ('+r.novas.length+')</h4>'+impChips(r.novas,'g')+'</div>';
+  if(r.reativadas.length) h+='<div class="imp-sec"><h4>Voltam a ficar ativas ('+r.reativadas.length+')</h4>'+impChips(r.reativadas,'g')+'</div>';
+  if(r.alteradas.length) h+='<div class="imp-sec"><h4>Alteradas ('+r.alteradas.length+')</h4>'
+    +r.alteradas.slice(0,80).map(function(a){ return '<div class="imp-alt"><b>'+esc(a.vp)+'</b> · '+a.mudancas.map(esc).join(' · ')+'</div>'; }).join('')
+    +(r.alteradas.length>80?'<div class="imp-alt">… e mais '+(r.alteradas.length-80)+'</div>':'')+'</div>';
+  if(r.desativadas.length) h+='<div class="imp-sec"><h4>Serão desativadas — não estão no arquivo ('+r.desativadas.length+')</h4>'
+    +'<p style="font-size:12px;color:var(--mu);margin-bottom:4px">Somem da lista do motorista. Nada é apagado e dá para reativar depois.</p>'+impChips(r.desativadas,'r')+'</div>';
+  // carretas que aparecem em mais de um cavalo (normal: elas trocam de cavalo)
+  var em={}; IMP.lista.forEach(function(u){ if(u.carreta!=='-') u.carreta.split('/').forEach(function(c){ (em[c]=em[c]||[]).push(u.vp); }); });
+  var dup=Object.keys(em).filter(function(c){ return em[c].length>1; }).map(function(c){ return c+' → '+em[c].join(', '); });
+  var av=IMP.avisos.concat(r.avisos||[]);
+  if(av.length || dup.length){
+    h+='<div class="imp-sec"><h4>Avisos</h4>'+av.map(function(a){ return '<div class="imp-av">• '+esc(a)+'</div>'; }).join('');
+    if(dup.length) h+='<div class="imp-av" style="color:var(--mu)">• Carretas atreladas a mais de um cavalo no arquivo (gravado como está): '+esc(dup.join(' · '))+'</div>';
+    h+='</div>';
+  }
+  h+='<p style="font-size:12px;color:var(--mu);margin-top:10px">Antes de gravar, uma cópia de segurança da aba FROTA é guardada na planilha (aba oculta FROTA_BACKUP_…).</p>';
+  h+='<div class="msg err" id="imp-err" style="display:none"></div><div style="margin-top:12px"><button class="btn gray" id="imp-canc">Cancelar</button>'
+    +(mudancas?'<button class="btn green" id="imp-ok">Confirmar importação</button>':'<span style="font-size:13px;color:var(--green);font-weight:700">✅ A frota já está igual ao arquivo.</span>')+'</div>';
+  impMsg(h);
+  $('imp-canc').onclick=fechar;
+  var ok=$('imp-ok'); if(ok) ok.onclick=impConfirmar;
+}
+
+async function impConfirmar(){
+  if(IMP.enviando) return;
+  var ok=$('imp-ok'); IMP.enviando=true; if(ok){ ok.disabled=true; ok.textContent='⏳ Gravando…'; }
+  var r=await apiPost('cfgchk_frota_importar',{frota:JSON.stringify(IMP.lista), arquivo:IMP.arquivo});
+  IMP.enviando=false;
+  if(!r.ok){
+    if(ok){ ok.disabled=false; ok.textContent='Confirmar importação'; }
+    var er=$('imp-err'); if(er){ er.textContent=r.msg||'Erro ao gravar.'; er.style.display='block'; }
+    return;
+  }
+  impMsg('<div class="msg ok">✅ '+esc(r.msg||'Frota atualizada.')+'</div><div style="margin-top:12px"><button class="btn" id="imp-fim">Fechar</button></div>');
+  $('imp-fim').onclick=fechar;
+  toast('Frota importada','ok');
+  try{ if(typeof carregarFrotaServidor==='function') carregarFrotaServidor(); }catch(e){}
+  recarregarTudo();
+}
+
+CFG_CSS += IMP_CSS;
+
+// ── ÚLTIMA ATUALIZAÇÃO DA RELAÇÃO DE FROTA (histórico: entrou / saiu / voltou) ──
+var HIST_CSS = "\n.uatt{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--brd2);border-left:4px solid var(--amber);border-radius:12px;padding:10px 13px;margin-bottom:10px;cursor:pointer}\n.uatt:active{opacity:.7}\n.uatt .ic{font-size:22px}\n.uatt small{display:block;font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;font-weight:700}\n.uatt b{display:block;font-size:16px}\n.uatt i{display:block;font-style:normal;font-size:12px;color:var(--mu);margin-top:1px}\n.uatt .seta{margin-left:auto;color:var(--mu);font-size:20px}\n.hmov{font-size:13px;border-bottom:1px solid var(--brd);padding:7px 0;line-height:1.4}\n.hmov b{font-size:14px}\n.hmov small{display:block;color:var(--mu);font-size:12px}\n.hlote{display:flex;justify-content:space-between;gap:8px;font-size:13px;border-bottom:1px solid var(--brd);padding:9px 2px;cursor:pointer}\n.hlote.on{color:var(--blue2);font-weight:700}\n.hlote span{color:var(--mu);font-size:12px;white-space:nowrap}\n";
+function histChave(vp){ return String(vp||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^VPL/,'VP').replace(/^RBL/,'RB'); }
+async function histCarregar(){
+  if(S.histCarregando) return;
+  S.histCarregando=true;
+  var r=await api('cfgchk_frota_historico');
+  S.histCarregando=false;
+  S.hist = r.ok ? r : {ok:false, lotes:[], desde:{}, erro:r.msg};
+  if($('corpo') && S.aba==='frota') desenhar();
+}
+function histDataHora(q){ var p=String(q||'').split(' '); return p.length>1 ? p[0]+' às '+p[1] : q; }
+function histResumoLote(L){
+  var p=[];
+  if(L.entrou.length) p.push(L.entrou.length+' entr'+(L.entrou.length>1?'aram':'ou'));
+  if(L.saiu.length) p.push(L.saiu.length+' sa'+(L.saiu.length>1?'íram':'iu'));
+  if(L.voltou.length) p.push(L.voltou.length+' volt'+(L.voltou.length>1?'aram':'ou'));
+  if(!p.length) p.push(L.alteradas ? L.alteradas+' com dados alterados' : 'sem entrada ou saída');
+  return p.join(' · ');
+}
+function htmlUltAtt(){
+  if(!S.hist) return '<div class="uatt"><span class="ic">🕓</span><div><small>Última atualização da relação de frota</small><i>Carregando…</i></div></div>';
+  if(!S.hist.ok) return '';                                  // sem o script novo: não mostra nada
+  var L=S.hist.lotes[0];
+  if(!L) return '<div class="uatt" style="cursor:default"><span class="ic">🕓</span><div><small>Última atualização da relação de frota</small><i>Ainda sem registro — começa a contar na próxima importação ou cadastro.</i></div></div>';
+  return '<div class="uatt" id="ult-f"><span class="ic">🕓</span><div><small>Última atualização da relação de frota</small><b>'+esc(histDataHora(L.quando))+'</b><i>'+esc(histResumoLote(L))+' · toque para ver</i></div><span class="seta">›</span></div>';
+}
+function histItem(x, mostrarDet){
+  var desc=[x.placa, [x.marca,x.modelo].join(' ').trim(), x.ano].filter(function(s){ return s; }).join(' · ');
+  var car=x.carreta && x.carreta!=='-' ? 'Carreta '+x.carreta : '';
+  return '<div class="hmov"><b>'+esc(x.vp)+'</b>'+(desc?' <small style="display:inline">'+esc(desc)+'</small>':'')
+    +(car?'<small>'+esc(car)+'</small>':'')+(mostrarDet && x.detalhe?'<small>Motivo: '+esc(x.detalhe)+'</small>':'')+'</div>';
+}
+function histAbrir(idx){
+  var H=S.hist, L=H && H.lotes[idx]; if(!L) return;
+  var origem = L.origem==='IMPORTACAO' ? 'Importação do Excel'+(L.arquivo?' ('+L.arquivo+')':'') : 'Alteração feita na Config';
+  var h='<h2>Atualização da frota<button data-x="1">×</button></h2>'
+    +'<p style="font-size:15px;font-weight:700;margin-bottom:2px">'+esc(histDataHora(L.quando))+'</p>'
+    +'<p style="font-size:12px;color:var(--mu);margin-bottom:8px">'+esc(origem)+(L.usuario?' · por '+esc(L.usuario):'')+'</p>';
+  var sec=function(t, cor, lista, det){ return lista.length ? '<div class="imp-sec"><h4 style="color:'+cor+'">'+t+' ('+lista.length+')</h4>'+lista.map(function(x){ return histItem(x,det); }).join('')+'</div>' : ''; };
+  h+=sec('🟢 Entraram na frota','var(--green)',L.entrou,false);
+  h+=sec('🔴 Saíram da frota (desmobilizados)','var(--red)',L.saiu,true);
+  h+=sec('🔵 Voltaram para a frota','var(--blue2)',L.voltou,false);
+  if(!L.entrou.length && !L.saiu.length && !L.voltou.length) h+='<div class="msg ok" style="color:var(--mu);background:var(--bg2)">Nenhum caminhão entrou ou saiu nesta atualização.</div>';
+  if(L.alteradas) h+='<p style="font-size:12px;color:var(--mu);margin-top:8px">Também: '+L.alteradas+' frota(s) com dados alterados (placa, carreta, marca ou ano).</p>';
+  if(L.repetidas.length) h+='<p style="font-size:12px;color:var(--mu);margin-top:4px">Linhas repetidas desativadas na planilha: '+esc(L.repetidas.map(function(x){ return x.vp; }).join(', '))+'</p>';
+  if(L.saiu.length) h+='<p style="font-size:12px;color:var(--mu);margin-top:8px">Os desmobilizados continuam guardados na lista abaixo (marcados como desativados) só para você. Para trazer de volta: toque nele → Reativar.</p>';
+  if(H.lotes.length>1){
+    h+='<div class="imp-sec"><h4>Atualizações anteriores</h4>'+H.lotes.map(function(x,i){
+      return '<div class="hlote '+(i===idx?'on':'')+'" data-li="'+i+'"><b>'+esc(histDataHora(x.quando))+'</b><span>'+esc(histResumoLote(x))+'</span></div>'; }).join('')
+      +(H.total>H.lotes.length?'<p style="font-size:11px;color:var(--mu);margin-top:6px">Mostrando as '+H.lotes.length+' mais recentes. O histórico completo fica na aba HISTORICO FROTA da planilha.</p>':'')+'</div>';
+  }
+  abrir(h);
+  $('md').querySelector('[data-x]').onclick=fechar;
+  Array.prototype.forEach.call($('md').querySelectorAll('[data-li]'),function(el){ el.onclick=function(){ histAbrir(+el.dataset.li); $('md').scrollTop=0; }; });
+}
+CFG_CSS += HIST_CSS;
 
 // ── REGISTROS ──────────────────────────────────────────────────
 function htmlRegistros(){
