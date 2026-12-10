@@ -1,5 +1,5 @@
 /* TWM DataLink — ASSISTENTE IA (tela)   v1.1
-   Botão flutuante ✨ com conversa por texto e por voz. Aparece só para o
+   Botão flutuante TWM IA com conversa por texto e por voz. Aparece só para o
    administrador master e para quem tem acesso liberado no módulo Assistente IA
    (o servidor confere de novo a cada pergunta).
    A URL do servidor vem do twm-config.js (carregado antes deste arquivo).
@@ -29,9 +29,20 @@
   }
   var temMic = !!(Reconhecer || noApp());
 
+  // Logo TWM IA (desenho próprio, nas cores do DataLink: azul, branco e o vermelho só no selo "IA")
+  function logoIA(px, fundo) {
+    return '<svg class="ia-logo" width="' + px + '" height="' + px + '" viewBox="0 0 56 56" aria-hidden="true">'
+      + (fundo ? '<defs><linearGradient id="iaG' + px + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5A80D2"/><stop offset="1" stop-color="#2C4C96"/></linearGradient></defs>'
+        + '<circle cx="28" cy="28" r="28" fill="url(#iaG' + px + ')"/><circle cx="28" cy="28" r="26.5" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1"/>' : '')
+      + '<text x="28" y="27.5" text-anchor="middle" font-family="Barlow,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="15.5" font-weight="800" letter-spacing=".6" fill="#fff">TWM</text>'
+      + '<rect x="16.5" y="32" width="23" height="13" rx="6.5" fill="#D25B5B"/>'
+      + '<text x="28" y="41.6" text-anchor="middle" font-family="Barlow,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing=".8" fill="#fff">IA</text>'
+      + '</svg>';
+  }
+
   var css = ''
     + '#ia-fab{position:fixed;right:18px;bottom:calc(var(--tabbar-h,0px) + 18px + env(safe-area-inset-bottom,0px));z-index:9500;width:56px;height:56px;border-radius:50%;border:none;'
-    + 'background:#3D63B8;color:#fff;font-size:24px;box-shadow:0 6px 18px rgba(30,50,100,.35);cursor:pointer;display:flex;align-items:center;justify-content:center}'
+    + 'background:transparent;padding:0;color:#fff;box-shadow:0 6px 18px rgba(30,50,100,.38);cursor:pointer;display:flex;align-items:center;justify-content:center}#ia-fab .ia-logo{display:block}'
     + '#ia-fab:active{transform:scale(.95)}'
     + '#ia-box{position:fixed;right:18px;bottom:calc(var(--tabbar-h,0px) + 86px + env(safe-area-inset-bottom,0px));z-index:9501;width:min(420px,calc(100vw - 24px));height:min(620px,calc(100vh - 140px));'
     + 'background:#fff;color:#283445;border-radius:18px;box-shadow:0 18px 50px rgba(20,30,60,.28);display:none;flex-direction:column;overflow:hidden;font-family:-apple-system,"Segoe UI",Roboto,"Barlow",sans-serif}'
@@ -60,9 +71,9 @@
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   function montar() {
-    var fab = document.createElement('button'); fab.id = 'ia-fab'; fab.title = 'Assistente DataLink'; fab.innerHTML = '✨';
+    var fab = document.createElement('button'); fab.id = 'ia-fab'; fab.title = 'TWM IA'; fab.innerHTML = logoIA(56, true);
     var box = document.createElement('div'); box.id = 'ia-box';
-    box.innerHTML = '<div id="ia-hd"><span style="font-size:22px">✨</span><b>Assistente DataLink<small>Pergunte sobre frota, OS, pendências, checklists…</small></b>'
+    box.innerHTML = '<div id="ia-hd"><span style="display:flex;flex:none">' + logoIA(36, true) + '</span><b>TWM IA<small>Pergunte sobre frota, OS, pendências, checklists…</small></b>'
       + '<button id="ia-som" title="Ler as respostas em voz alta"></button><button id="ia-limpar" title="Nova conversa">🗑</button><button id="ia-fechar" title="Fechar">✕</button></div>'
       + '<div id="ia-msgs"></div><div class="ia-sug" id="ia-sug"></div>'
       + '<div id="ia-pe"><textarea id="ia-txt" rows="1" placeholder="Escreva ou fale…"></textarea>'
