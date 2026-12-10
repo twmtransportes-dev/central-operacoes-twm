@@ -5,6 +5,13 @@
   try { if (localStorage.getItem('twm_visual') === 'antigo') return; } catch (e) {}
   var html = document.documentElement;
   html.classList.add('twm-v');
+  // ícones profissionais no lugar dos emojis (arquivo twm-icones.js, carregado junto, sem mexer nos módulos)
+  try {
+    if (!window.TWM_ICONES && !document.getElementById('twm-icones')) {
+      if (document.readyState === 'loading') document.write('<script id="twm-icones" src="twm-icones.js"><\/script>');
+      else { var sc = document.createElement('script'); sc.id = 'twm-icones'; sc.src = 'twm-icones.js'; document.head.appendChild(sc); }
+    }
+  } catch (e) {}
 
   // tema: mesma escolha que já existe na Central (auto / claro / escuro)
   function tema() {
