@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script>
+/* TWM · Guarda de versão: quando TWM_BUILD muda, apaga SÓ as cópias de dados deste módulo
+   (nunca filas offline, login ou preferências). BUILD = mesmo número do service worker. */
+(function(){
+  var BUILD='20261210-55', CACHES=['twm_apoio_motoristas'];
+  try{
+    var K='twm_build_apoio';
+    if(localStorage.getItem(K)!==BUILD){
+      CACHES.forEach(function(k){ localStorage.removeItem(k); });
+      localStorage.setItem(K,BUILD);
+    }
+  }catch(e){}
+})();
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#1d4ed8">
@@ -216,13 +230,13 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
       <label class="lbl">Motorista *</label>
       <div class="busca-wrap">
         <span class="busca-ico">🔍</span>
-        <input class="inp" id="ms-motorista" type="text" placeholder="Digite o nome para buscar..." autocomplete="off" oninput="motDigitando()" onfocus="motDigitando()">
+        <input class="inp" id="ms-motorista" type="text" placeholder="Digite o nome (da lista ou novo)..." autocomplete="off" oninput="motDigitando()" onfocus="motDigitando()">
         <button type="button" class="busca-limpar" id="ms-limpar" onclick="motLimpar()" aria-label="Limpar">✕</button>
       </div>
       <div class="sug-lista" id="ms-sugestoes"></div>
       <div class="mot-ok" id="ms-mot-ok">✅ Motorista selecionado</div>
       <div class="cad-box" id="ms-cad-box">
-        <label class="lbl">Não encontrou? Cadastrar nome</label>
+        <label class="lbl" id="ms-cad-lbl">Não está na lista? Cadastrar nome (opcional)</label>
         <div class="cad-row">
           <input class="inp" id="ms-cad-nome" type="text" placeholder="Nome completo" autocomplete="off">
           <button type="button" class="cad-ok" id="ms-cad-ok" onclick="motCadastrar()">OK</button>
@@ -479,7 +493,7 @@ async function confirmarSaida(){
   var motorista=motNomeFinal();
   var local    =(document.getElementById('ms-local').value||'').trim();
   var km       =(document.getElementById('ms-km').value||'').trim();
-  if(!motorista){ toast('Selecione o motorista na lista (ou cadastre o nome)','err'); return; }
+  if(!motorista){ toast(regra('motorista_livre','SIM')==='NAO' ? 'Selecione o motorista na lista (ou cadastre o nome)' : 'Digite o nome do motorista','err'); return; }
   if(!local)    { toast('Preencha o destino','err');   return; }
   if(!km)       { toast('Preencha a KM','err');        return; }
   if(regra('foto_saida_obrigatoria','NAO')==='SIM' && !_fotoSaida){ toast('A foto de saída é obrigatória','err'); return; }
@@ -804,6 +818,7 @@ function toggleCarro(hd, chave){
 // ── MOTORISTAS: busca com sugestões + cadastro ─────────────────
 var _motoristas   = [];      // [{nome, matricula}] vindos da planilha MOTORISTAS
 var _motListaOk   = false;   // a lista foi carregada do servidor (ou do cache)?
+var _motSrv       = false;   // a lista foi confirmada pelo SERVIDOR nesta abertura (cache velho nunca bloqueia)
 var _motSel       = '';      // nome selecionado na lista
 var _motCadastrando = false;
 
@@ -826,6 +841,7 @@ async function motCarregarLista(){
     if(data.ok && Array.isArray(data.motoristas)){
       _motoristas = data.motoristas;
       _motListaOk = true;
+      _motSrv = true;
       try{ localStorage.setItem('twm_apoio_motoristas', JSON.stringify(_motoristas)); }catch(e){}
       if(document.getElementById('modal-saida').classList.contains('on') && !_motSel) motDigitando();
     }
@@ -860,7 +876,9 @@ function motDigitando(){
   if(!_motListaOk){
     lista.innerHTML = '<div class="sug-vazio">⏳ Carregando lista de nomes...</div>';
   } else if(!achados.length){
-    lista.innerHTML = '<div class="sug-vazio">Nenhum nome encontrado com "'+motEsc(inp.value.trim())+'"</div>';
+    lista.innerHTML = regra('motorista_livre','SIM')==='NAO'
+      ? '<div class="sug-vazio">Nenhum nome encontrado com "'+motEsc(inp.value.trim())+'"</div>'
+      : '<div class="sug-vazio">Nome fora da lista: será registrado como "'+motEsc(inp.value.trim())+'"</div>';
   } else {
     lista.innerHTML = achados.slice(0,8).map(function(m, i){
       return '<div class="sug-item" data-i="'+i+'" onclick="motEscolher(this)">👤 '+motEsc(m.nome)+'</div>';
@@ -873,6 +891,8 @@ function motDigitando(){
   if(q.length >= 3 && !achados.length && _motListaOk){
     var cn = document.getElementById('ms-cad-nome');
     if(!cn._editado) cn.value = inp.value.replace(/\s+/g,' ').trim();
+    var lbl = document.getElementById('ms-cad-lbl');
+    if(lbl) lbl.textContent = regra('motorista_livre','SIM')==='NAO' ? 'Não encontrou? Cadastrar nome' : 'Não está na lista? Cadastrar nome (opcional)';
     cad.style.display = 'block';
   } else {
     cad.style.display = 'none';
@@ -912,8 +932,10 @@ function motNomeFinal(){
   var q = motNorm(document.getElementById('ms-motorista').value);
   var exato = _motoristas.filter(function(m){ return motNorm(m.nome) === q; });
   if(q && exato.length === 1) return exato[0].nome;
-  if(!_motListaOk) return (document.getElementById('ms-motorista').value||'').replace(/\s+/g,' ').trim();
-  return '';
+  // Regra "motorista_livre" (Config → Regras): SIM (padrão) aceita o nome digitado; NAO exige nome da lista
+  var livre = (document.getElementById('ms-motorista').value||'').replace(/\s+/g,' ').trim();
+  if(regra('motorista_livre','SIM')==='NAO' && _motSrv) return '';   // só bloqueia com lista confirmada pelo servidor
+  return livre.length >= 2 ? livre : '';
 }
 
 async function motCadastrar(){
@@ -1212,6 +1234,7 @@ function cfgDesenharRegras(manter){
   var h='<div class="cfg-nota">Regras valem para todos os usuários do módulo, na hora em que forem salvas.</div>'+
     sw('foto_saida_obrigatoria','📷 Foto de saída obrigatória',[['SIM','Sim'],['NAO','Não']])+
     sw('foto_retorno_obrigatoria','📷 Foto de retorno obrigatória',[['SIM','Sim'],['NAO','Não']])+
+    sw('motorista_livre','👤 Nome do motorista na saída',[['SIM','Livre (qualquer nome)'],['NAO','Só da lista']])+
     sw('km_coerente','🔢 KM menor que o último registrado',[['NAO','Ignorar'],['AVISAR','Avisar'],['BLOQUEAR','Bloquear']])+
     cfgFld('rg-uso','⏱️ Alertar carro em uso há mais de (horas)',_rg.alerta_uso_horas,'number','','0 desliga o alerta.')+
     cfgFld('rg-int','🔧 Revisão preventiva a cada (km)',_rg.revisao_intervalo_km,'number','','Padrão 10.000 km. Cada carro pode ter o seu próprio intervalo (em Carros → Editar).')+
@@ -1224,7 +1247,7 @@ async function cfgSalvarRegras(){
   if(_cfgBusy) return; _cfgBusy=true;
   var er=document.getElementById('rg-err'); er.textContent='';
   try{
-    var j=await cfgCall('cfg_regras_salvar',{foto_saida_obrigatoria:_rg.foto_saida_obrigatoria,foto_retorno_obrigatoria:_rg.foto_retorno_obrigatoria,km_coerente:_rg.km_coerente,
+    var j=await cfgCall('cfg_regras_salvar',{foto_saida_obrigatoria:_rg.foto_saida_obrigatoria,foto_retorno_obrigatoria:_rg.foto_retorno_obrigatoria,km_coerente:_rg.km_coerente,motorista_livre:_rg.motorista_livre,
       alerta_uso_horas:cfV('rg-uso'),revisao_intervalo_km:cfV('rg-int'),revisao_aviso_km:cfV('rg-av'),doc_aviso_dias:cfV('rg-doc')});
     if(j.ok){ CFG.regras=j.regras||CFG.regras; toast('✅ Regras salvas','ok'); pubCarregar(); cfgDesenharRegras(); }
     else er.textContent=cfgMsgErro(j);
