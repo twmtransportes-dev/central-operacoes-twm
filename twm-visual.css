@@ -95,7 +95,7 @@ html.twm-v.twm-desk body{ padding-left:248px!important; }
 #twm-side .twm-abas button{ all:unset; box-sizing:border-box; display:flex; align-items:center; gap:8px; width:100%; padding:9px 12px; border-radius:9px; font-size:14px; font-weight:600; color:var(--twm-lateral-tx); cursor:pointer; font-family:inherit; }
 #twm-side .twm-abas button:hover{ background:var(--twm-lateral-hover); color:var(--twm-texto); }
 #twm-side .twm-abas button.on, #twm-side .twm-abas button.active{ background:var(--twm-lateral-on); color:var(--twm-lateral-on-tx); }
-#twm-side .twm-abas button span{ background:var(--twm-alerta)!important; }
+#twm-side .twm-abas button span:not(.twm-ic):not(.twm-ic-t){ background:var(--twm-alerta)!important; }
 #twm-side .twm-usuario{ margin-top:auto; padding:14px 18px; border-top:1px solid var(--twm-lateral-borda); font-size:12px; }
 #twm-side .twm-usuario b{ display:block; color:var(--twm-texto); font-size:13px; }
 #twm-side .twm-usuario small{ opacity:.7; }
@@ -114,7 +114,8 @@ html.twm-v .ios-navbar-hero-title span, html.twm-v .ios-navbar-hero-label{ color
 html.twm-v .ios-navbar-hero-label::before{ background:var(--twm-azul)!important; }
 html.twm-v .ios-navbar-online{ color:var(--twm-texto2)!important; }
 html.twm-v .ios-navbar-online-dot{ background:var(--twm-azul)!important; box-shadow:0 0 0 2px var(--twm-azul-bg)!important; }
-html.twm-v .ios-navbar, html.twm-v .ios-navbar-hero{ background:transparent!important; }
+html.twm-v .ios-navbar-hero{ background:transparent!important; }
+html.twm-v .ios-navbar{ background:var(--twm-fundo)!important; }   /* cabeçalho fixo da Central: fundo sólido, o conteúdo não aparece por trás ao rolar */
 /* Manutenção: situação das OS em tons de azul; vermelho só para pendência */
 html.twm-v .svbadge.s-aberta, html.twm-v .svbadge.s-andando{ background:var(--twm-azul-claro)!important; color:var(--twm-azul-forte)!important; }
 html.twm-v .svbadge.s-andando{ box-shadow:inset 0 0 0 1px var(--twm-azul)!important; }
