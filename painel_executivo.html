@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1d4ed8">
+<title>TWM — Painel Executivo</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+(function(){var p=localStorage.getItem('twm_tema')||'auto';var h=new Date().getHours();var claro=p==='claro'||(p!=='escuro'&&h>=6&&h<18);if(claro)document.documentElement.classList.add('light');}());
+</script>
+<style>
+:root{--bg:#0A0A0F;--bg2:#0F0F18;--bg3:#13131E;--brd:rgba(255,255,255,.06);--brd2:rgba(255,255,255,.13);--tx:#F0EEF8;--mu:#7A7890;--blue:#2563EB;--blue2:#3B82F6;--green:#10B981;--red:#EF4444;--go:#F59E0B}
+.light{--bg:#F4F3FF;--bg2:#fff;--bg3:#fafafa;--brd:rgba(0,0,0,.07);--brd2:rgba(0,0,0,.13);--tx:#1A1A2E;--mu:#6B6880}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.hd{background:var(--blue);padding:0 14px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:2px solid var(--blue2)}
+.hd-logo{display:flex;align-items:center;gap:8px}
+.hd-badge{width:32px;height:32px;background:rgba(255,255,255,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:900;color:#fff}
+.hd-title{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#fff}
+.hd-back{font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.85);text-decoration:none}
+.content{padding:16px;max-width:1120px;margin:0 auto}
+.topo{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.page-title{font-family:'Barlow Condensed',sans-serif;font-size:24px;font-weight:800}
+.page-sub{font-size:12px;color:var(--mu)}
+.acoes{display:flex;gap:8px}
+.btn{font-family:'Barlow',sans-serif;font-weight:700;font-size:13px;border:1px solid var(--brd2);background:var(--bg2);color:var(--tx);border-radius:10px;padding:8px 12px;cursor:pointer}
+.btn.pri{background:var(--blue);border-color:var(--blue2);color:#fff}
+.btn:disabled{opacity:.5}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+@media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:12px 14px;cursor:pointer;border-top:4px solid var(--blue2);min-height:96px}
+.kpi:active{opacity:.85}
+.kpi.ok{border-top-color:var(--green)}.kpi.at{border-top-color:var(--go)}.kpi.ru{border-top-color:var(--red)}
+.kpi small{display:block;font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.5px}
+.kpi b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:34px;font-weight:900;line-height:1.1}
+.kpi i{display:block;font-style:normal;font-size:12px;color:var(--mu)}
+.grade{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:900px){.grade{grid-template-columns:1fr 1fr}.larga{grid-column:1/-1}}
+.card{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:14px}
+.card h3{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.card h3 span{font-family:'Barlow',sans-serif;font-size:11px;color:var(--mu);text-transform:none;letter-spacing:0;font-weight:600}
+.al{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:10px;background:var(--bg3);border-left:4px solid var(--blue2);margin-bottom:6px;cursor:pointer}
+.al.alto{border-left-color:var(--red)}.al.medio{border-left-color:var(--go)}
+.al .ic{font-size:18px}
+.al b{font-size:14px;display:block}
+.al small{display:block;font-size:12px;color:var(--mu);margin-top:2px}
+.al .seta{margin-left:auto;color:var(--mu);font-size:18px}
+.ok-msg{color:var(--green);font-weight:700;font-size:14px;padding:6px 2px}
+.barra{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.barra .nm{width:130px;flex-shrink:0;color:var(--tx)}
+.barra .tr{flex:1;height:14px;background:var(--bg3);border-radius:7px;overflow:hidden}
+.barra .tr div{height:100%;border-radius:7px;background:var(--blue2)}
+.barra .vl{width:34px;text-align:right;font-weight:700}
+.col{display:flex;align-items:flex-end;gap:3px;height:120px;padding-top:6px;border-bottom:1px solid var(--brd2)}
+.col .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.col .c div{width:100%;border-radius:3px 3px 0 0;min-height:1px}
+.col .c.duplo{flex-direction:row;align-items:flex-end;gap:1px}
+.col .c.duplo div{width:50%}
+.eixo{display:flex;justify-content:space-between;font-size:10px;color:var(--mu);margin-top:4px}
+.leg{display:flex;gap:14px;font-size:11px;color:var(--mu);margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+table.tb{width:100%;border-collapse:collapse;font-size:13px}
+.tb th{text-align:left;font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.4px;padding:4px 6px;border-bottom:1px solid var(--brd2)}
+.tb td{padding:7px 6px;border-bottom:1px solid var(--brd)}
+.tb tr.lk{cursor:pointer}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:7px;background:var(--bg3);white-space:nowrap}
+.tag.ru{background:rgba(239,68,68,.14);color:var(--red)}.tag.at{background:rgba(245,158,11,.14);color:var(--go)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;font-weight:700;padding:4px 9px;border-radius:8px;background:var(--bg3);border:1px solid var(--brd2)}
+.vazio{color:var(--mu);font-size:13px;padding:6px 2px}
+.carregando{text-align:center;color:var(--mu);padding:60px 10px;font-size:14px}
+.erro{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:var(--tx);border-radius:12px;padding:14px;font-size:14px;line-height:1.5}
+.avisos{font-size:12px;color:var(--mu);margin-top:12px;line-height:1.5}
+/* automações */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:300}
+.ov.on{display:flex}
+@media(min-width:700px){.ov{align-items:center}}
+.md{background:var(--bg2);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
+@media(min-width:700px){.md{border-radius:18px}}
+.md h2{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:800;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.md h2 button{background:none;border:none;color:var(--mu);font-size:22px;cursor:pointer}
+.md h4{font-family:'Barlow Condensed',sans-serif;font-size:14px;text-transform:uppercase;letter-spacing:.5px;margin:14px 0 6px;color:var(--blue2)}
+.fld{margin-bottom:10px}
+.fld label{display:block;font-size:12px;font-weight:700;color:var(--mu);margin-bottom:4px}
+.fld input,.fld textarea,.fld select{width:100%;padding:10px 12px;border:1.5px solid var(--brd2);border-radius:10px;background:var(--bg);color:var(--tx);font-family:'Barlow',sans-serif;font-size:14px;outline:none}
+.fld small{display:block;font-size:11px;color:var(--mu);margin-top:3px}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;font-size:14px;font-weight:600}
+.sw input{width:22px;height:22px}
+.msg{font-size:13px;border-radius:10px;padding:9px 11px;margin:8px 0;display:none}
+.msg.ok{display:block;background:rgba(16,185,129,.12);color:var(--green)}
+.msg.er{display:block;background:rgba(239,68,68,.12);color:var(--red)}
+.lg{font-size:12px;border-bottom:1px solid var(--brd);padding:6px 0;line-height:1.4}
+.lg b{font-size:12px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;z-index:400;display:none}
+</style>
+<script src="twm-config.js"></script>
+<script src="twm-assistente.js"></script>
+</head>
+<body>
+<div class="hd">
+  <div class="hd-logo"><div class="hd-badge">TWM</div><div class="hd-title">Painel Executivo</div></div>
+  <a class="hd-back" href="index.html">← Central</a>
+</div>
+
+<div class="content">
+  <div class="topo">
+    <div><div class="page-title">Visão geral da frota</div><div class="page-sub" id="sub">Carregando…</div></div>
+    <div class="acoes">
+      <button class="btn" id="b-atual" onclick="carregar(true)">🔄 Atualizar</button>
+      <button class="btn pri" id="b-auto" style="display:none" onclick="autoAbrir()">⚙️ Automações</button>
+    </div>
+  </div>
+  <div id="corpo"><div class="carregando">⏳ Reunindo os dados dos módulos…</div></div>
+</div>
+
+<div class="ov" id="ov"><div class="md" id="md"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// A URL do script "TWM Painel Executivo" fica no arquivo twm-config.js (um lugar só para todos)
+var PAINEL_URL = String(window.TWM_PAINEL_URL || 'COLE_AQUI_A_URL_DO_SCRIPT_DO_PAINEL');
+
+var D = null;                 // últimos dados recebidos
+var NOMES_ST = {aberta:'Aberta', andando:'Em andamento', agpeca:'Aguardando peça', externa:'Oficina externa'};
+var CORES_ST = {aberta:'var(--blue2)', andando:'#8B5CF6', agpeca:'var(--go)', externa:'#EC4899'};
+
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function user(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
+function num(n){ return (n===null||n===undefined||isNaN(n)) ? '—' : Number(n).toLocaleString('pt-BR'); }
+function toast(t){ var el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){ el.style.display='none'; },2600); }
+function diaCurto(iso){ var p=String(iso||'').split('-'); return p.length===3 ? p[2]+'/'+p[1] : iso; }
+
+// abre outro módulo do jeito da tela inicial (mantém a sessão)
+function irPara(href){
+  var u=user();
+  if(u && u.email){ try{ localStorage.setItem('twm_session', JSON.stringify({motorista:u})); }catch(e){} }
+  location.href=href;
+}
+
+async function api(action, params){
+  var u=user(), q=new URLSearchParams();
+  q.set('action',action); q.set('email',u.email||''); q.set('token',u.sessionToken||''); q.set('_',Date.now());
+  Object.keys(params||{}).forEach(function(k){ if(params[k]!==undefined && params[k]!==null) q.set(k,params[k]); });
+  try{
+    var r=await fetch(PAINEL_URL+'?'+q.toString());
+    var j=await r.json();
+    return j && typeof j==='object' ? j : {ok:false,msg:'Resposta inesperada do servidor.'};
+  }catch(e){ return {ok:false,msg:'Sem conexão com o servidor do painel. Verifique a internet e tente de novo.'}; }
+}
+
+async function carregar(forcar){
+  var c=document.getElementById('corpo'), b=document.getElementById('b-atual');
+  if(PAINEL_URL.indexOf('script.google.com')<0){
+    c.innerHTML='<div class="erro"><b>Falta ligar o painel ao script.</b><br>No GitHub, abra o arquivo <b>twm-config.js</b> e cole a URL da implantação do script <b>TWM Painel Executivo</b>.</div>';
+    document.getElementById('sub').textContent=''; return;
+  }
+  if(!user().email || !user().sessionToken){
+    c.innerHTML='<div class="erro">Entre no aplicativo com o seu usuário primeiro.<br><br><button class="btn pri" onclick="location.href=\'index.html\'">Ir para a Central</button></div>';
+    document.getElementById('sub').textContent=''; return;
+  }
+  b.disabled=true; b.textContent='⏳ Atualizando…';
+  if(!D) c.innerHTML='<div class="carregando">⏳ Reunindo os dados dos módulos…</div>';
+  var r=await api('pnl_resumo', forcar?{forcar:'SIM'}:{});
+  b.disabled=false; b.textContent='🔄 Atualizar';
+  if(!r.ok){
+    var sess=r.codigo==='SESSAO_INVALIDA';
+    c.innerHTML='<div class="erro">'+esc(r.msg||'Não foi possível carregar.')+(sess?'<br><br><button class="btn pri" onclick="location.href=\'index.html\'">Ir para a Central</button>':'')+'</div>';
+    return;
+  }
+  D=r;
+  document.getElementById('b-auto').style.display = r.master ? '' : 'none';
+  document.getElementById('sub').textContent='Atualizado em '+(r.gerado_txt||'')+(r.do_cache?' · toque em Atualizar para ler agora':'');
+  desenhar();
+}
+
+function kpi(rot, val, sub, cls, href){
+  return '<div class="kpi '+(cls||'')+'" onclick="irPara(\''+href+'\')"><small>'+rot+'</small><b>'+val+'</b><i>'+sub+'</i></div>';
+}
+function barras(lista, max){
+  if(!lista.length) return '<div class="vazio">Nada em aberto.</div>';
+  max=max||Math.max.apply(null,lista.map(function(x){ return x.n; }))||1;
+  return lista.map(function(x){
+    return '<div class="barra"><span class="nm">'+esc(x.nome)+'</span><span class="tr"><div style="width:'+Math.max(2,Math.round(x.n*100/max))+'%;background:'+(x.cor||'var(--blue2)')+'"></div></span><span class="vl">'+num(x.n)+'</span></div>';
+  }).join('');
+}
+function colunas(serie, campos, cores){
+  var max=1; serie.forEach(function(s){ campos.forEach(function(f){ if((s[f]||0)>max) max=s[f]; }); });
+  var duplo=campos.length>1;
+  var h='<div class="col">'+serie.map(function(s){
+    var tit=diaCurto(s.dia)+': '+campos.map(function(f){ return num(s[f]); }).join(' / ');
+    return '<div class="c'+(duplo?' duplo':'')+'" title="'+esc(tit)+'">'+campos.map(function(f,i){
+      return '<div style="height:'+Math.round((s[f]||0)*100/max)+'%;background:'+cores[i]+'"></div>'; }).join('')+'</div>';
+  }).join('')+'</div>';
+  if(serie.length) h+='<div class="eixo"><span>'+diaCurto(serie[0].dia)+'</span><span>'+diaCurto(serie[Math.floor(serie.length/2)].dia)+'</span><span>'+diaCurto(serie[serie.length-1].dia)+'</span></div>';
+  return h;
+}
+
+function desenhar(){
+  var r=D, f=r.frota, os=r.os, ck=r.checklist, h='';
+  var disp=f.disponibilidade, cDisp=disp===null?'':(disp>=85?'ok':(disp>=70?'at':'ru'));
+  h+='<div class="kpis">'
+    +kpi('Disponibilidade', disp===null?'—':String(disp).replace('.',',')+'%', num(f.cavalos-f.cavalos_com_os)+' de '+num(f.cavalos)+' cavalos sem OS aberta', cDisp, 'manutencao.html')
+    +kpi('OS em aberto', num(os.abertas), num(os.atrasadas)+' há '+r.regras.os_dias+'+ dias'+(os.urgentes?' · '+os.urgentes+' urgente':''), os.atrasadas?'ru':'ok', 'manutencao.html')
+    +kpi('Pendências', num(os.pendencias), 'serviços aguardando', os.pendencias?'at':'ok', 'manutencao.html')
+    +kpi('Checklists hoje', num(ck.hoje), num(ck.veiculos_hoje)+' de '+num(ck.cavalos_ativos)+' cavalos', ck.sem_total?'at':'ok', 'check_list_motoristas.html')
+    +kpi('Pedidos do checklist', num(ck.pedidos_hoje), 'hoje · '+num(ck.com_nao_hoje)+' com item "Não"', ck.pedidos_hoje?'at':'ok', 'manutencao.html')
+    +kpi('Documentos', r.docs&&r.docs.ok?num(r.docs.vencidos):'—', r.docs&&r.docs.ok?'vencidos · '+num(r.docs.vencendo)+' vencem em 30 dias':'sem resposta do módulo', r.docs&&r.docs.ok&&r.docs.vencidos?'ru':(r.docs&&r.docs.ok&&r.docs.vencendo?'at':'ok'), 'documentos.html')
+    +kpi('Carros de apoio', r.apoio&&r.apoio.ok?num(r.apoio.alertas.length):'—', r.apoio&&r.apoio.ok?'alerta(s) · '+num(r.apoio.ativos)+' carros':'sem resposta do módulo', r.apoio&&r.apoio.ok&&r.apoio.alertas.length?'at':'ok', 'carros-apoio.html')
+    +kpi('Compras', r.compras&&r.compras.ok?num(r.compras.pendentes):'—', r.compras&&r.compras.ok?'aguardando · '+num(r.compras.orcando)+' orçando · '+num(r.compras.aprovadas)+' aprovadas':'sem resposta do módulo', '', 'solicitacao_compras.html')
+    +'</div>';
+
+  h+='<div class="grade">';
+  // alertas
+  h+='<div class="card larga"><h3>⚠️ O que pede atenção <span>toque para abrir o módulo</span></h3>';
+  if(!r.alertas.length) h+='<div class="ok-msg">✅ Nenhum alerta. Tudo em dia.</div>';
+  r.alertas.forEach(function(a){
+    h+='<div class="al '+a.nivel+'" onclick="irPara(\''+esc(a.modulo)+'\')"><span class="ic">'+a.icone+'</span><div><b>'+esc(a.texto)+'</b>'+(a.detalhe?'<small>'+esc(a.detalhe)+'</small>':'')+'</div><span class="seta">›</span></div>';
+  });
+  h+='</div>';
+
+  // OS por situação
+  var st=['aberta','andando','agpeca','externa'].map(function(k){ return {nome:NOMES_ST[k], n:os.por_status[k]||0, cor:CORES_ST[k]}; });
+  st.push({nome:'Pendências', n:os.pendencias, cor:'var(--red)'});
+  h+='<div class="card"><h3>🔧 OS em aberto por situação <span>'+num(os.abertas)+' OS</span></h3>'+barras(st)+'</div>';
+
+  // disponibilidade (histórico)
+  var hist=(r.historico||[]).filter(function(x){ return !isNaN(x.disp); });
+  h+='<div class="card"><h3>📈 Disponibilidade dia a dia <span>'+(hist.length?'últimos '+hist.length+' dia(s)':'')+'</span></h3>';
+  if(hist.length<2) h+='<div class="vazio">O histórico começa a ser gravado todo dia às 23h. Em poucos dias aparece a evolução aqui.</div>'+(hist.length?'<div class="vazio">Hoje: <b>'+String(hist[0].disp).replace('.',',')+'%</b></div>':'');
+  else h+=colunas(hist.map(function(x){ return {dia:x.dia, v:x.disp}; }), ['v'], ['var(--green)']);
+  h+='</div>';
+
+  // abertas x concluídas
+  h+='<div class="card"><h3>🔁 OS abertas × concluídas <span>30 dias</span></h3>'+colunas(os.serie,['abertas','concluidas'],['var(--go)','var(--green)'])
+    +'<div class="leg"><span><i style="background:var(--go)"></i>Abertas</span><span><i style="background:var(--green)"></i>Concluídas</span></div></div>';
+
+  // checklists por dia
+  h+='<div class="card"><h3>📋 Checklists por dia <span>14 dias</span></h3>'+colunas(ck.serie.map(function(s){ return {dia:s.dia, v:s.n}; }),['v'],['var(--blue2)'])+'</div>';
+
+  // OS mais antigas
+  h+='<div class="card larga"><h3>⏳ OS mais antigas em aberto <span>toque para abrir a Manutenção</span></h3>';
+  if(!os.antigas.length) h+='<div class="vazio">Nenhuma OS em aberto.</div>';
+  else {
+    h+='<table class="tb"><tr><th>Equipamento</th><th>Serviço</th><th>Situação</th><th style="text-align:right">Dias</th></tr>';
+    os.antigas.forEach(function(o){
+      var cls=o.dias!==null&&o.dias>=r.regras.os_dias?'ru':(o.dias>=1?'at':'');
+      h+='<tr class="lk" onclick="irPara(\'manutencao.html\')"><td><b>'+esc(o.frota)+'</b>'+(/urg|alta/.test(o.prioridade)?' 🚨':'')+'</td><td>'+esc(o.desc||'—')+'</td><td>'+esc(o.status_txt)+'</td><td style="text-align:right"><span class="tag '+cls+'">'+(o.dias===null?'—':o.dias)+'</span></td></tr>';
+    });
+    h+='</table>';
+  }
+  h+='</div>';
+
+  // grupos e equipamentos
+  h+='<div class="card"><h3>🧩 OS em aberto por grupo de serviço</h3>'+barras(os.por_grupo.map(function(g){ return {nome:g.grupo, n:g.n}; }))+'</div>';
+  h+='<div class="card"><h3>🚛 Equipamentos com mais OS <span>30 dias</span></h3>'+barras(os.top_equip.map(function(e){ return {nome:e.frota, n:e.n, cor:'#8B5CF6'}; }))+'</div>';
+
+  // sem checklist
+  h+='<div class="card larga"><h3>🕓 Cavalos sem checklist há '+r.regras.dias_sem_checklist+'+ dias <span>'+num(ck.sem_total)+'</span></h3>';
+  h+= ck.sem_checklist.length ? '<div class="chips">'+ck.sem_checklist.map(function(s){ return '<span class="chip">'+esc(s.frota)+' · '+(s.dias===null?'nunca':s.dias+'d')+'</span>'; }).join('')+(ck.sem_total>ck.sem_checklist.length?'<span class="chip">+'+(ck.sem_total-ck.sem_checklist.length)+'</span>':'')+'</div>'
+       : '<div class="ok-msg">✅ Todos os cavalos ativos fizeram checklist recentemente.</div>';
+  h+='</div>';
+
+  h+='</div>';
+  if(r.avisos && r.avisos.length) h+='<div class="avisos">ℹ️ '+r.avisos.map(esc).join('<br>ℹ️ ')+'</div>';
+  h+='<div class="avisos">Disponibilidade = cavalos ativos sem OS aberta na oficina (Aberta, Em andamento, Aguardando peça ou Oficina externa). Pendências não contam como parada.</div>';
+  document.getElementById('corpo').innerHTML=h;
+}
+
+// ═══ AUTOMAÇÕES (só master) ═══
+function abrir(html){ document.getElementById('md').innerHTML=html; document.getElementById('ov').classList.add('on'); }
+function fechar(){ document.getElementById('ov').classList.remove('on'); }
+document.getElementById('ov').addEventListener('click',function(e){ if(e.target.id==='ov') fechar(); });
+function v(id){ var el=document.getElementById(id); return el ? (el.type==='checkbox' ? (el.checked?'SIM':'NAO') : el.value.trim()) : ''; }
+function horas(sel){ var h=''; for(var i=0;i<24;i++) h+='<option value="'+i+'"'+(i===+sel?' selected':'')+'>'+('0'+i).slice(-2)+':00</option>'; return h; }
+function msg(t, ok){ var m=document.getElementById('a-msg'); if(!m) return; m.className='msg '+(ok?'ok':'er'); m.textContent=t; }
+
+async function autoAbrir(){
+  abrir('<h2>⚙️ Automações<button onclick="fechar()">×</button></h2><div class="vazio">⏳ Carregando…</div>');
+  var r=await api('pnl_cfg');
+  if(!r.ok){ abrir('<h2>⚙️ Automações<button onclick="fechar()">×</button></h2><div class="erro">'+esc(r.msg)+'</div>'); return; }
+  var c=r.cfg;
+  var h='<h2>⚙️ Automações<button onclick="fechar()">×</button></h2>';
+  if(!r.instalado) h+='<div class="erro" style="margin-bottom:10px">Os horários automáticos ainda não foram criados. No editor do Apps Script, rode a função <b>pnl_instalar</b> uma vez (ou salve abaixo).</div>';
+  h+='<h4>📧 Resumo diário por e-mail</h4>'
+    +'<label class="sw">Enviar o resumo todo dia<input type="checkbox" id="a-res"'+(c.resumo_ativo?' checked':'')+'></label>'
+    +'<div class="fld"><label>Para quem (e-mails separados por vírgula)</label><textarea id="a-em" rows="2" placeholder="diretor@empresa.com, eu@empresa.com">'+esc(c.emails)+'</textarea></div>'
+    +'<div class="dois"><div class="fld"><label>Horário</label><select id="a-hr">'+horas(c.resumo_hora)+'</select></div><div></div></div>'
+    +'<h4>🚦 Regras dos alertas</h4>'
+    +'<div class="dois"><div class="fld"><label>OS atrasada a partir de (dias)</label><input id="a-os" type="number" min="1" max="60" value="'+esc(c.os_dias)+'"></div>'
+    +'<div class="fld"><label>Cavalo sem checklist há (dias)</label><input id="a-ck" type="number" min="1" max="60" value="'+esc(c.dias_sem_checklist)+'"></div></div>'
+    +'<h4>🗄️ Backup diário das planilhas</h4>'
+    +'<label class="sw">Fazer backup todo dia<input type="checkbox" id="a-bk"'+(c.backup_ativo?' checked':'')+'></label>'
+    +'<div class="dois"><div class="fld"><label>Horário</label><select id="a-bh">'+horas(c.backup_hora)+'</select></div>'
+    +'<div class="fld"><label>Guardar por (dias)</label><input id="a-bd" type="number" min="3" max="90" value="'+esc(c.backup_dias)+'"></div></div>'
+    +'<div class="fld"><label>Outras planilhas para o backup (links, separados por vírgula)</label><textarea id="a-bx" rows="2" placeholder="Já entram: Frota, Manutenção, Credenciais, Pneus e Compras">'+esc(c.backup_extra)+'</textarea><small>Já entram sempre: Frota, Manutenção, Credenciais, Pneus e Compras. A pasta fica no seu Drive: "TWM DataLink - Backups". Não compartilhe essa pasta.</small></div>'
+    +'<div class="msg" id="a-msg"></div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn pri" id="a-salvar" onclick="autoSalvar()">Salvar</button>'
+    +'<button class="btn" id="a-teste" onclick="autoTeste()">📧 Enviar resumo de teste para mim</button>'
+    +'<button class="btn" id="a-bkn" onclick="autoBackup()">🗄️ Fazer backup agora</button></div>'
+    +'<h4>🧾 Últimas execuções</h4>'
+    +(r.log.length ? r.log.map(function(l){ return '<div class="lg"><b>'+esc(l.quando)+'</b> · '+esc(l.tarefa)+' · '+esc(l.resultado)+(l.detalhe?'<br><span style="color:var(--mu)">'+esc(l.detalhe.slice(0,160))+'</span>':'')+'</div>'; }).join('') : '<div class="vazio">Nada ainda.</div>');
+  abrir(h);
+}
+async function autoSalvar(){
+  var b=document.getElementById('a-salvar'); b.disabled=true; b.textContent='⏳ Salvando…';
+  var r=await api('pnl_cfg_salvar',{emails:v('a-em'), resumo_ativo:v('a-res'), resumo_hora:v('a-hr'), os_dias:v('a-os'), dias_sem_checklist:v('a-ck'),
+                                    backup_ativo:v('a-bk'), backup_hora:v('a-bh'), backup_dias:v('a-bd'), backup_extra:v('a-bx')});
+  b.disabled=false; b.textContent='Salvar';
+  msg(r.msg||(r.ok?'Salvo.':'Erro ao salvar.'), r.ok);
+  if(r.ok){ toast('✅ Automações salvas'); carregar(true); }
+}
+async function autoTeste(){
+  var b=document.getElementById('a-teste'); b.disabled=true; b.textContent='⏳ Enviando…';
+  var r=await api('pnl_teste_email');
+  b.disabled=false; b.textContent='📧 Enviar resumo de teste para mim';
+  msg(r.msg||'Erro ao enviar.', r.ok);
+}
+async function autoBackup(){
+  var b=document.getElementById('a-bkn'); b.disabled=true; b.textContent='⏳ Copiando planilhas…';
+  var r=await api('pnl_backup_agora');
+  b.disabled=false; b.textContent='🗄️ Fazer backup agora';
+  msg(r.msg||'Erro no backup.', r.ok);
+}
+
+carregar(false);
+</script>
+</body>
+</html>

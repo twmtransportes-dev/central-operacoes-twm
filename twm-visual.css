@@ -1,0 +1,176 @@
+/* ══════════════════════════════════════════════════════════════════
+   TWM DataLink — VISUAL PADRÃO (3 cores) + LAYOUT DE COMPUTADOR
+   Só aparência. Ligado por twm-visual.js (classe "twm-v" no <html>).
+   As 3 cores:  AZUL (marca e ações) · CINZA (fundo, texto, bordas) · VERMELHO (atenção)
+   ══════════════════════════════════════════════════════════════════ */
+html.twm-v{
+  --twm-azul:#3D63B8; --twm-azul-forte:#2F519E; --twm-azul-claro:#E6ECF8; --twm-azul-bg:rgba(61,99,184,.08);
+  --twm-fundo:#F6F7FA; --twm-cartao:#FFFFFF; --twm-cartao2:#FAFBFC; --twm-borda:#EAEEF3; --twm-borda2:#D8DEE7;
+  --twm-texto:#283445; --twm-texto2:#5B6778; --twm-mudo:#98A2B1; --twm-preench:rgba(40,52,69,.04);
+  --twm-alerta:#D25B5B; --twm-alerta-bg:rgba(210,91,91,.09);
+  --twm-lateral:#FFFFFF; --twm-lateral-tx:#5B6778; --twm-lateral-on:#E6ECF8; --twm-lateral-on-tx:#2F519E; --twm-lateral-hover:#F3F5F9; --twm-lateral-borda:#EAEEF3;
+  --twm-sombra:0 1px 3px rgba(40,52,69,.05);
+}
+html.twm-v.twm-escuro{
+  --twm-azul:#7B9BE0; --twm-azul-forte:#6A8BD3; --twm-azul-claro:#22304F; --twm-azul-bg:rgba(123,155,224,.12);
+  --twm-fundo:#151B26; --twm-cartao:#1C2331; --twm-cartao2:#212938; --twm-borda:#2A3344; --twm-borda2:#364055;
+  --twm-texto:#DDE3EC; --twm-texto2:#A3AEBF; --twm-mudo:#748096; --twm-preench:rgba(255,255,255,.04);
+  --twm-alerta:#E28585; --twm-alerta-bg:rgba(226,133,133,.12);
+  --twm-lateral:#1A2130; --twm-lateral-tx:#A3AEBF; --twm-lateral-on:#26324C; --twm-lateral-on-tx:#C7D5F3; --twm-lateral-hover:#212A3B; --twm-lateral-borda:#2A3344;
+  --twm-sombra:0 1px 2px rgba(0,0,0,.25);
+}
+
+/* ── 1. As variáveis de cada módulo passam a usar as 3 cores ───────── */
+html.twm-v, html.twm-v body, html.twm-v .light, html.twm-v body.light,
+html.twm-v body.theme-claro, html.twm-v body.theme-escuro, html.twm-v [data-theme], html.twm-v [data-theme=dark], html.twm-v #cfgchk-host{
+  /* iOS (Central, Check List, LVT…) */
+  --ios-bg:var(--twm-fundo)!important; --ios-bg2:var(--twm-cartao)!important; --ios-bg3:var(--twm-fundo)!important;
+  --ios-sep:var(--twm-borda)!important; --ios-fill:var(--twm-preench)!important; --ios-fill2:var(--twm-preench)!important;
+  --ios-blue:var(--twm-azul)!important; --ios-indigo:var(--twm-azul)!important; --ios-purple:var(--twm-azul)!important;
+  --ios-teal:var(--twm-azul)!important; --ios-green:var(--twm-azul)!important;
+  --ios-orange:var(--twm-alerta)!important; --ios-red:var(--twm-alerta)!important;
+  --ios-gray:var(--twm-mudo)!important; --ios-gray2:var(--twm-borda2)!important;
+  --ios-label:var(--twm-texto)!important; --ios-label2:var(--twm-texto2)!important; --ios-label3:var(--twm-mudo)!important;
+  /* escuros (Apoio, Painel, Relatórios, Config…) e Manutenção */
+  --bg:var(--twm-fundo)!important; --bg2:var(--twm-cartao)!important; --bg3:var(--twm-cartao2)!important;
+  --bg2-rgb:255,255,255!important; --bg3-rgb:248,250,252!important;
+  --brd:var(--twm-borda)!important; --brd2:var(--twm-borda2)!important; --border:var(--twm-borda)!important; --border2:var(--twm-borda2)!important;
+  --tx:var(--twm-texto)!important; --tx2:var(--twm-texto2)!important; --tx3:var(--twm-mudo)!important;
+  --text:var(--twm-texto)!important; --mu:var(--twm-mudo)!important; --muted:var(--twm-mudo)!important;
+  --blue:var(--twm-azul)!important; --blue2:var(--twm-azul)!important; --accent:var(--twm-azul)!important; --accent2:var(--twm-azul)!important;
+  --ac:var(--twm-azul)!important; --ac2:var(--twm-azul)!important; --ac-bg:var(--twm-azul-bg)!important;
+  --violet:var(--twm-azul)!important; --violet-bg:var(--twm-azul-bg)!important; --cyan:var(--twm-azul)!important; --cyan-bg:var(--twm-azul-bg)!important;
+  --green:var(--twm-azul)!important; --green-bg:var(--twm-azul-bg)!important; --purple:var(--twm-azul)!important; --purple-lt:var(--twm-azul)!important; --gold:var(--twm-azul)!important;
+  --red:var(--twm-alerta)!important; --red-bg:var(--twm-alerta-bg)!important; --amber:var(--twm-alerta)!important; --amber-bg:var(--twm-alerta-bg)!important;
+  --orange:var(--twm-alerta)!important; --go:var(--twm-alerta)!important; --gray:var(--twm-mudo)!important;
+  /* Status Logístico */
+  --surface:var(--twm-cartao)!important; --surface2:var(--twm-cartao2)!important;
+  --viagem-bg:var(--twm-azul-bg)!important; --viagem-icon:var(--twm-azul)!important; --retorno-bg:var(--twm-azul-bg)!important; --retorno-icon:var(--twm-azul)!important;
+  --desc-bg:var(--twm-azul-bg)!important; --desc-icon:var(--twm-azul)!important; --garagem-bg:var(--twm-preench)!important; --garagem-icon:var(--twm-mudo)!important;
+  --manut-bg:var(--twm-alerta-bg)!important; --manut-icon:var(--twm-alerta)!important;
+  --shadow:var(--twm-sombra)!important; --shadow-md:var(--twm-sombra)!important;
+}
+html.twm-v.twm-escuro, html.twm-v.twm-escuro body, html.twm-v.twm-escuro [data-theme], html.twm-v.twm-escuro #cfgchk-host{ --bg2-rgb:17,26,45!important; --bg3-rgb:22,33,57!important; }
+html.twm-v body{ background:var(--twm-fundo)!important; color:var(--twm-texto); }
+
+/* cabeçalhos coloridos viram uma barra sóbria */
+html.twm-v .hd, html.twm-v .header{ background:var(--twm-cartao)!important; border-bottom:1px solid var(--twm-borda)!important; box-shadow:none!important; }
+html.twm-v .hd *, html.twm-v .header *{ color:var(--twm-texto)!important; }
+html.twm-v .hd-badge, html.twm-v .header-badge{ background:var(--twm-azul)!important; color:#fff!important; }
+html.twm-v .hd-back, html.twm-v .header-back{ color:var(--twm-azul)!important; }
+html.twm-v .ios-nav{ background:var(--twm-cartao)!important; border-bottom:1px solid var(--twm-borda)!important; }
+
+/* ícones e destaques multicoloridos → azul claro */
+html.twm-v .ios-app-icon{ background:var(--twm-azul-bg)!important; }
+html.twm-v .ios-app-cell, html.twm-v .card, html.twm-v .kpi, html.twm-v .carro-card{ box-shadow:var(--twm-sombra); }
+html.twm-v .kpi{ border-top-color:var(--twm-azul)!important; }
+html.twm-v .kpi.ru, html.twm-v .kpi.at{ border-top-color:var(--twm-alerta)!important; }
+html.twm-v .kpi.ok{ border-top-color:var(--twm-azul)!important; }
+html.twm-v .al.medio{ border-left-color:var(--twm-alerta)!important; opacity:.92; }
+html.twm-v .al.baixo, html.twm-v .al:not(.alto):not(.medio){ border-left-color:var(--twm-azul)!important; }
+
+/* ── 2. Computador (1100px ou mais): menu lateral fixo ─────────────── */
+#twm-side{ display:none; }
+html.twm-v.twm-desk #twm-side{
+  display:flex; flex-direction:column; position:fixed; left:0; top:0; bottom:0; width:248px; z-index:90;
+  background:var(--twm-lateral); color:var(--twm-lateral-tx); border-right:1px solid var(--twm-lateral-borda); font-family:'Barlow','Inter',-apple-system,'Segoe UI',sans-serif; overflow-y:auto;
+}
+html.twm-v.twm-desk body{ padding-left:248px!important; }
+#twm-side .twm-marca{ display:flex; align-items:center; gap:10px; padding:18px 18px 16px; cursor:pointer; border-bottom:1px solid var(--twm-lateral-borda); }
+#twm-side .twm-logo{ width:38px; height:38px; border-radius:11px; background:var(--twm-azul); color:#fff; font-weight:900; font-size:12px; display:flex; align-items:center; justify-content:center; letter-spacing:.5px; }
+#twm-side .twm-marca b{ display:block; color:var(--twm-texto); font-size:16px; }
+#twm-side .twm-marca small{ display:block; font-size:11px; opacity:.7; }
+#twm-side .twm-nav{ padding:10px 10px 4px; display:flex; flex-direction:column; gap:2px; }
+#twm-side .twm-item{ display:flex; align-items:center; gap:10px; padding:7px 12px; border-radius:9px; color:var(--twm-lateral-tx); text-decoration:none; font-size:14px; font-weight:600; cursor:pointer; }
+#twm-side .twm-item span{ width:22px; text-align:center; font-size:15px; filter:grayscale(1); opacity:.75; }
+#twm-side .twm-item:hover{ background:var(--twm-lateral-hover); color:var(--twm-texto); }
+#twm-side .twm-item.on{ background:var(--twm-lateral-on); color:var(--twm-lateral-on-tx); }
+#twm-side .twm-item.on span{ filter:none; opacity:1; }
+#twm-side .twm-acoes{ padding:6px 10px; }
+#twm-side .twm-tit{ font-size:10px; font-weight:800; letter-spacing:1px; text-transform:uppercase; opacity:.55; padding:12px 12px 6px; border-top:1px solid var(--twm-lateral-borda); }
+#twm-side .twm-abas{ display:flex!important; flex-direction:column!important; gap:2px!important; background:none!important; border:none!important; padding:0!important; margin:0!important; position:static!important; overflow:visible!important; box-shadow:none!important; }
+#twm-side .twm-abas button{ all:unset; box-sizing:border-box; display:flex; align-items:center; gap:8px; width:100%; padding:9px 12px; border-radius:9px; font-size:14px; font-weight:600; color:var(--twm-lateral-tx); cursor:pointer; font-family:inherit; }
+#twm-side .twm-abas button:hover{ background:var(--twm-lateral-hover); color:var(--twm-texto); }
+#twm-side .twm-abas button.on, #twm-side .twm-abas button.active{ background:var(--twm-lateral-on); color:var(--twm-lateral-on-tx); }
+#twm-side .twm-abas button span{ background:var(--twm-alerta)!important; }
+#twm-side .twm-usuario{ margin-top:auto; padding:14px 18px; border-top:1px solid var(--twm-lateral-borda); font-size:12px; }
+#twm-side .twm-usuario b{ display:block; color:var(--twm-texto); font-size:13px; }
+#twm-side .twm-usuario small{ opacity:.7; }
+/* no computador o "← Central" some (a Central está no menu) e o conteúdo ganha largura */
+html.twm-v.twm-desk .hd-back, html.twm-v.twm-desk .header-back, html.twm-v.twm-desk .ios-nav-back{ visibility:hidden; }
+html.twm-v.twm-desk .content{ max-width:1180px!important; }
+/* Central: grade de módulos mais larga */
+html.twm-v.twm-desk .ios-app-grid{ grid-template-columns:repeat(4,1fr)!important; }
+/* Apoio: cartões em 2 colunas */
+html.twm-v.twm-desk #lista-carros, html.twm-v.twm-desk .carros-grid{ display:grid!important; grid-template-columns:1fr 1fr; gap:12px; }
+
+/* ── 3. Ajustes por módulo (cores fixas que estavam no código) ────── */
+/* Central */
+html.twm-v .ios-navbar-logo{ background:var(--twm-azul)!important; }
+html.twm-v .ios-navbar-hero-title span, html.twm-v .ios-navbar-hero-label{ color:var(--twm-azul)!important; }
+html.twm-v .ios-navbar-hero-label::before{ background:var(--twm-azul)!important; }
+html.twm-v .ios-navbar-online{ color:var(--twm-texto2)!important; }
+html.twm-v .ios-navbar-online-dot{ background:var(--twm-azul)!important; box-shadow:0 0 0 2px var(--twm-azul-bg)!important; }
+html.twm-v .ios-navbar, html.twm-v .ios-navbar-hero{ background:transparent!important; }
+/* Manutenção: situação das OS em tons de azul; vermelho só para pendência */
+html.twm-v .svbadge.s-aberta, html.twm-v .svbadge.s-andando{ background:var(--twm-azul-claro)!important; color:var(--twm-azul-forte)!important; }
+html.twm-v .svbadge.s-andando{ box-shadow:inset 0 0 0 1px var(--twm-azul)!important; }
+html.twm-v .svbadge.s-agpeca, html.twm-v .svbadge.s-externa{ background:var(--twm-azul-claro)!important; color:var(--twm-azul)!important; }
+html.twm-v .svbadge.s-concl{ background:var(--twm-preench)!important; color:var(--twm-mudo)!important; }
+html.twm-v .svbadge.s-pend{ background:var(--twm-alerta-bg)!important; color:var(--twm-alerta)!important; }
+html.twm-v .svrow.s-aberta, html.twm-v .fc-sv.s-aberta, html.twm-v .svrow.s-andando, html.twm-v .fc-sv.s-andando,
+html.twm-v .svrow.s-agpeca, html.twm-v .fc-sv.s-agpeca, html.twm-v .svrow.s-externa, html.twm-v .fc-sv.s-externa{ border-left-color:var(--twm-azul)!important; }
+html.twm-v .svrow.s-concl, html.twm-v .fc-sv.s-concl{ border-left-color:var(--twm-mudo)!important; }
+html.twm-v .svrow.s-pend, html.twm-v .fc-sv.s-pend{ border-left-color:var(--twm-alerta)!important; }
+html.twm-v .sv-status-dot{ border-color:var(--twm-azul)!important; }
+html.twm-v .sv-status-dot.s-pend{ border-color:var(--twm-alerta)!important; }
+html.twm-v .col .col-dot{ background:var(--twm-azul)!important; }
+html.twm-v .col .col-title{ color:var(--twm-texto)!important; }
+html.twm-v .col .col-cnt{ background:var(--twm-azul-bg)!important; color:var(--twm-azul)!important; }
+
+html.twm-v .col-pend{ background:var(--twm-alerta-bg)!important; border-color:var(--twm-alerta)!important; }
+html.twm-v .fc-pendconj{ background:var(--twm-alerta-bg)!important; border-color:var(--twm-alerta)!important; }
+html.twm-v .fc-pendconj-nota{ color:var(--twm-alerta)!important; }
+/* Apoio */
+html.twm-v .alerta-box{ background:var(--twm-cartao)!important; border:1px solid var(--twm-borda)!important; border-left:4px solid var(--twm-alerta)!important; }
+html.twm-v .alerta-box b{ color:var(--twm-alerta)!important; }
+html.twm-v .aviso-prev{ background:var(--twm-azul-bg)!important; border-color:var(--twm-azul-claro)!important; }
+html.twm-v .aviso-prev b{ color:var(--twm-azul)!important; }
+html.twm-v .aviso-prev.vm{ background:var(--twm-alerta-bg)!important; border-color:var(--twm-alerta)!important; }
+html.twm-v .aviso-prev.vm b{ color:var(--twm-alerta)!important; }
+/* Check List: lista de caminhões em colunas no computador */
+html.twm-v.twm-desk #lista-veiculos .ios-list{ display:grid!important; grid-template-columns:repeat(3,1fr); background:none!important; gap:8px; }
+html.twm-v.twm-desk #lista-veiculos .ios-row{ background:var(--twm-cartao); border:1px solid var(--twm-borda); border-radius:10px; }
+html.twm-v .ios-row-icon{ background:var(--twm-azul-bg)!important; }
+/* Manutenção: cartões e contadores */
+html.twm-v .card-frota, html.twm-v .card-frota.vp, html.twm-v .card-frota.rb, html.twm-v .card-frota.outro{ color:var(--twm-texto)!important; }
+html.twm-v .card.tem-ext{ border-color:var(--twm-azul)!important; box-shadow:0 0 0 2px var(--twm-azul-bg)!important; }
+html.twm-v .res-card{ border-top-color:var(--twm-azul)!important; }
+html.twm-v .res-card .res-n{ color:var(--twm-azul)!important; }
+html.twm-v .res-card[data-col="pend"]{ border-top-color:var(--twm-alerta)!important; }
+html.twm-v .res-card[data-col="pend"] .res-n{ color:var(--twm-alerta)!important; }
+html.twm-v .res-card[data-col="concl"] .res-n{ color:var(--twm-mudo)!important; }
+
+/* Apoio: caixa de alertas ocupa a linha toda */
+html.twm-v.twm-desk #lista-carros > .alerta-box, html.twm-v.twm-desk .carros-grid > .alerta-box{ grid-column:1/-1; }
+html.twm-v .ios-avatar-btn{ background:var(--twm-azul)!important; }
+html.twm-v .card-accent.p-normal, html.twm-v .card-accent.p-baixa{ background:var(--twm-azul)!important; }
+html.twm-v .card-accent.p-urgente{ background:var(--twm-alerta)!important; }
+html.twm-v .prio-tag.normal, html.twm-v .prio-tag.baixa{ background:var(--twm-preench)!important; color:var(--twm-texto2)!important; }
+html.twm-v .res-card.ativo{ border-top-color:var(--twm-azul)!important; }
+/* ── 4. Acabamento suave ─────────────────────────────────────────── */
+html.twm-v .card-accent{ height:2px!important; opacity:.8; }
+html.twm-v .res-card{ border-top-width:2px!important; }
+html.twm-v .kpi{ border-top-width:3px!important; }
+html.twm-v .card, html.twm-v .kpi, html.twm-v .ios-app-cell, html.twm-v .carro-card, html.twm-v .res-card{ border-color:var(--twm-borda)!important; }
+html.twm-v .hd-badge, html.twm-v .header-badge, html.twm-v .ios-navbar-logo{ border-radius:9px!important; }
+html.twm-v .ios-navbar-hero-title{ color:var(--twm-texto)!important; }
+html.twm-v .btn.pri, html.twm-v .ios-btn-primary{ background:var(--twm-azul)!important; border-color:var(--twm-azul)!important; }
+html.twm-v .faixa-ext{ background:var(--twm-azul-claro)!important; color:var(--twm-azul-forte)!important; }
+/* Config do Check List (janela própria) acompanha o visual */
+html.twm-v #cfgchk-host{ background:var(--twm-fundo)!important; }
+/* Check List */
+html.twm-v .veiculo-card{ background:var(--twm-azul)!important; box-shadow:0 2px 10px var(--twm-azul-bg)!important; }
+html.twm-v .status-ok{ background:var(--twm-azul-bg)!important; }
+html.twm-v .status-nao{ background:var(--twm-alerta-bg)!important; }
+html.twm-v.twm-desk #page-form, html.twm-v.twm-desk #page-hist{ max-width:920px; margin:0 auto; }

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1d4ed8">
+<title>TWM — Assistente IA (configuração)</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+(function(){var p=localStorage.getItem('twm_tema')||'auto';var h=new Date().getHours();var claro=p==='claro'||(p!=='escuro'&&h>=6&&h<18);if(claro)document.documentElement.classList.add('light');}());
+</script>
+<style>
+:root{--bg:#0A0A0F;--bg2:#0F0F18;--bg3:#13131E;--brd:rgba(255,255,255,.06);--brd2:rgba(255,255,255,.13);--tx:#F0EEF8;--mu:#7A7890;--blue:#2563EB;--blue2:#3B82F6;--green:#10B981;--red:#EF4444;--go:#F59E0B}
+.light{--bg:#F4F3FF;--bg2:#fff;--bg3:#fafafa;--brd:rgba(0,0,0,.07);--brd2:rgba(0,0,0,.13);--tx:#1A1A2E;--mu:#6B6880}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.hd{background:var(--blue);padding:0 14px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:2px solid var(--blue2)}
+.hd-logo{display:flex;align-items:center;gap:8px}
+.hd-badge{width:32px;height:32px;background:rgba(255,255,255,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:900;color:#fff}
+.hd-title{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#fff}
+.hd-back{font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.85);text-decoration:none}
+.content{padding:16px;max-width:1120px;margin:0 auto}
+.topo{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.page-title{font-family:'Barlow Condensed',sans-serif;font-size:24px;font-weight:800}
+.page-sub{font-size:12px;color:var(--mu)}
+.acoes{display:flex;gap:8px}
+.btn{font-family:'Barlow',sans-serif;font-weight:700;font-size:13px;border:1px solid var(--brd2);background:var(--bg2);color:var(--tx);border-radius:10px;padding:8px 12px;cursor:pointer}
+.btn.pri{background:var(--blue);border-color:var(--blue2);color:#fff}
+.btn:disabled{opacity:.5}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+@media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:12px 14px;cursor:pointer;border-top:4px solid var(--blue2);min-height:96px}
+.kpi:active{opacity:.85}
+.kpi.ok{border-top-color:var(--green)}.kpi.at{border-top-color:var(--go)}.kpi.ru{border-top-color:var(--red)}
+.kpi small{display:block;font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.5px}
+.kpi b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:34px;font-weight:900;line-height:1.1}
+.kpi i{display:block;font-style:normal;font-size:12px;color:var(--mu)}
+.grade{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:900px){.grade{grid-template-columns:1fr 1fr}.larga{grid-column:1/-1}}
+.card{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:14px}
+.card h3{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.card h3 span{font-family:'Barlow',sans-serif;font-size:11px;color:var(--mu);text-transform:none;letter-spacing:0;font-weight:600}
+.al{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:10px;background:var(--bg3);border-left:4px solid var(--blue2);margin-bottom:6px;cursor:pointer}
+.al.alto{border-left-color:var(--red)}.al.medio{border-left-color:var(--go)}
+.al .ic{font-size:18px}
+.al b{font-size:14px;display:block}
+.al small{display:block;font-size:12px;color:var(--mu);margin-top:2px}
+.al .seta{margin-left:auto;color:var(--mu);font-size:18px}
+.ok-msg{color:var(--green);font-weight:700;font-size:14px;padding:6px 2px}
+.barra{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.barra .nm{width:130px;flex-shrink:0;color:var(--tx)}
+.barra .tr{flex:1;height:14px;background:var(--bg3);border-radius:7px;overflow:hidden}
+.barra .tr div{height:100%;border-radius:7px;background:var(--blue2)}
+.barra .vl{width:34px;text-align:right;font-weight:700}
+.col{display:flex;align-items:flex-end;gap:3px;height:120px;padding-top:6px;border-bottom:1px solid var(--brd2)}
+.col .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.col .c div{width:100%;border-radius:3px 3px 0 0;min-height:1px}
+.col .c.duplo{flex-direction:row;align-items:flex-end;gap:1px}
+.col .c.duplo div{width:50%}
+.eixo{display:flex;justify-content:space-between;font-size:10px;color:var(--mu);margin-top:4px}
+.leg{display:flex;gap:14px;font-size:11px;color:var(--mu);margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+table.tb{width:100%;border-collapse:collapse;font-size:13px}
+.tb th{text-align:left;font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.4px;padding:4px 6px;border-bottom:1px solid var(--brd2)}
+.tb td{padding:7px 6px;border-bottom:1px solid var(--brd)}
+.tb tr.lk{cursor:pointer}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:7px;background:var(--bg3);white-space:nowrap}
+.tag.ru{background:rgba(239,68,68,.14);color:var(--red)}.tag.at{background:rgba(245,158,11,.14);color:var(--go)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;font-weight:700;padding:4px 9px;border-radius:8px;background:var(--bg3);border:1px solid var(--brd2)}
+.vazio{color:var(--mu);font-size:13px;padding:6px 2px}
+.carregando{text-align:center;color:var(--mu);padding:60px 10px;font-size:14px}
+.erro{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:var(--tx);border-radius:12px;padding:14px;font-size:14px;line-height:1.5}
+.avisos{font-size:12px;color:var(--mu);margin-top:12px;line-height:1.5}
+/* automações */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:300}
+.ov.on{display:flex}
+@media(min-width:700px){.ov{align-items:center}}
+.md{background:var(--bg2);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
+@media(min-width:700px){.md{border-radius:18px}}
+.md h2{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:800;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.md h2 button{background:none;border:none;color:var(--mu);font-size:22px;cursor:pointer}
+.md h4{font-family:'Barlow Condensed',sans-serif;font-size:14px;text-transform:uppercase;letter-spacing:.5px;margin:14px 0 6px;color:var(--blue2)}
+.fld{margin-bottom:10px}
+.fld label{display:block;font-size:12px;font-weight:700;color:var(--mu);margin-bottom:4px}
+.fld input,.fld textarea,.fld select{width:100%;padding:10px 12px;border:1.5px solid var(--brd2);border-radius:10px;background:var(--bg);color:var(--tx);font-family:'Barlow',sans-serif;font-size:14px;outline:none}
+.fld small{display:block;font-size:11px;color:var(--mu);margin-top:3px}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;font-size:14px;font-weight:600}
+.sw input{width:22px;height:22px}
+.msg{font-size:13px;border-radius:10px;padding:9px 11px;margin:8px 0;display:none}
+.msg.ok{display:block;background:rgba(16,185,129,.12);color:var(--green)}
+.msg.er{display:block;background:rgba(239,68,68,.12);color:var(--red)}
+.lg{font-size:12px;border-bottom:1px solid var(--brd);padding:6px 0;line-height:1.4}
+.lg b{font-size:12px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;z-index:400;display:none}
+</style>
+<style>
+.secao{margin-bottom:12px}
+.lin{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--brd);font-size:14px}
+.lin .nm{flex:1;min-width:0}
+.lin .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lin .nm small{display:block;color:var(--mu);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chave{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--mu);font-weight:700;text-transform:uppercase;letter-spacing:.3px;width:72px}
+.chave input{width:22px;height:22px}
+.tag-m{font-size:10px;font-weight:800;color:#fff;background:var(--blue2);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:middle}
+.inativo{opacity:.5}
+.qtd{font-family:'Barlow Condensed',sans-serif;font-size:30px;font-weight:900;line-height:1}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.mini div{background:var(--bg3);border-radius:10px;padding:10px}
+.mini small{display:block;font-size:11px;color:var(--mu);font-weight:700;text-transform:uppercase}
+.perg{font-size:13px;border-bottom:1px solid var(--brd);padding:8px 2px;line-height:1.4}
+.perg small{display:block;color:var(--mu);font-size:11px}
+.aviso-col{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;margin-bottom:10px}
+</style>
+<link rel="stylesheet" href="twm-visual.css">
+<script src="twm-visual.js"></script>
+<script src="twm-config.js"></script>
+<script src="twm-assistente.js"></script>
+</head>
+<body>
+<div class="hd">
+  <div class="hd-logo"><div class="hd-badge">TWM</div><div class="hd-title">Assistente IA</div></div>
+  <a class="hd-back" href="index.html">← Central</a>
+</div>
+<div class="content">
+  <div class="topo">
+    <div><div class="page-title">Configuração do Assistente</div><div class="page-sub">Só o administrador master vê esta tela.</div></div>
+    <div class="acoes"><button class="btn" id="b-atual" onclick="carregar()">🔄 Atualizar</button></div>
+  </div>
+  <div id="corpo"><div class="carregando">⏳ Carregando…</div></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+var URL_IA = String(window.TWM_PAINEL_URL || '');
+var D = null, BUSCA = '';
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function user(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
+function toast(t){ var el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){ el.style.display='none'; },2600); }
+function num(n){ return Number(n||0).toLocaleString('pt-BR'); }
+async function api(action, params){
+  var u=user(), corpo={action:action, email:u.email||'', token:u.sessionToken||''};
+  Object.keys(params||{}).forEach(function(k){ corpo[k]=params[k]; });
+  try{ var r=await fetch(URL_IA,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corpo)}); return await r.json(); }
+  catch(e){ return {ok:false,msg:'Sem conexão com o servidor. Verifique a internet e tente de novo.'}; }
+}
+async function carregar(){
+  var c=document.getElementById('corpo');
+  if(URL_IA.indexOf('script.google.com')<0){ c.innerHTML='<div class="erro"><b>Falta ligar ao script.</b><br>No GitHub, abra o arquivo <b>twm-config.js</b> e cole a URL do script <b>TWM Painel Executivo</b>.</div>'; return; }
+  var u=user(); if(!u.email||!u.sessionToken){ c.innerHTML='<div class="erro">Entre no aplicativo primeiro.<br><br><button class="btn pri" onclick="location.href=\'index.html\'">Ir para a Central</button></div>'; return; }
+  var b=document.getElementById('b-atual'); b.disabled=true;
+  var r=await api('ia_admin_carregar');
+  b.disabled=false;
+  if(!r.ok){ c.innerHTML='<div class="erro">'+esc(r.msg||'Não foi possível carregar.')+'</div>'; return; }
+  D=r; desenhar();
+}
+function desenhar(){
+  var s=D.status, u=s.uso||{}, h='<div class="grade">';
+  // 1) Liga/chave/modelo
+  var mod=''; Object.keys(s.modelos||{}).forEach(function(k){ mod+='<option value="'+esc(k)+'"'+(k===s.modelo?' selected':'')+'>'+esc(s.modelos[k])+'</option>'; });
+  h+='<div class="card"><h3>⚙️ Funcionamento</h3>'
+    +'<label class="sw">Assistente ligado (desligar bloqueia todos na hora)<input type="checkbox" id="c-at"'+(s.ativo?' checked':'')+'></label>'
+    +'<div class="fld"><label>Chave da Anthropic (API key)</label><input id="c-ch" type="password" autocomplete="off" placeholder="'+(s.configurado?'Configurada ('+esc(s.chave_final)+') — deixe vazio para manter':'sk-ant-…')+'">'
+    +'<small>Crie em console.anthropic.com → API Keys. Fica só no servidor; depois de salva ninguém vê.</small></div>'
+    +'<div class="fld"><label>Modelo</label><select id="c-md">'+mod+'</select><small>Sonnet responde melhor; Haiku custa bem menos.</small></div>'
+    +'<div class="msg" id="c-msg"></div><button class="btn pri" id="c-salvar" onclick="salvarCfg()">Salvar</button>'
+    +(s.configurado?' <button class="btn" onclick="apagarChave()">Apagar chave</button>':'')+'</div>';
+  // 2) Uso
+  h+='<div class="card"><h3>📊 Uso em '+esc(u.mes||'')+'</h3><div class="mini"><div><small>Perguntas</small><span class="qtd">'+num(u.perguntas)+'</span></div>'
+    +'<div><small>Tokens entrada</small><span class="qtd">'+num(Math.round((u.tokens_entrada||0)/1000))+'</span><small>mil</small></div>'
+    +'<div><small>Tokens saída</small><span class="qtd">'+num(Math.round((u.tokens_saida||0)/1000))+'</span><small>mil</small></div></div>'
+    +(D.uso_pessoas.length?D.uso_pessoas.map(function(p){ return '<div class="lin"><span class="nm"><b>'+esc(nomeDe(p.email))+'</b><small>'+esc(p.email)+'</small></span><span>'+num(p.perguntas)+' pergunta(s)</span></div>'; }).join(''):'<div class="vazio">Ninguém usou ainda este mês.</div>')
+    +'<div class="vazio" style="padding-top:8px">O valor exato fica em console.anthropic.com → Usage.</div></div>';
+  // 3) Acessos
+  h+='<div class="card larga"><h3>👥 Quem pode usar <span>muda na hora, sem precisar sair e entrar</span></h3>';
+  var falta=[]; if(!D.colunas.ia) falta.push('ASSISTENTE_IA'); if(!D.colunas.painel) falta.push('PAINEL_EXECUTIVO');
+  if(falta.length) h+='<div class="aviso-col">Para liberar acessos por aqui, crie antes no módulo <b>Segurança</b> a(s) permissão(ões): <b>'+falta.join('</b> e <b>')+'</b> (com _). Depois toque em Atualizar.</div>';
+  h+='<input class="fld" id="c-busca" placeholder="Buscar pessoa, e-mail ou cargo" value="'+esc(BUSCA)+'" style="width:100%;padding:10px 12px;border:1.5px solid var(--brd2);border-radius:10px;background:var(--bg);color:var(--tx);font-size:14px;margin-bottom:6px" oninput="BUSCA=this.value;desenharLista()">'
+    +'<div id="c-lista"></div></div>';
+  // 4) Últimas perguntas
+  h+='<div class="card larga"><h3>🧾 Últimas perguntas <span>quem, quando e o quê</span></h3>'
+    +(D.ultimas.length?D.ultimas.map(function(q){ return '<div class="perg"><b>'+esc(nomeDe(q.email))+'</b> · '+esc(q.pergunta)+'<small>'+esc(q.quando)+' · '+num(q.tokens)+' tokens · '+String(q.tempo_s).replace('.',',')+' s'+(q.resultado!=='ok'?' · <span style="color:var(--red)">'+esc(q.resultado)+'</span>':'')+'</small></div>'; }).join(''):'<div class="vazio">Nenhuma pergunta ainda.</div>')
+    +'</div>';
+  h+='</div><div class="avisos">O assistente só <b>lê</b> os dados: não grava, não apaga e não muda nada nos módulos. A planilha de senhas nunca é lida. Quem tem acesso vê o botão ✨ na Central e no Painel Executivo.</div>';
+  document.getElementById('corpo').innerHTML=h;
+  desenharLista();
+}
+function nomeDe(email){ var p=(D.usuarios||[]).filter(function(x){ return x.email.toLowerCase()===String(email).toLowerCase(); })[0]; return p?p.nome:email; }
+function desenharLista(){
+  var el=document.getElementById('c-lista'); if(!el) return;
+  var b=BUSCA.trim().toLowerCase();
+  var lista=D.usuarios.filter(function(p){ return !b || (p.nome+' '+p.email+' '+p.cargo+' '+p.matricula).toLowerCase().indexOf(b)>=0; });
+  var h=lista.slice(0,200).map(function(p){
+    var chave=function(campo, rot, tem){
+      if(p.master) return '<span class="chave">'+rot+'<span style="font-size:12px;color:var(--blue2)">sempre</span></span>';
+      return '<label class="chave">'+rot+'<input type="checkbox"'+(tem?' checked':'')+(D.colunas[campo]?'':' disabled')+' onchange="mudarAcesso(this,\''+esc(p.email)+'\',\''+campo+'\')"></label>';
+    };
+    return '<div class="lin'+(p.ativo?'':' inativo')+'"><span class="nm"><b>'+esc(p.nome)+(p.master?'<span class="tag-m">MASTER</span>':'')+'</b><small>'+esc(p.email)+(p.cargo?' · '+esc(p.cargo):'')+(p.ativo?'':' · desativado')+'</small></span>'
+      +chave('ia','Assistente',p.ia)+chave('painel','Painel',p.painel)+'</div>';
+  }).join('');
+  el.innerHTML=h||'<div class="vazio">Ninguém encontrado.</div>';
+}
+async function mudarAcesso(box, email, campo){
+  var valor=box.checked; box.disabled=true;
+  var r=await api('ia_admin_acesso',{alvo:email, campo:campo, valor:valor?'SIM':'NAO'});
+  box.disabled=false;
+  if(!r.ok){ box.checked=!valor; toast('❌ '+(r.msg||'Não foi possível mudar.')); return; }
+  D.usuarios.forEach(function(p){ if(p.email.toLowerCase()===email.toLowerCase()) p[campo]=valor; });
+  toast('✅ '+r.msg);
+}
+async function salvarCfg(){
+  var b=document.getElementById('c-salvar'); b.disabled=true; b.textContent='⏳ Salvando…';
+  var p={ativo:document.getElementById('c-at').checked?'SIM':'NAO', modelo:document.getElementById('c-md').value};
+  var ch=document.getElementById('c-ch').value.trim(); if(ch) p.chave=ch;
+  var r=await api('ia_config',p);
+  b.disabled=false; b.textContent='Salvar';
+  var m=document.getElementById('c-msg'); m.className='msg '+(r.ok?'ok':'er'); m.textContent=r.msg||(r.ok?'Salvo.':'Erro.');
+  if(r.ok){ D.status=r; toast('✅ Salvo'); setTimeout(desenhar,900); }
+}
+async function apagarChave(){
+  if(!confirm('Apagar a chave? O assistente para de responder até você colocar outra.')) return;
+  var r=await api('ia_config',{apagar_chave:'SIM'});
+  if(r.ok){ D.status=r; desenhar(); toast('Chave apagada'); } else toast('❌ '+(r.msg||'Erro'));
+}
+carregar();
+</script>
+</body>
+</html>

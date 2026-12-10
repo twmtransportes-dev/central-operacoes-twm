@@ -489,6 +489,8 @@
   .st-azul{background:#007AFF}
   .st-cinza{background:#8E8E93}
 </style>
+<script src="twm-config.js"></script>
+<script src="twm-assistente.js"></script>
 </head>
 <body>
 
@@ -677,6 +679,8 @@ const MODULOS = [
   {id:'compras',          nome:'Compras',         desc:'Solicitações de compra',              href:'solicitacao_compras.html',   icon:'🛒', bg:'#AF52DE', perm:'solicitacao_compra', wide:true},
   {id:'seguranca',       nome:'Segurança',       desc:'Usuários, senhas e credenciais',      href:'seguranca.html',             icon:'🔐', bg:'#8E8E93', perm:'admin_master'},
   {id:'relatorios',       nome:'Relatórios',      desc:'Análises e relatórios gerenciais',    href:'relatorios.html',            icon:'📊', bg:'#007AFF', perm:'relatorios'},
+  {id:'painel_executivo', nome:'Painel Executivo', desc:'Indicadores, alertas e automações',  href:'painel_executivo.html',      icon:'📈', bg:'#1D4ED8', perm:'painel_executivo'},
+  {id:'assistente_ia',    nome:'Assistente IA',    desc:'Configuração e acessos (só master)', href:'assistente_ia.html',         icon:'✨', bg:'#3D63B8', perm:'admin_master'},
 ];
 
 // ── PERMISSÕES ────────────────────────────────────────────────
@@ -896,9 +900,12 @@ function abrirModulo(href){
 function renderMods(){
   var grid = document.getElementById('modules-grid');
   var html = '';
+  var menu = [];   // lista para o menu lateral do visual novo (no computador)
   MODULOS.forEach(function(m){
     if(m.perm==='admin_master' && !getPerm().admin_master) return;   // Segurança: só administrador master (o servidor também confere)
+    if(m.perm==='painel_executivo' && !(getPerm().admin_master || getPerm().painel_executivo || getPerm().PAINEL_EXECUTIVO)) return;   // Painel: master ou quem tem PAINEL_EXECUTIVO (o servidor também confere)
     if(!temPerm(m.perm)) return;
+    menu.push([m.nome, m.href, m.icon]);
     var cls = 'ios-app-cell' + (m.wide?' wide':'');
     html += '<div class="'+cls+'" data-href="'+m.href+'" onclick="abrirModulo(this.dataset.href)" style="cursor:pointer">'
       +'<div class="ios-app-icon" style="background:'+m.bg+'22">'
@@ -911,6 +918,7 @@ function renderMods(){
       +'</div>';
   });
   grid.innerHTML = html || '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--ios-gray)">Sem módulos disponíveis.</div>';
+  try{ localStorage.setItem('twm_menu', JSON.stringify(menu)); }catch(e){}
 }
 
 // ── FROTA STATUS ──────────────────────────────────────────────
