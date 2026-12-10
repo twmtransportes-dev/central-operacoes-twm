@@ -40,6 +40,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .carro-modelo{font-size:12px;color:var(--mu);margin-bottom:4px}
 .carro-km{font-size:13px;font-weight:700;color:var(--tx);margin:2px 0 4px}
 .carro-km span{color:var(--mu);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+.carro-km small{color:var(--mu);font-weight:600;font-size:11px;margin-left:4px}
 .carro-detalhe{font-size:11px;color:var(--tx);line-height:1.5;margin-top:6px;padding-top:6px;border-top:1px solid var(--brd)}
 .carro-hint{font-size:11px;color:var(--mu);margin-top:4px}
 
@@ -389,11 +390,51 @@ function render(){
 }
 
 // Último KM conhecido do carro (do servidor; se o script for antigo, usa o KM da saída em andamento)
+// + a data em que esse KM foi registrado (tirada do histórico de viagens)
 function ultimoKmHtml(c,emUso){
   var info=infoPub(c.placa), km=info&&info.km_atual?parseInt(info.km_atual,10):0;
   if(!km && emUso){ km=parseInt(String(emUso.km_saida||'').replace(/\D/g,''),10)||0; }
+  var h=KM_HIST ? KM_HIST[kmChave(c.placa)] : null;
+  if(h && h.km>km) km=h.km;                       // histórico mais novo que o resumo
   if(!km) return '';
-  return '<div class="carro-km"><span>Último KM</span> '+cfNum(km)+' km</div>';
+  var quando='';
+  if(h && h.km===km) quando='<small>· '+kmDataTxt(h.data)+'</small>';
+  else if(KM_HIST && info && info.km_atual && parseInt(info.km_atual,10)===km) quando='<small>· informado na Config</small>';
+  return '<div class="carro-km"><span>Último KM</span> '+cfNum(km)+' km'+quando+'</div>';
+}
+
+// Maior KM de cada carro no histórico de viagens (saída e retorno), com a data em que foi registrado
+var KM_HIST = null;   // null = ainda não carregou (ou script sem histórico): o cartão mostra só o KM
+function kmChave(placa){ return String(placa||'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+function kmDataMs(d){
+  var m=String(d||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D+(\d{1,2}):(\d{2}))?/);
+  if(m) return new Date(+m[3], +m[2]-1, +m[1], +(m[4]||0), +(m[5]||0)).getTime();
+  var t=new Date(d).getTime(); return isNaN(t) ? 0 : t;
+}
+function kmDataTxt(d){
+  var m=String(d||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D+(\d{1,2}):(\d{2}))?/);
+  if(m) return ('0'+m[1]).slice(-2)+'/'+('0'+m[2]).slice(-2)+'/'+m[3]+(m[4]?' às '+('0'+m[4]).slice(-2)+':'+m[5]:'');
+  var t=new Date(d); if(d && !isNaN(t.getTime())) return t.toLocaleDateString('pt-BR')+' às '+t.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  return String(d||'');
+}
+async function kmHistCarregar(){
+  try{
+    var res=await fetch(HIST_URL+'?action=historico_apoio&_='+Date.now());
+    var j=await res.json();
+    if(!j || !j.ok || !Array.isArray(j.registros)) return;
+    var m={};
+    j.registros.forEach(function(r){
+      if(String(r.status||'').toUpperCase()==='CANCELADO') return;   // cancelada não conta
+      var k=kmChave(r.placa);
+      [[r.km_saida,r.data_saida],[r.km_retorno,r.data_retorno]].forEach(function(p){
+        var km=parseInt(String(p[0]===null||p[0]===undefined?'':p[0]).replace(/\D/g,''),10);
+        if(!km || !p[1]) return;
+        var t=kmDataMs(p[1]), a=m[k];
+        if(!a || km>a.km || (km===a.km && t>a.t)) m[k]={km:km, data:p[1], t:t};
+      });
+    });
+    KM_HIST=m;
+  }catch(e){ /* sem conexão: o cartão segue mostrando só o KM */ }
 }
 
 // ── ABRIR CARRO ────────────────────────────────────────────────
@@ -914,11 +955,13 @@ function cfgPerm(){
 function cfgUser(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
 
 async function pubCarregar(){
+  var hist=kmHistCarregar();   // em paralelo: datas do último KM
   try{
     var res=await fetch(SCRIPT_URL+'?action=cfg_publico&_='+Date.now());
     var j=await res.json();
     PUB=(j && j.ok && Array.isArray(j.carros)) ? j : null;
   }catch(e){ /* sem conexão ou script antigo: segue sem alertas */ }
+  await hist;
   render();
 }
 function infoPub(placa){
