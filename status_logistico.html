@@ -1660,14 +1660,15 @@ function fecharAlertaModal(e) {
 // ── INIT & AUTO-REFRESH ────────────────────────────────────────
 carregarPrefs();   // restaura filtro/ordenação escolhidos antes
 carregarTudo();
-setInterval(carregarTudo, 120000);
+setInterval(function(){ if(!document.hidden) carregarTudo(); }, 120000);   // tela escondida não consulta (ao voltar, atualiza na hora)
 
 // alerta do mural: checa mais rápido (15s) para o alerta ser responsivo
 atualizarMural();
-setInterval(atualizarMural, 15000);
+setInterval(function(){ if(!document.hidden) atualizarMural(); }, 30000);
 
 // GPS a cada 30s — atualiza posição e status sem recarregar a planilha
 setInterval(function() {
+  if (document.hidden) return;
   carregarGPS().then(function() {
     aplicarStatusGps();
     renderDashboard();

@@ -2546,7 +2546,7 @@ window.onload=function(){
 
   // GPS: posição/sentido dos caminhões (atualiza os selos dos cards)
   carregarGPS().then(render);
-  setInterval(function(){ carregarGPS().then(render); }, 30000);
+  setInterval(function(){ if(document.hidden) return; carregarGPS().then(render); }, 60000);   // tela escondida não consulta
   // Verifica se veio do check list com uma OS específica para destacar
   try {
     var osDestaque = sessionStorage.getItem('twm_abrir_os');
@@ -2565,7 +2565,24 @@ window.onload=function(){
       }, 600);
     }
   } catch(e) {}
-  setInterval(carregarDoServidor,10000);
+  // Atualização econômica: a cada 15s pergunta ao servidor SE algo mudou (resposta mínima)
+  // e só então baixa a lista. A cada 2 min baixa de qualquer jeito (edição direta na planilha).
+  // Com a tela escondida (outra aba ou app), não consulta; ao voltar, atualiza na hora.
+  var _manutVer=null, _manutUlt=Date.now();
+  function _manutBaixar(){ _manutUlt=Date.now(); carregarDoServidor(); }
+  function _manutVerificar(){
+    if(document.hidden || !SCRIPT_URL || !navigator.onLine) return;
+    if(Date.now()-_manutUlt > 120000){ _manutBaixar(); return; }
+    fetch(SCRIPT_URL+'?action=manutVersao&_='+Date.now())
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(!j || !j.ok || !j.v){ _manutBaixar(); return; }          // script sem o arquivo Cache: segue como antes
+        if(_manutVer!==null && j.v!==_manutVer) _manutBaixar();
+        _manutVer=j.v;
+      }).catch(function(){});
+  }
+  setInterval(_manutVerificar,15000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) _manutBaixar(); });
 };
 </script>
 </div><!-- /tab-board -->

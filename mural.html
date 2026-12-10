@@ -463,7 +463,8 @@ window.addEventListener('DOMContentLoaded', function(){
   document.getElementById('respOk').addEventListener('click', enviarResposta);
 
   carregar();
-  setInterval(carregar, 20000);  // atualiza a cada 20s
+  setInterval(function(){ if(!document.hidden) carregar(); }, 20000);  // atualiza a cada 20s (tela escondida não consulta)
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) carregar(); });
 });
 </script>
 </body>
