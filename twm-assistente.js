@@ -135,9 +135,16 @@
   }
 
   // ── voz ──
+  function diagApp() {   // o que o app instalado oferece (ajuda a saber se é o APK antigo ou o novo)
+    try {
+      var C = window.Capacitor || {}, h = C.PluginHeaders || [];
+      var nomes = h.length ? h.map(function (x) { return x.name; }) : Object.keys(C.Plugins || {});
+      return 'recursos do app: ' + (nomes.join(', ') || 'nenhum');
+    } catch (e) { return 'sem informação'; }
+  }
   function avisoVoz(t) { conversa.push({role: 'assistant', texto: t, erro: true}); desenhar(); }
   function alternarMic() {
-    if (noApp()) { var SR = nativo('SpeechRecognition'); if (SR) return micNativo(SR); return avisoVoz('Nesta versão do app o microfone do assistente ainda não funciona. Use o microfone do teclado do celular, ou instale a versão nova do app TWM DataLink.'); }
+    if (noApp()) { var SR = nativo('SpeechRecognition'); if (SR) return micNativo(SR); return avisoVoz('Nesta versão do app o microfone do assistente ainda não funciona. Use o microfone do teclado do celular, ou instale a versão nova do app TWM DataLink. (Diagnóstico: ' + diagApp() + ')'); }
     if (ouvindo) { try { rec.stop(); } catch (e) {} return; }
     pararFala();
     rec = new Reconhecer(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false;
