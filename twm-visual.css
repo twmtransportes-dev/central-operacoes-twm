@@ -43,6 +43,9 @@ html.twm-v body.theme-claro, html.twm-v body.theme-escuro, html.twm-v [data-them
   --green:var(--twm-azul)!important; --green-bg:var(--twm-azul-bg)!important; --purple:var(--twm-azul)!important; --purple-lt:var(--twm-azul)!important; --gold:var(--twm-azul)!important;
   --red:var(--twm-alerta)!important; --red-bg:var(--twm-alerta-bg)!important; --amber:var(--twm-alerta)!important; --amber-bg:var(--twm-alerta-bg)!important;
   --orange:var(--twm-alerta)!important; --go:var(--twm-alerta)!important; --gray:var(--twm-mudo)!important;
+  /* Mapa e outros (fundo de cartão e texto) */
+  --card:var(--twm-cartao)!important; --card2:var(--twm-cartao2)!important; --ink:var(--twm-texto)!important; --line:var(--twm-borda)!important;
+  --brand:#3D63B8!important; --brand2:#3D63B8!important; --urg:var(--twm-alerta)!important; --warn:var(--twm-alerta)!important; --ok:var(--twm-azul)!important;
   /* Status Logístico */
   --surface:var(--twm-cartao)!important; --surface2:var(--twm-cartao2)!important;
   --viagem-bg:var(--twm-azul-bg)!important; --viagem-icon:var(--twm-azul)!important; --retorno-bg:var(--twm-azul-bg)!important; --retorno-icon:var(--twm-azul)!important;

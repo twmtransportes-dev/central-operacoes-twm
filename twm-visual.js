@@ -80,3 +80,104 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ajustar); else ajustar();
   window.addEventListener('resize', ajustar);
 })();
+
+/* ── Cores fixas dos módulos → as 3 cores do DataLink ──────────────────
+   Cada módulo tem cores escritas direto no CSS (roxo, verde, laranja, ciano…).
+   Aqui elas são trocadas NA TELA, sem mexer no arquivo do módulo:
+   tons quentes (vermelho, laranja, âmbar) → vermelho TWM; tons frios (azul, roxo, verde, ciano) → azul TWM;
+   cinzas, preto e branco ficam como estão. A transparência original é mantida. */
+(function () {
+  try { if (localStorage.getItem('twm_visual') === 'antigo') return; } catch (e) {}
+  var html = document.documentElement;
+  var PROPS = /^(color|background|background-color|background-image|border|border-(top|right|bottom|left)(-color)?|border-color|box-shadow|outline|outline-color|fill|stroke|text-shadow|accent-color|caret-color|text-decoration-color|--.*)$/;
+  var RE = /#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+%?)\s*)?\)/gi;
+  var originais = [];   // [style, propriedade, valor original, prioridade]
+  function hsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, h = 0, s = 0;
+    if (d) {
+      s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? ((b - r) / d + 2) : ((r - g) / d + 4); h *= 60;
+    }
+    return [h, s, l];
+  }
+  function trocar(txt, escuro, fundo) {
+    return txt.replace(RE, function (m, hex, r, g, b, a) {
+      var al = 1;
+      if (hex) {
+        if (hex.length <= 4) hex = hex.split('').map(function (c) { return c + c; }).join('');
+        r = parseInt(hex.substr(0, 2), 16); g = parseInt(hex.substr(2, 2), 16); b = parseInt(hex.substr(4, 2), 16);
+        if (hex.length === 8) al = parseInt(hex.substr(6, 2), 16) / 255;
+      } else { r = +r; g = +g; b = +b; if (a !== undefined) al = /%$/.test(a) ? parseFloat(a) / 100 : +a; }
+      var c = hsl(r, g, b);
+      if (c[1] < .28 || c[2] < .22 || c[2] > .93) return m;              // cinza, preto, branco e fundos escuros (azul-marinho): ficam
+      var quente = c[0] < 50 || c[0] >= 335;                              // vermelho, laranja, âmbar
+      var claro = escuro && !fundo;   // no escuro, texto e borda usam o tom claro; fundos (barras, botões) ficam no tom forte para o texto branco ler bem
+      var cor = quente ? (claro ? [226, 133, 133] : [210, 91, 91]) : (claro ? [123, 155, 224] : [61, 99, 184]);
+      return 'rgba(' + cor[0] + ',' + cor[1] + ',' + cor[2] + ',' + (Math.round(al * 1000) / 1000) + ')';
+    });
+  }
+  function regras(lista, fora) {
+    for (var i = 0; i < lista.length; i++) {
+      var r = lista[i];
+      if (r.cssRules && !r.style) { regras(r.cssRules, fora); continue; }
+      if (!r.style) continue;
+      for (var j = 0; j < r.style.length; j++) {
+        var p = r.style[j];
+        if (!PROPS.test(p) || /^--twm-/.test(p)) continue;
+        var v = r.style.getPropertyValue(p);
+        if (!RE.test(v)) { RE.lastIndex = 0; continue; }
+        RE.lastIndex = 0;
+        fora.push([r.style, p, v, r.style.getPropertyPriority(p)]);
+      }
+    }
+  }
+  var vistas = [];
+  function coletar() {
+    var novos = [];
+    for (var i = 0; i < document.styleSheets.length; i++) {
+      var sh = document.styleSheets[i];
+      if (vistas.indexOf(sh) >= 0) continue;
+      var dono = sh.ownerNode;
+      if (sh.href && (sh.href.indexOf(location.origin) !== 0 || /twm-visual\.css/.test(sh.href))) { vistas.push(sh); continue; }   // de fora ou o próprio visual: não mexe
+      if (dono && dono.getAttribute && dono.getAttribute('data-twm-cor') === 'manter') { vistas.push(sh); continue; }
+      try { regras(sh.cssRules, novos); vistas.push(sh); } catch (e) { vistas.push(sh); }
+    }
+    originais = originais.concat(novos);
+    aplicar(novos);
+  }
+  function aplicar(lista) {
+    var escuro = html.classList.contains('twm-escuro');
+    lista.forEach(function (o) { try { o[0].setProperty(o[1], trocar(o[2], escuro, /^background/.test(o[1])), o[3]); } catch (e) {} });
+  }
+  // cores escritas direto nos elementos (style="..."), que os módulos criam ao montar listas e cartões
+  var FORA = '#ia-box, #ia-fab, #twm-side, [data-twm-cor="manter"]';
+  function inline() {
+    var escuro = html.classList.contains('twm-escuro');
+    var els = document.querySelectorAll('[style]');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], atual = el.getAttribute('style') || '';
+      if (el.__twmFeito === atual + (escuro ? '1' : '0')) continue;
+      if (!RE.test(atual)) { RE.lastIndex = 0; el.__twmFeito = atual + (escuro ? '1' : '0'); continue; }
+      RE.lastIndex = 0;
+      if (el.closest && el.closest(FORA)) { el.__twmFeito = atual + (escuro ? '1' : '0'); continue; }
+      var orig = el.__twmOrig && el.__twmFeitoBase === atual ? el.__twmOrig : null;
+      if (!orig) { orig = {}; for (var j = 0; j < el.style.length; j++) { var p0 = el.style[j]; if (PROPS.test(p0)) orig[p0] = [el.style.getPropertyValue(p0), el.style.getPropertyPriority(p0)]; } el.__twmOrig = orig; }
+      for (var p in orig) { try { el.style.setProperty(p, trocar(orig[p][0], escuro, /^background/.test(p)), orig[p][1]); } catch (e) {} }
+      el.__twmFeitoBase = el.getAttribute('style') || '';
+      el.__twmFeito = el.__twmFeitoBase + (escuro ? '1' : '0');
+    }
+  }
+  function rodar() { try { coletar(); } catch (e) {} try { inline(); } catch (e) {} }
+  rodar();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rodar);
+  window.addEventListener('load', function () { rodar(); setTimeout(rodar, 1500); });
+  // estilos que o módulo cria depois (janelas, configurações): confere de vez em quando, sem pesar
+  var agendado = null;
+  try { new MutationObserver(function () { if (agendado) return; agendado = setTimeout(function () { agendado = null; rodar(); }, 250); })
+    .observe(document.documentElement, {childList: true, subtree: true}); } catch (e) {}
+  // trocou claro/escuro: refaz com o tom certo
+  var eraEscuro = html.classList.contains('twm-escuro');
+  try { new MutationObserver(function () { var e = html.classList.contains('twm-escuro'); if (e !== eraEscuro) { eraEscuro = e; aplicar(originais); try { inline(); } catch (x) {} } })
+    .observe(html, {attributes: true, attributeFilter: ['class']}); } catch (e) {}
+})();

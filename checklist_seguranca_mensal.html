@@ -171,6 +171,8 @@ body.light .app-header{box-shadow:0 1px 8px rgba(0,0,0,.08)}
 <script>
 (function(){var p=localStorage.getItem('twm_tema')||'auto';var claro;if(p==='claro')claro=true;else if(p==='escuro')claro=false;else{var h=new Date().getHours();claro=h>=6&&h<18;}function ap(){if(claro)document.body.classList.add('light');}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ap);else ap();})();
 </script>
+<link rel="stylesheet" href="twm-visual.css">
+<script src="twm-visual.js"></script>
 </head>
 <body>
 
