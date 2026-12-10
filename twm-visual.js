@@ -15,6 +15,8 @@
   }
   tema();
   window.addEventListener('storage', function (e) { if (e.key === 'twm_tema') tema(); });
+  // computador: marca já na abertura (antes do primeiro desenho), para os quadros não piscarem ao trocar de layout
+  try { html.classList.toggle('twm-desk', window.innerWidth >= 1100); } catch (e) {}
 
   if (window.self !== window.top) return;   // dentro de prévia/iframe: só as cores
 

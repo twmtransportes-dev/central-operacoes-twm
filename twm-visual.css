@@ -141,6 +141,7 @@ html.twm-v .aviso-prev.vm b{ color:var(--twm-alerta)!important; }
 /* Check List: lista de caminhões em colunas no computador */
 html.twm-v.twm-desk #lista-veiculos .ios-list{ display:grid!important; grid-template-columns:repeat(3,1fr); background:none!important; gap:8px; }
 html.twm-v.twm-desk #lista-veiculos .ios-row{ background:var(--twm-cartao); border:1px solid var(--twm-borda); border-radius:10px; }
+html.twm-v .ios-row{ transition:background-color .1s!important; }   /* só o toque anima; a borda não pisca ao abrir */
 html.twm-v .ios-row-icon{ background:var(--twm-azul-bg)!important; }
 /* Manutenção: cartões e contadores */
 html.twm-v .card-frota, html.twm-v .card-frota.vp, html.twm-v .card-frota.rb, html.twm-v .card-frota.outro{ color:var(--twm-texto)!important; }
