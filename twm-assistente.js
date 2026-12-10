@@ -18,6 +18,16 @@
   var conversa = []; try { conversa = JSON.parse(sessionStorage.getItem(CHAVE_CONVERSA) || '[]') || []; } catch (e) { conversa = []; }
   var falar = ler('twm_ia_falar', true), ocupado = false, rec = null, ouvindo = false, porVoz = false;
   var Reconhecer = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // No app instalado (APK) a voz do navegador não funciona: usa a voz nativa do Android (plugins do APK).
+  function noApp() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } }
+  function nativo(nome) {
+    try {
+      var C = window.Capacitor; if (!noApp() || !C.Plugins) return null;
+      if (C.isPluginAvailable && !C.isPluginAvailable(nome)) return null;
+      return C.Plugins[nome] || null;
+    } catch (e) { return null; }
+  }
+  var temMic = !!(Reconhecer || noApp());
 
   var css = ''
     + '#ia-fab{position:fixed;right:18px;bottom:calc(var(--tabbar-h,0px) + 18px + env(safe-area-inset-bottom,0px));z-index:9500;width:56px;height:56px;border-radius:50%;border:none;'
@@ -56,7 +66,7 @@
       + '<button id="ia-som" title="Ler as respostas em voz alta"></button><button id="ia-limpar" title="Nova conversa">🗑</button><button id="ia-fechar" title="Fechar">✕</button></div>'
       + '<div id="ia-msgs"></div><div class="ia-sug" id="ia-sug"></div>'
       + '<div id="ia-pe"><textarea id="ia-txt" rows="1" placeholder="Escreva ou fale…"></textarea>'
-      + (Reconhecer ? '<button id="ia-mic" title="Falar">🎙️</button>' : '') + '<button id="ia-env" title="Enviar">➤</button></div>';
+      + (temMic ? '<button id="ia-mic" title="Falar">🎙️</button>' : '') + '<button id="ia-env" title="Enviar">➤</button></div>';
     document.body.appendChild(box); document.body.appendChild(fab);
     fab.onclick = function () { box.classList.toggle('on'); if (box.classList.contains('on')) { tema(); desenhar(); setTimeout(function () { var t = document.getElementById('ia-txt'); if (t && !('ontouchstart' in window)) t.focus(); }, 50); } };
     document.getElementById('ia-fechar').onclick = function () { box.classList.remove('on'); pararFala(); };
@@ -66,7 +76,7 @@
     var txt = document.getElementById('ia-txt');
     txt.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); porVoz = false; enviar(); } });
     txt.addEventListener('input', function () { txt.style.height = 'auto'; txt.style.height = Math.min(txt.scrollHeight, 110) + 'px'; });
-    if (Reconhecer) document.getElementById('ia-mic').onclick = alternarMic;
+    if (temMic) document.getElementById('ia-mic').onclick = alternarMic;
     botaoSom();
   }
   function tema() {
@@ -125,7 +135,9 @@
   }
 
   // ── voz ──
+  function avisoVoz(t) { conversa.push({role: 'assistant', texto: t, erro: true}); desenhar(); }
   function alternarMic() {
+    if (noApp()) { var SR = nativo('SpeechRecognition'); if (SR) return micNativo(SR); return avisoVoz('Nesta versão do app o microfone do assistente ainda não funciona. Use o microfone do teclado do celular, ou instale a versão nova do app TWM DataLink.'); }
     if (ouvindo) { try { rec.stop(); } catch (e) {} return; }
     pararFala();
     rec = new Reconhecer(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false;
@@ -146,8 +158,35 @@
     };
     try { rec.start(); } catch (e) { ouvindo = false; }
   }
+  function micNativo(SR) {
+    var mic = document.getElementById('ia-mic'), txt = document.getElementById('ia-txt');
+    if (ouvindo) { try { SR.stop(); } catch (e) {} return; }
+    pararFala();
+    var fim = function () { ouvindo = false; mic.classList.remove('on'); txt.placeholder = 'Escreva ou fale…'; };
+    Promise.resolve().then(function () { return SR.checkPermissions(); })
+      .then(function (p) { return (p && p.speechRecognition === 'granted') ? p : SR.requestPermissions(); })
+      .then(function (p) {
+        if (!p || p.speechRecognition !== 'granted') { avisoVoz('O microfone não foi liberado. Para liberar: Configurações do celular → Apps → TWM DataLink → Permissões → Microfone → Permitir.'); return null; }
+        return SR.available().then(function (a) {
+          if (a && a.available === false) { avisoVoz('O reconhecimento de voz do Google não está disponível neste celular. Use o microfone do teclado.'); return null; }
+          ouvindo = true; mic.classList.add('on'); txt.placeholder = 'Ouvindo… fale a sua pergunta';
+          return SR.start({language: 'pt-BR', maxResults: 1, partialResults: false, popup: false});
+        });
+      })
+      .then(function (r) {
+        fim();
+        var t = (r && r.matches && r.matches[0]) ? String(r.matches[0]).trim() : '';
+        if (t) { txt.value = t; porVoz = true; enviar(); }
+      })
+      .catch(function () { fim(); });   // não ouviu nada ou parou: só volta ao normal
+  }
   function limparParaFala(t) { return String(t || '').replace(/[•*#_`>]/g, ' ').replace(/\bVPL?-?(\d+)/g, 'V P $1').replace(/\bRBL?-?(\d+)/g, 'R B $1').replace(/\bOS\b/g, 'O S').replace(/\s+/g, ' ').trim(); }
   function ler_em_voz(texto, depois) {
+    var TTS = nativo('TextToSpeech');
+    if (TTS) {
+      TTS.speak({text: limparParaFala(texto), lang: 'pt-BR', rate: 1.0}).then(function () { if (depois) setTimeout(depois, 300); }, function () { if (depois) setTimeout(depois, 300); });
+      return;
+    }
     if (!('speechSynthesis' in window)) { if (depois) setTimeout(depois, 1200); return; }
     try {
       var f = new SpeechSynthesisUtterance(limparParaFala(texto)); f.lang = 'pt-BR'; f.rate = 1.05;
@@ -156,7 +195,10 @@
       speechSynthesis.cancel(); speechSynthesis.speak(f);
     } catch (e) { if (depois) setTimeout(depois, 1200); }
   }
-  function pararFala() { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {} }
+  function pararFala() {
+    try { var TTS = nativo('TextToSpeech'); if (TTS) TTS.stop(); } catch (e) {}
+    try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+  }
 
   // Quem pode ver o botão: master/permissão já gravada no login; senão, pergunta ao servidor
   // (o acesso liberado no módulo Assistente IA vale sem precisar sair e entrar). Resposta guardada:
