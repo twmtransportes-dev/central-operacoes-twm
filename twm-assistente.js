@@ -29,14 +29,18 @@
   }
   var temMic = !!(Reconhecer || noApp());
 
-  // Logo TWM IA (desenho próprio, nas cores do DataLink: azul, branco e o vermelho só no selo "IA")
+  // Logo TWM IA: caminhão-tanque com selo "IA" (desenho próprio, nas cores do DataLink)
   function logoIA(px, fundo) {
     return '<svg class="ia-logo" width="' + px + '" height="' + px + '" viewBox="0 0 56 56" aria-hidden="true">'
       + (fundo ? '<defs><linearGradient id="iaG' + px + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5A80D2"/><stop offset="1" stop-color="#2C4C96"/></linearGradient></defs>'
         + '<circle cx="28" cy="28" r="28" fill="url(#iaG' + px + ')"/><circle cx="28" cy="28" r="26.5" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1"/>' : '')
-      + '<text x="28" y="27.5" text-anchor="middle" font-family="Barlow,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="15.5" font-weight="800" letter-spacing=".6" fill="#fff">TWM</text>'
-      + '<rect x="16.5" y="32" width="23" height="13" rx="6.5" fill="#D25B5B"/>'
-      + '<text x="28" y="41.6" text-anchor="middle" font-family="Barlow,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing=".8" fill="#fff">IA</text>'
+      + '<rect x="6" y="20" width="28" height="12.5" rx="6.25" fill="#fff"/>'
+      + '<text x="20" y="29.2" text-anchor="middle" font-family="Barlow,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="7.2" font-weight="800" fill="#3D63B8">TWM</text>'
+      + '<rect x="6" y="32" width="40" height="3" rx="1" fill="#fff"/>'
+      + '<path d="M35 34V22.5a1.5 1.5 0 0 1 1.5-1.5H41l5 6.5V34z" fill="#fff"/><path d="M37.5 23.2h3.2l3.4 4.4h-6.6z" fill="#3D63B8"/>'
+      + '<circle cx="12" cy="37" r="3.4" fill="#fff" stroke="#3D63B8" stroke-width="1.6"/><circle cx="19" cy="37" r="3.4" fill="#fff" stroke="#3D63B8" stroke-width="1.6"/><circle cx="41" cy="37" r="3.4" fill="#fff" stroke="#3D63B8" stroke-width="1.6"/>'
+      + '<rect x="36" y="9" width="15" height="9" rx="4.5" fill="#D25B5B"/>'
+      + '<text x="43.5" y="15.9" text-anchor="middle" font-family="Barlow,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="6.8" font-weight="800" fill="#fff">IA</text>'
       + '</svg>';
   }
 
