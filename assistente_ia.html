@@ -181,7 +181,7 @@ function desenhar(){
   h+='<div class="card larga"><h3>🧾 Últimas perguntas <span>quem, quando e o quê</span></h3>'
     +(D.ultimas.length?D.ultimas.map(function(q){ return '<div class="perg"><b>'+esc(nomeDe(q.email))+'</b> · '+esc(q.pergunta)+'<small>'+esc(q.quando)+' · '+num(q.tokens)+' tokens · '+String(q.tempo_s).replace('.',',')+' s'+(q.resultado!=='ok'?' · <span style="color:var(--red)">'+esc(q.resultado)+'</span>':'')+'</small></div>'; }).join(''):'<div class="vazio">Nenhuma pergunta ainda.</div>')
     +'</div>';
-  h+='</div><div class="avisos">O assistente só <b>lê</b> os dados: não grava, não apaga e não muda nada nos módulos. A planilha de senhas nunca é lida. Quem tem acesso vê o botão ✨ na Central e no Painel Executivo.</div>';
+  h+='</div><div class="avisos">O assistente só <b>lê</b> os dados: não grava, não apaga e não muda nada nos módulos. A planilha de senhas nunca é lida. Quem tem acesso vê o botão TWM IA (caminhão-tanque) na Central e no Painel Executivo.</div>';
   document.getElementById('corpo').innerHTML=h;
   desenharLista();
 }
