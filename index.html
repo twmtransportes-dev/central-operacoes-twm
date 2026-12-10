@@ -2,6 +2,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<script>
+/* Voltar para o Painel Executivo: se o módulo foi aberto pelo Painel, o "voltar" do módulo
+   (que vem para a Central) devolve para o Painel. A marca vale só nesta sessão e por 2 horas. */
+(function(){ try{
+  var v=JSON.parse(sessionStorage.getItem('twm_voltar_painel')||'null');
+  if(!v) return;
+  sessionStorage.removeItem('twm_voltar_painel');
+  if(Date.now()-(+v.ts||0) < 2*60*60*1000) location.replace('painel_executivo.html');
+}catch(e){} })();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

@@ -136,8 +136,12 @@ function diaCurto(iso){ var p=String(iso||'').split('-'); return p.length===3 ? 
 function irPara(href){
   var u=user();
   if(u && u.email){ try{ localStorage.setItem('twm_session', JSON.stringify({motorista:u})); }catch(e){} }
+  // marca que veio do Painel: quando o módulo voltar para a Central, a Central devolve para o Painel
+  try{ sessionStorage.setItem('twm_voltar_painel', JSON.stringify({ts:Date.now(), para:href})); }catch(e){}
   location.href=href;
 }
+// chegou no Painel (direto ou voltando de um módulo): desfaz a marca
+try{ sessionStorage.removeItem('twm_voltar_painel'); }catch(e){}
 
 async function api(action, params){
   var u=user(), q=new URLSearchParams();
