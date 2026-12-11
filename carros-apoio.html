@@ -5,7 +5,7 @@
 /* TWM · Guarda de versão: quando TWM_BUILD muda, apaga SÓ as cópias de dados deste módulo
    (nunca filas offline, login ou preferências). BUILD = mesmo número do service worker. */
 (function(){
-  var BUILD='20261210-55', CACHES=['twm_apoio_motoristas'];
+  var BUILD='20261211-57', CACHES=['twm_apoio_motoristas'];
   try{
     var K='twm_build_apoio';
     if(localStorage.getItem(K)!==BUILD){
@@ -161,6 +161,12 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .cfg-nota{font-size:11px;color:var(--mu);line-height:1.5;margin:4px 0 12px}
 .cfg-2{display:flex;gap:8px}.cfg-2 .fld{flex:1;min-width:0}
 .cfg-hint{font-size:10px;color:var(--mu);margin-top:3px}
+.prev-res{font-size:12px;line-height:1.5;margin:2px 0 8px}
+.prev-lista{max-height:230px;overflow-y:auto;border:1px solid var(--bd,#e5e7eb);border-radius:10px;padding:2px 10px}
+.prev-lista.alta{max-height:52vh}
+.prev-it{padding:8px 0;border-bottom:1px solid var(--bd,#e5e7eb)}
+.prev-it:last-child{border-bottom:none}
+.prev-it b{font-size:13px}
 .cfg-sw{display:flex;gap:6px}
 .cfg-sw button{flex:1;padding:10px;border:1.5px solid var(--brd2);border-radius:10px;background:transparent;color:var(--mu);font-weight:700;cursor:pointer;font-family:'Barlow',sans-serif}
 .cfg-sw button.on{border-color:var(--blue2);color:var(--blue2);background:rgba(37,99,235,.1)}
@@ -1095,6 +1101,7 @@ function cfgDesenharCarros(){
       '<div class="cfg-acoes">'+
         '<button onclick="cfgEditarCarro('+i+')">✏️ Editar</button>'+
         '<button onclick="cfgRevisaoFeita('+i+')">🔧 Revisão feita</button>'+
+        '<button onclick="cfgHistPrev('+i+')">📋 Preventivas</button>'+
         (c.ativo?'<button class="perigo" onclick="cfgAtivar('+i+',false)">⛔ Desativar</button>':'<button onclick="cfgAtivar('+i+',true)">✅ Reativar</button>')+
       '</div></div>';
   });
@@ -1133,11 +1140,13 @@ function cfgEditarCarro(i){
     '<div class="modal-title" style="font-size:13px;margin:6px 0 8px">🔧 Revisão preventiva</div>'+
     '<div class="cfg-2">'+cfgFld('cf-rkm','KM da última revisão',c.rev_ultima_km===null||c.rev_ultima_km===undefined?'':c.rev_ultima_km,'number','Ex: 40000')+cfgFld('cf-rdata','Data da última revisão',dBR2ISO(c.rev_ultima_data),'date')+'</div>'+
     cfgFld('cf-rint','Intervalo entre revisões (km)',c.rev_intervalo_km===null||c.rev_intervalo_km===undefined?'':c.rev_intervalo_km,'number','Padrão: '+dica,'Deixe vazio para usar o padrão ('+cfNum(dica)+' km), definido em Regras.')+
+    (novo?'':'<div class="modal-title" style="font-size:13px;margin:6px 0 8px">📋 Histórico de preventiva</div><div id="cf-hist-prev"><div class="cfg-hint">Carregando...</div></div>')+
     '<div class="modal-title" style="font-size:13px;margin:6px 0 8px">📄 Documentos</div>'+
     '<div class="cfg-2">'+cfgFld('cf-crlv','Vencimento do CRLV',dBR2ISO(c.crlv_venc),'date')+cfgFld('cf-seg','Vencimento do seguro',dBR2ISO(c.seguro_venc),'date')+'</div>'+
     cfgFld('cf-obs','Observações',c.obs||'','text');
   var btn='<button class="btn-cancel" onclick="cfgFechar()">Cancelar</button><button class="btn-confirm btn-saida" onclick="cfgSalvarCarro('+i+')">💾 Salvar</button>';
   cfgModal(novo?'➕ Novo carro':'✏️ '+c.placa, corpo, btn);
+  if(!novo) cfgCarregarHistPrev(c.placa,'cf-hist-prev',false);
 }
 function cfV(id){ return (document.getElementById(id).value||'').trim(); }
 function cfgSalvarCarro(i){
@@ -1159,6 +1168,34 @@ function cfgAtivar(i,ativar){
 function cfgConfirmaAtivar(i,ativar){
   var m=document.getElementById('cf-motivo');
   cfgEnviar('cfg_carro_ativo',{placa:CFG.carros[i].placa,ativo:ativar?'SIM':'NAO',motivo:m?m.value.trim():''}, async function(){ await cfgAbrirAba(); carregar(); });
+}
+// ── HISTÓRICO DE PREVENTIVA ────────────────────────────────────
+function cfgPrevHtml(j, alta){
+  if(!j || !j.ok) return '<div class="cfg-hint">'+cfEsc(j?cfgMsgErro(j):'Sem conexão.')+'</div>';
+  if(!j.total) return '<div class="cfg-hint">Nenhuma preventiva registrada ainda. Ao salvar a última revisão ou usar "🔧 Revisão feita", ela entra aqui sozinha.</div>';
+  var h='<div class="prev-res"><b>'+j.total+'</b> preventiva'+(j.total>1?'s':'')+
+    (j.media_km?' · média de <b>'+cfNum(j.media_km)+' km</b>'+(j.media_dias?' / <b>'+j.media_dias+' dias</b>':'')+' entre elas':'')+'</div>';
+  h+='<div class="prev-lista'+(alta?' alta':'')+'">';
+  j.itens.forEach(function(it){
+    var d=[];
+    if(it.km_desde!==null && it.km_desde!==undefined) d.push('+'+cfNum(it.km_desde)+' km');
+    if(it.dias_desde!==null && it.dias_desde!==undefined) d.push(it.dias_desde+' dias');
+    h+='<div class="prev-it"><div><b>'+cfEsc(it.data||'sem data')+'</b> · <b>'+cfNum(it.km)+' km</b></div>'+
+      (d.length?'<div class="cfg-hint">'+d.join(' · ')+' depois da anterior</div>':'<div class="cfg-hint">Primeira registrada</div>')+
+      ((it.por||it.em)?'<div class="cfg-hint">Registrado'+(it.por?' por '+cfEsc(it.por):'')+(it.em?' em '+cfEsc(it.em):'')+'</div>':'')+
+      (it.obs?'<div class="cfg-hint">'+cfEsc(it.obs)+'</div>':'')+'</div>';
+  });
+  return h+'</div>';
+}
+async function cfgCarregarHistPrev(placa, alvoId, alta){
+  var j=null;
+  try{ j=await cfgCall('cfg_prev_historico',{placa:placa}); }catch(e){ j=null; }
+  var el=document.getElementById(alvoId); if(el) el.innerHTML=cfgPrevHtml(j,alta);
+}
+function cfgHistPrev(i){
+  var c=CFG.carros[i];
+  cfgModal('📋 Preventivas · '+c.placa,'<div id="cf-hist-prev-full"><div class="cfg-hint">Carregando...</div></div>','<button class="btn-cancel" onclick="cfgFechar()">Fechar</button><button class="btn-confirm btn-saida" onclick="cfgRevisaoFeita('+i+')">🔧 Revisão feita</button>');
+  cfgCarregarHistPrev(c.placa,'cf-hist-prev-full',true);
 }
 function cfgRevisaoFeita(i){
   var c=CFG.carros[i], hoje=new Date(), iso=hoje.getFullYear()+'-'+('0'+(hoje.getMonth()+1)).slice(-2)+'-'+('0'+hoje.getDate()).slice(-2);
