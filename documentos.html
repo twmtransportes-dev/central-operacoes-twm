@@ -44,6 +44,14 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
 .btn-ghost{padding:10px 16px;background:rgba(255,255,255,.05);border:1px solid var(--border2);border-radius:10px;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);cursor:pointer;width:100%}
 
 .doc-card{background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;display:flex;align-items:center;gap:12px}
+/* Computador: aproveita a largura da tela (a lista vira grade; formulários continuam centralizados) */
+@media (min-width:1000px){
+  .page{max-width:1500px}
+  .form-card{max-width:720px;margin-left:auto;margin-right:auto}
+  #lista-busca,#lista-gerenciar{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px;align-items:stretch}
+  #lista-busca .doc-card,#lista-gerenciar .doc-card{margin-bottom:0}
+  #lista-busca>.empty,#lista-gerenciar>.empty{grid-column:1/-1}
+}
 .doc-icon{width:40px;height:40px;border-radius:10px;background:rgba(48,209,88,.1);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
 .doc-info{flex:1;min-width:0}
 .doc-tipo{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;color:var(--text)}
