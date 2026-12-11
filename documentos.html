@@ -222,6 +222,13 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
     <button class="btn-ghost" onclick="carregarTodos()" style="margin-top:6px">🔄 Atualizar lista</button>
     <div class="cfg-note">Atualizar também puxa os arquivos colocados direto nas pastas do Drive (TWM DataLink - Documentos → "FROTA - VP-183" ou "MOTORISTA - NOME"). Nome do arquivo começando pelo tipo (CRLV, CIV, CIPP, CNH...) e, se quiser, validade no nome: 31-12-2026.</div>
   </div>
+  <div class="form-card" id="cp-card" style="padding:12px 14px;display:none">
+    <div class="form-title" style="margin-bottom:4px">🗜️ Compactar fotos do Drive</div>
+    <div class="cfg-note">Para fotos colocadas direto no Drive. Cada foto JPG grande é reduzida (mesma nitidez para leitura), mantendo o mesmo nome, link e pasta. Fotos já compactadas são puladas. Pode parar e continuar depois. Mantenha esta tela aberta.</div>
+    <div id="cp-info" class="cfg-note" style="margin-top:6px"></div>
+    <button class="btn-ghost" id="cp-btn" onclick="cpIniciar()" style="margin-top:6px">🗜️ Compactar agora</button>
+    <button class="btn-ghost" id="cp-stop" onclick="cpParar()" style="margin-top:6px;display:none">⏹️ Parar</button>
+  </div>
   <div id="lista-gerenciar"></div>
 </div>
 
@@ -447,6 +454,82 @@ function _otimizarFoto(file) {
       img.src = url;
     } catch (e) { fim(); }
   });
+}
+// ═══ COMPACTAR FOTOS JÁ ESTÃO NO DRIVE (script separado; só admin master) ═══
+var COMPACTAR_URL = '';   // URL /exec do script "TWM Compactar" (Compactar_Documentos.gs)
+var _cpRodando = false, _cpParar = false;
+function _cpMB(b){ return (b/1048576).toFixed(1).replace('.',','); }
+function _cpUser(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'{}'); }catch(e){ return {}; } }
+function _cpMsg(t){ var el=document.getElementById('cp-info'); if(el) el.textContent=t; }
+function _cpGet(params){
+  var u=_cpUser(), q=new URLSearchParams(); q.set('email',u.email||''); q.set('token',u.sessionToken||''); q.set('_',Date.now());
+  Object.keys(params).forEach(function(k){ if(params[k]!==null&&params[k]!==undefined) q.set(k,params[k]); });
+  return fetch(COMPACTAR_URL+'?'+q.toString()).then(function(r){ return r.json(); });
+}
+function _cpPost(corpo){
+  var u=_cpUser(); corpo.email=u.email||''; corpo.token=u.sessionToken||'';
+  return fetch(COMPACTAR_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corpo)}).then(function(r){ return r.json(); });
+}
+function _cpBase64ParaFile(b64,nome){
+  var bin=atob(b64), n=bin.length, arr=new Uint8Array(n);
+  for(var i=0;i<n;i++) arr[i]=bin.charCodeAt(i);
+  return new File([arr],nome,{type:'image/jpeg'});
+}
+function _cpFileParaBase64(f){
+  return new Promise(function(ok,err){ var r=new FileReader(); r.onload=function(){ ok(String(r.result).split(',')[1]||''); }; r.onerror=function(){ err(new Error('leitura')); }; r.readAsDataURL(f); });
+}
+function cpMostrar(){
+  var c=document.getElementById('cp-card'); if(!c) return;
+  if(!_isAdminMaster()){ c.style.display='none'; return; }
+  c.style.display='';
+  if(!COMPACTAR_URL){ _cpMsg('Ainda não ativado: falta colocar o endereço do script de compactação.'); document.getElementById('cp-btn').style.display='none'; return; }
+  if(_cpRodando) return;
+  _cpMsg('Verificando o Drive…');
+  _cpGet({action:'listar'}).then(function(j){
+    if(!j.ok){ _cpMsg('⚠️ '+(j.msg||'Erro ao verificar')); return; }
+    _cpMsg(j.pendentes?('Faltam compactar '+j.pendentes+' foto(s) ('+_cpMB(j.bytes_pendentes)+' MB). Já compactadas: '+j.ja_compactados+' · economia total: '+_cpMB(j.ja_economizado)+' MB.')
+                     :('✅ Nada pendente. Já compactadas: '+j.ja_compactados+' · economia total: '+_cpMB(j.ja_economizado)+' MB.'));
+  }).catch(function(){ _cpMsg('📵 Não consegui falar com o script de compactação.'); });
+}
+function cpParar(){ _cpParar=true; _cpMsg('Parando após a foto atual…'); }
+async function cpIniciar(){
+  if(_cpRodando) return;
+  if(!COMPACTAR_URL){ toast('⚠️ Compactação ainda não ativada','err'); return; }
+  _cpRodando=true; _cpParar=false;
+  var btn=document.getElementById('cp-btn'), stp=document.getElementById('cp-stop');
+  btn.style.display='none'; stp.style.display='';
+  var feitas=0, ganho=0, semGanho=0, falhas=0, ign=[], total=0;
+  try{
+    while(!_cpParar){
+      var l=await _cpGet({action:'listar',ignorar:ign.join(',')});
+      if(!l.ok){ _cpMsg('⚠️ '+(l.msg||'Erro')); break; }
+      if(!total) total=l.pendentes;
+      if(!l.itens.length) break;
+      for(var i=0;i<l.itens.length&&!_cpParar;i++){
+        var it=l.itens[i];
+        _cpMsg('Compactando '+(feitas+semGanho+falhas+1)+' de '+total+': '+it.nome+' ('+_cpMB(it.tam)+' MB) · economizado até agora: '+_cpMB(ganho)+' MB');
+        try{
+          var b=await _cpGet({action:'baixar',id:it.id});
+          if(!b.ok) throw new Error(b.msg||'baixar');
+          var orig=_cpBase64ParaFile(b.base64,b.nome);
+          var novo=await _otimizarFoto(orig);
+          if(novo!==orig && novo.size<orig.size*0.85){
+            var g=await _cpPost({action:'gravar',id:it.id,base64:await _cpFileParaBase64(novo)});
+            if(!g.ok) throw new Error(g.msg||'gravar');
+            feitas++; ganho+=g.antes-g.depois;
+          } else {
+            var m=await _cpPost({action:'marcar',id:it.id});
+            if(!m.ok) throw new Error(m.msg||'marcar');
+            semGanho++;
+          }
+        }catch(e){ falhas++; ign.push(it.id); }
+      }
+    }
+  }catch(e){ _cpMsg('📵 Conexão interrompida. Clique em compactar de novo para continuar de onde parou.'); }
+  var resumo=feitas+' compactada(s), economia de '+_cpMB(ganho)+' MB'+(semGanho?(' · '+semGanho+' já estavam boas'):'')+(falhas?(' · '+falhas+' com erro (serão tentadas de novo na próxima vez)'):'');
+  _cpRodando=false; btn.style.display=''; stp.style.display='none';
+  toast((_cpParar?'⏹️ Parado: ':'✅ Pronto: ')+resumo, falhas?'err':'ok');
+  _cpMsg((_cpParar?'Parado. ':'Concluído. ')+resumo);
 }
 function _txtEconomia() {
   if (_economiaBytes < 50 * 1024) return '';
@@ -721,6 +804,7 @@ function goTab(id, el) {
   if (pg) pg.className = 'page on';
   if (el) el.className = 'nav-tab on';
   if (id === 'gerenciar') carregarTodos();
+  if (id === 'gerenciar') { try { cpMostrar(); } catch (e) {} }
 }
 
 // ═══════════════════════════════════════════════
