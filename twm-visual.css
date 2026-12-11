@@ -73,12 +73,23 @@ html.twm-v .al.medio{ border-left-color:var(--twm-alerta)!important; opacity:.92
 html.twm-v .al.baixo, html.twm-v .al:not(.alto):not(.medio){ border-left-color:var(--twm-azul)!important; }
 
 /* ── 2. Computador (1100px ou mais): menu lateral fixo ─────────────── */
-#twm-side{ display:none; }
-html.twm-v.twm-desk #twm-side{
-  display:flex; flex-direction:column; position:fixed; left:0; top:0; bottom:0; width:248px; z-index:90;
-  background:var(--twm-lateral); color:var(--twm-lateral-tx); border-right:1px solid var(--twm-lateral-borda); font-family:'Barlow','Inter',-apple-system,'Segoe UI',sans-serif; overflow-y:auto;
+#twm-side, #twm-rail{ display:none; }
+/* faixa fina (48px) com os 3 pontinhos: é tudo que o menu ocupa de tela; o conteúdo ganha o resto */
+html.twm-v.twm-desk #twm-rail{
+  display:flex; flex-direction:column; align-items:center; gap:12px; position:fixed; left:0; top:0; bottom:0; width:48px; z-index:90; padding-top:10px;
+  background:var(--twm-lateral); border-right:1px solid var(--twm-lateral-borda);
 }
-html.twm-v.twm-desk body{ padding-left:248px!important; }
+html.twm-v.twm-desk #twm-rail #twm-abrir{ all:unset; box-sizing:border-box; width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:var(--twm-lateral-tx); cursor:pointer; }
+html.twm-v.twm-desk #twm-rail #twm-abrir:hover, html.twm-v.twm-desk #twm-rail #twm-abrir:focus-visible{ background:var(--twm-lateral-hover); color:var(--twm-azul); }
+html.twm-v.twm-desk #twm-rail .twm-rail-logo{ writing-mode:vertical-rl; transform:rotate(180deg); font-weight:900; font-size:11px; letter-spacing:2px; color:var(--twm-mudo); margin-top:6px; }
+/* o menu completo abre por cima (não empurra a tela) e se esconde sozinho */
+html.twm-v.twm-desk #twm-side{
+  display:flex; flex-direction:column; position:fixed; left:0; top:0; bottom:0; width:248px; z-index:600;
+  background:var(--twm-lateral); color:var(--twm-lateral-tx); border-right:1px solid var(--twm-lateral-borda); font-family:'Barlow','Inter',-apple-system,'Segoe UI',sans-serif; overflow-y:auto;
+  transform:translateX(-100%); visibility:hidden; transition:transform .22s ease, visibility 0s linear .22s;
+}
+html.twm-v.twm-desk #twm-side.aberto{ transform:none; visibility:visible; transition:transform .22s ease, visibility 0s; box-shadow:6px 0 28px rgba(0,0,0,.18); }
+html.twm-v.twm-desk body{ padding-left:48px!important; }
 #twm-side .twm-marca{ display:flex; align-items:center; gap:10px; padding:18px 18px 16px; cursor:pointer; border-bottom:1px solid var(--twm-lateral-borda); }
 #twm-side .twm-logo{ width:38px; height:38px; border-radius:11px; background:var(--twm-azul); color:#fff; font-weight:900; font-size:12px; display:flex; align-items:center; justify-content:center; letter-spacing:.5px; }
 #twm-side .twm-marca b{ display:block; color:var(--twm-texto); font-size:16px; }

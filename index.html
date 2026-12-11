@@ -785,6 +785,8 @@ function doLogout(){
   localStorage.removeItem('twm_user_cache');
   localStorage.removeItem('twm_permissoes');
   localStorage.removeItem('twm_session');
+  localStorage.removeItem('twm_menu'); localStorage.removeItem('twm_menu2');   // o menu lateral não pode ficar para o próximo usuário
+  try{ if(window.twmMenuAtualizar) window.twmMenuAtualizar(); }catch(e){}
   profileFechar();
   setTimeout(()=>{
     document.getElementById('screen-main').classList.remove('active');
@@ -917,7 +919,7 @@ function renderMods(){
     if(m.perm==='admin_master' && !getPerm().admin_master) return;   // Segurança: só administrador master (o servidor também confere)
     if(m.perm==='painel_executivo' && !(getPerm().admin_master || getPerm().painel_executivo || getPerm().PAINEL_EXECUTIVO)) return;   // Painel: master ou quem tem PAINEL_EXECUTIVO (o servidor também confere)
     if(!temPerm(m.perm)) return;
-    menu.push([m.nome, m.href, m.icon]);
+    menu.push([m.nome, m.href, m.icon, m.perm]);   // 4º item: a permissão, para o menu lateral conferir de novo ao desenhar
     var cls = 'ios-app-cell' + (m.wide?' wide':'');
     html += '<div class="'+cls+'" data-href="'+m.href+'" onclick="abrirModulo(this.dataset.href)" style="cursor:pointer">'
       +'<div class="ios-app-icon" style="background:'+m.bg+'22">'
@@ -930,7 +932,8 @@ function renderMods(){
       +'</div>';
   });
   grid.innerHTML = html || '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--ios-gray)">Sem módulos disponíveis.</div>';
-  try{ localStorage.setItem('twm_menu', JSON.stringify(menu)); }catch(e){}
+  try{ localStorage.setItem('twm_menu2', JSON.stringify(menu)); localStorage.removeItem('twm_menu'); }catch(e){}
+  try{ if(window.twmMenuAtualizar) window.twmMenuAtualizar(); }catch(e){}   // o menu lateral (computador) acompanha o login sem recarregar
 }
 
 // ── FROTA STATUS ──────────────────────────────────────────────

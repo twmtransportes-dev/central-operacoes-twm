@@ -27,15 +27,28 @@
 
   if (window.self !== window.top) return;   // dentro de prévia/iframe: só as cores
 
-  var PADRAO = [
-    ['Check List', 'check_list_motoristas.html', '📋'], ['Manutenção', 'manutencao.html', '🔧'], ['Painel Executivo', 'painel_executivo.html', '📈'],
-    ['Apoio', 'carros-apoio.html', '🚗'], ['Documentação', 'documentos.html', '📁'], ['Relatórios', 'relatorios.html', '📊']
-  ];
-  function menu() {
-    try { var m = JSON.parse(localStorage.getItem('twm_menu') || 'null'); if (Array.isArray(m) && m.length) return m; } catch (e) {}
-    return PADRAO;
-  }
+  // Sem lista guardada (ou sem login) o menu mostra só a Central: nunca uma lista fixa de módulos.
   function usuario() { try { return JSON.parse(localStorage.getItem('twm_user_cache') || 'null') || {}; } catch (e) { return {}; } }
+  function perms() { try { return JSON.parse(localStorage.getItem('twm_permissoes') || '{}') || {}; } catch (e) { return {}; } }
+  // Mesma regra da Central (temPerm): '*' = todo mundo logado; master vê tudo; senão precisa da permissão do módulo
+  function tem(perm) {
+    var u = usuario(), p = perms();
+    if (perm === '*') return true;
+    if (u.cargo === 'ADMIN' || u.cargo === 'ADMINISTRATIVO MASTER' || p.admin_master) return true;
+    if (perm === 'admin_master') return false;
+    if (perm === 'painel_executivo') return !!(p.painel_executivo || p.PAINEL_EXECUTIVO);
+    if (!perm) return false;
+    var pu = u.permissoes || {};
+    return !!(p[perm] || p[String(perm).toUpperCase()] || pu[perm] || pu[String(perm).toUpperCase()]);
+  }
+  function menu() {
+    var u = usuario(); if (!(u.nome || u.email)) return [];
+    try {
+      var m = JSON.parse(localStorage.getItem('twm_menu2') || 'null');
+      if (Array.isArray(m)) return m.filter(function (x) { return x && x[3] && tem(x[3]); });   // sem a permissão (4º item) não entra
+    } catch (e) {}
+    return [];
+  }
   function ir(href) {
     var u = usuario();
     if (u && u.email) { try { localStorage.setItem('twm_session', JSON.stringify({motorista: u})); } catch (e) {} }
@@ -43,46 +56,58 @@
   }
   function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
-  function montar() {
-    if (document.getElementById('twm-side')) return;
-    var atual = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-    var u = usuario();
-    var side = document.createElement('aside');
-    side.id = 'twm-side';
-    var h = '<div class="twm-marca" data-href="index.html"><span class="twm-logo">TWM</span><span><b>DataLink</b><small>Central de Operações</small></span></div>'
-      + '<nav class="twm-nav"><a class="twm-item' + (atual === 'index.html' ? ' on' : '') + '" data-href="index.html"><span>🏠</span>Central</a>';
+  var TEMPO_FECHAR = 4000;   // o menu se esconde sozinho 4 s depois que o mouse sai
+  function atualAba() { return (location.pathname.split('/').pop() || 'index.html').toLowerCase(); }
+  function desenharLista() {   // (re)desenha só a lista e o usuário: serve também depois do login/sair, sem recarregar a página
+    var nav = document.getElementById('twm-nav'), us = document.getElementById('twm-usuario');
+    if (!nav) return;
+    var atual = atualAba(), u = usuario();
+    var h = '<a class="twm-item' + (atual === 'index.html' ? ' on' : '') + '" data-href="index.html"><span>🏠</span>Central</a>';
     menu().forEach(function (m) {
       var on = String(m[1]).toLowerCase() === atual;
       h += '<a class="twm-item' + (on ? ' on' : '') + '" data-href="' + esc(m[1]) + '"><span>' + esc(m[2]) + '</span>' + esc(m[0]) + '</a>';
     });
-    h += '</nav><div class="twm-acoes" id="twm-acoes"></div>'
-      + '<div class="twm-usuario">' + (u.nome ? '<b>' + esc(u.nome) + '</b>' : '') + (u.email ? '<small>' + esc(u.email) + '</small>' : '') + '</div>';
-    side.innerHTML = h;
+    nav.innerHTML = h;
+    if (us) us.innerHTML = (u.nome ? '<b>' + esc(u.nome) + '</b>' : '') + (u.email ? '<small>' + esc(u.email) + '</small>' : '');
+  }
+  window.twmMenuAtualizar = desenharLista;
+
+  function montar() {
+    if (document.getElementById('twm-side')) return;
+    // faixa fina sempre visível, só com os 3 pontinhos; o menu completo abre por cima da tela e se esconde sozinho
+    var rail = document.createElement('div');
+    rail.id = 'twm-rail';
+    rail.innerHTML = '<button type="button" id="twm-abrir" title="Menu" aria-label="Abrir menu"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="4" r="1.9" fill="currentColor"/><circle cx="10" cy="10" r="1.9" fill="currentColor"/><circle cx="10" cy="16" r="1.9" fill="currentColor"/></svg></button><span class="twm-rail-logo">TWM</span>';
+    document.body.appendChild(rail);
+    var side = document.createElement('aside');
+    side.id = 'twm-side';
+    side.innerHTML = '<div class="twm-marca" data-href="index.html"><span class="twm-logo">TWM</span><span><b>DataLink</b><small>Central de Operações</small></span></div>'
+      + '<nav class="twm-nav" id="twm-nav"></nav><div class="twm-acoes" id="twm-acoes"></div><div class="twm-usuario" id="twm-usuario"></div>';
     document.body.appendChild(side);
+    desenharLista();
+
+    var tmr = null, sobre = false;
+    function aberto() { return side.classList.contains('aberto'); }
+    function fechar() { clearTimeout(tmr); side.classList.remove('aberto'); rail.classList.remove('oculta'); }
+    function agendar() { clearTimeout(tmr); tmr = setTimeout(function () { if (!sobre) fechar(); }, TEMPO_FECHAR); }
+    function abrir() { desenharLista(); side.classList.add('aberto'); rail.classList.add('oculta'); agendar(); }
+    document.getElementById('twm-abrir').addEventListener('click', function () { aberto() ? fechar() : abrir(); });
+    side.addEventListener('mouseenter', function () { sobre = true; clearTimeout(tmr); });
+    side.addEventListener('mouseleave', function () { sobre = false; if (aberto()) agendar(); });
+    side.addEventListener('pointerdown', function () { if (aberto()) agendar(); });
+    document.addEventListener('pointerdown', function (e) { if (aberto() && !side.contains(e.target) && !rail.contains(e.target)) fechar(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && aberto()) fechar(); });
     side.addEventListener('click', function (e) {
       var a = e.target.closest('[data-href]'); if (!a) return;
-      e.preventDefault(); ir(a.getAttribute('data-href'));
+      e.preventDefault(); fechar(); ir(a.getAttribute('data-href'));
     });
-    // "Neste módulo": as abas do próprio módulo vão para a lateral (os mesmos botões, sem cópia)
-    var abas = document.querySelector('.tabs-bar') || document.querySelector('body > .tabs');
-    if (abas && abas.querySelector('button')) {
-      var box = document.getElementById('twm-acoes');
-      box.innerHTML = '<div class="twm-tit">Neste módulo</div>';
-      lugar = document.createComment('twm-abas'); abas.parentNode.insertBefore(lugar, abas);
-      box.appendChild(abas); abasMovidas = abas;
-      abas.classList.add('twm-abas');
-    }
+    window.twmMenuFechar = fechar;
   }
-  var lugar = null, abasMovidas = null;
+  var lugar = null, abasMovidas = null;   // (as abas de cada módulo ficam no lugar delas; o menu lateral some e volta)
   function ajustar() {
     var desk = window.innerWidth >= 1100;
     html.classList.toggle('twm-desk', desk);
-    if (desk && document.body) {
-      montar();
-      if (abasMovidas && lugar && abasMovidas.parentNode !== document.getElementById('twm-acoes')) document.getElementById('twm-acoes').appendChild(abasMovidas);
-    } else if (abasMovidas && lugar && lugar.parentNode) {
-      lugar.parentNode.insertBefore(abasMovidas, lugar.nextSibling);   // celular: abas voltam para o lugar de sempre
-    }
+    if (desk && document.body) montar();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ajustar); else ajustar();
   window.addEventListener('resize', ajustar);
