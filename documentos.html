@@ -412,6 +412,47 @@ function _mimeDoArquivo(file) {
   return MIME_EXT[ext] || file.type || 'application/octet-stream';
 }
 
+// ── Reduz fotos (JPG) antes de enviar, sem perder a leitura do documento ──
+// Só mexe em .jpg/.jpeg acima de 600 KB (foto de celular). Não toca em PDF, PNG, Word, Excel etc.
+// Mantém o MESMO nome de arquivo (o envio em lote substitui pelo nome). Lado maior até 3200 px (A4 a ~270 dpi), qualidade 90%.
+// Só usa a versão reduzida se ficar pelo menos 15% menor; em qualquer falha envia o arquivo original.
+var FOTO_LADO_MAX = 3200, FOTO_QUALIDADE = 0.9, FOTO_MIN_BYTES = 600 * 1024;
+var _economiaBytes = 0;
+function _otimizarFoto(file) {
+  return new Promise(function(ok) {
+    var ext = String(file.name || '').split('.').pop().toLowerCase();
+    if ((ext !== 'jpg' && ext !== 'jpeg') || file.size < FOTO_MIN_BYTES) { ok(file); return; }
+    var url = null, fim = function(r) { try { if (url) URL.revokeObjectURL(url); } catch (e) {} ok(r || file); };
+    try {
+      url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onerror = function() { fim(); };
+      img.onload = function() {
+        try {
+          var w = img.naturalWidth, h = img.naturalHeight, m = Math.max(w, h), esc = m > FOTO_LADO_MAX ? FOTO_LADO_MAX / m : 1;
+          var cw = Math.round(w * esc), ch = Math.round(h * esc);
+          if (!cw || !ch) { fim(); return; }
+          var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch);
+          g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+          g.drawImage(img, 0, 0, cw, ch);   // o navegador já aplica a rotação da foto (EXIF)
+          c.toBlob(function(b) {
+            if (b && b.size < file.size * 0.85) {
+              _economiaBytes += file.size - b.size;
+              fim(new File([b], file.name, { type: 'image/jpeg', lastModified: file.lastModified }));
+            } else fim();
+          }, 'image/jpeg', FOTO_QUALIDADE);
+        } catch (e) { fim(); }
+      };
+      img.src = url;
+    } catch (e) { fim(); }
+  });
+}
+function _txtEconomia() {
+  if (_economiaBytes < 50 * 1024) return '';
+  return ' · 💾 economizou ' + (_economiaBytes / 1048576).toFixed(1).replace('.', ',') + ' MB';
+}
+
 function cadastrarDocumento() {
   var tipo     = document.getElementById('cad-tipo').value;
   var valor    = document.getElementById('cad-valor').value.trim();
@@ -424,6 +465,7 @@ function cadastrarDocumento() {
   if (file.size > 25 * 1024 * 1024) { toast('⚠️ Arquivo maior que 25 MB', 'err'); return; }
 
   setSyncBar('⏳ Enviando arquivo...', '');
+  _economiaBytes = 0;
 
   var reader = new FileReader();
   reader.onload = function() {
@@ -449,7 +491,7 @@ function cadastrarDocumento() {
         var resp = JSON.parse(xhr.responseText);
         if (resp.ok) {
           setSyncBar('✅ Documento salvo!', 'ok');
-          toast('☁️ Documento enviado com sucesso!', 'ok');
+          toast('☁️ Documento enviado com sucesso!' + _txtEconomia(), 'ok');
           document.getElementById('cad-valor').value = '';
           document.getElementById('cad-validade').value = '';
           fileInput.value = '';
@@ -463,7 +505,7 @@ function cadastrarDocumento() {
     xhr.ontimeout = function() { setSyncBar('⏱️ Timeout — arquivo grande demora mais', 'err'); };
     xhr.send(JSON.stringify(payload));
   };
-  reader.readAsDataURL(file);
+  _otimizarFoto(file).then(function(f) { file = f; reader.readAsDataURL(file); });
 }
 
 // ═══════════════════════════════════════════════
@@ -591,13 +633,15 @@ async function loteEnviar(){
   var prog = document.getElementById('lote-prog'), barra = document.getElementById('lote-barra');
   prog.className = 'lote-prog on'; barra.style.width = '0%';
   var novos = 0, subst = 0, falhas = 0;
+  _economiaBytes = 0;
 
   for (var k = 0; k < fila.length; k++) {
     var it = fila[k];
     it.a.st = '⏳'; loteRender();
     var resp;
     try {
-      var b64 = await _loteLer(it.a.file);
+      var arq = await _otimizarFoto(it.a.file);
+      var b64 = await _loteLer(arq);
       resp = await _lotePost({
         action: 'uploadDocumento', substituir: true,
         tipo: it.a.tipo, vinculoTipo: it.g.tipoVinc, vinculoValor: it.g.valor,
@@ -612,7 +656,7 @@ async function loteEnviar(){
   }
 
   _loteEnviando = false; loteRender();
-  var txt = '✅ ' + novos + ' novo(s) · ♻️ ' + subst + ' substituído(s)' + (falhas ? ' · ❌ ' + falhas + ' com erro (toque em Enviar de novo para tentar só os que falharam)' : '');
+  var txt = '✅ ' + novos + ' novo(s) · ♻️ ' + subst + ' substituído(s)' + (falhas ? ' · ❌ ' + falhas + ' com erro (toque em Enviar de novo para tentar só os que falharam)' : '') + _txtEconomia();
   document.getElementById('lote-resumo').textContent = txt;
   setSyncBar(falhas ? '⚠️ Envio concluído com erros' : '✅ Envio concluído', falhas ? 'err' : 'ok');
   toast(falhas ? '⚠️ ' + falhas + ' arquivo(s) não enviado(s)' : '☁️ Arquivos enviados!', falhas ? 'err' : 'ok');
