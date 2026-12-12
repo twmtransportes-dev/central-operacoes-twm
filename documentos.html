@@ -57,6 +57,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
 .doc-tipo{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;color:var(--text)}
 .doc-vinculo{font-size:10px;color:var(--muted);margin-top:1px}
 .doc-arquivo{font-size:10px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}
+.doc-comp{font-size:9px;font-weight:700;letter-spacing:.3px;margin-top:4px;color:#0D9C4A;background:rgba(48,209,88,.12);border-radius:6px;padding:2px 7px;display:inline-block}
 .doc-validade{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-top:4px;display:inline-block;padding:2px 8px;border-radius:20px}
 .doc-validade.ok{background:rgba(16,185,129,.12);color:var(--green)}
 .doc-validade.venc{background:rgba(245,158,11,.12);color:var(--amber)}
@@ -235,6 +236,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
     <div class="cfg-note">Para fotos colocadas direto no Drive. Cada foto JPG grande é reduzida (mesma nitidez para leitura), mantendo o mesmo nome, link e pasta. Fotos já compactadas são puladas. Pode parar e continuar depois. Mantenha esta tela aberta.</div>
     <div id="cp-info" class="cfg-note" style="margin-top:6px"></div>
     <button class="btn-ghost" id="cp-btn" onclick="cpIniciar()" style="margin-top:6px">🗜️ Compactar agora</button>
+    <button class="btn-ghost" id="cp-ver" onclick="cpVerCompactadas()" style="margin-top:6px">📋 Ver só as compactadas</button>
     <button class="btn-ghost" id="cp-stop" onclick="cpParar()" style="margin-top:6px;display:none">⏹️ Parar</button>
   </div>
   <div id="lista-gerenciar"></div>
@@ -340,6 +342,7 @@ function renderLista(el, docs, comExcluir) {
         '<div class="doc-tipo">' + (NOMES_TIPO[d.tipo]||d.tipo) + '</div>' +
         '<div class="doc-vinculo">' + (d.vinculoTipo==='FROTA'?'🚚 ':'👤 ') + d.vinculoValor + '</div>' +
         (d.nomeArquivo ? '<div class="doc-arquivo">📄 ' + String(d.nomeArquivo).replace(/</g,'&lt;') + '</div>' : '') +
+        _cpSelo(d) +
         (d.validade ? '<div class="doc-validade ' + cv + '">Validade: ' + String(d.validade).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1') + '</div>' : '') +
       '</div>' +
       '<button class="doc-abrir" data-idx="' + _docsAbertos.push(d) + '" onclick="abrirDocIdx(this)">Abrir</button>' +
@@ -485,6 +488,30 @@ function _cpBase64ParaFile(b64,nome){
 function _cpFileParaBase64(f){
   return new Promise(function(ok,err){ var r=new FileReader(); r.onload=function(){ ok(String(r.result).split(',')[1]||''); }; r.onerror=function(){ err(new Error('leitura')); }; r.readAsDataURL(f); });
 }
+var _cpMapa = {}, _cpDocs = [], _cpSoComp = false;
+function _cpSelo(d){
+  var m = _cpMapa[_driveId(d.url)]; if(!m) return '';
+  var pct = m.antes>0 ? Math.round((1-m.depois/m.antes)*100) : 0;
+  return '<div class="doc-comp">🗜️ Compactada · '+_cpMB(m.antes)+' → '+_cpMB(m.depois)+' MB (−'+pct+'%)</div>';
+}
+function _cpRender(){
+  var el=document.getElementById('lista-gerenciar'); if(!el) return;
+  var docs=_cpDocs;
+  if(_cpSoComp) docs=docs.filter(function(d){ return !!_cpMapa[_driveId(d.url)]; });
+  if(_cpSoComp && !docs.length){ el.innerHTML='<div class="empty">Nenhuma foto compactada ainda.</div>'; }
+  else renderLista(el, docs, true);
+  var b=document.getElementById('cp-ver');
+  if(b) b.textContent=_cpSoComp ? '↩️ Voltar para todos os documentos' : '📋 Ver só as compactadas';
+}
+function cpVerCompactadas(){ _cpSoComp=!_cpSoComp; _cpRender(); }
+function cpCarregarHistorico(){
+  if(!_isAdminMaster()) return Promise.resolve();
+  return _cpGet({action:'cp_historico'}).then(function(j){
+    if(!j.ok || j.itens===undefined) return;
+    var m={}; j.itens.forEach(function(x){ m[x.id]={antes:x.antes,depois:x.depois}; });
+    _cpMapa=m; _cpRender();
+  }).catch(function(){});
+}
 function _cpDiag(j){
   var d=j&&j.diag; if(!d) return '';
   return ' Encontrei '+d.jpg+' foto(s) JPG nas '+d.pastas+' pasta(s)'+
@@ -545,6 +572,7 @@ async function cpIniciar(){
   var resumo=feitas+' compactada(s), economia de '+_cpMB(ganho)+' MB'+(semGanho?(' · '+semGanho+' já estavam boas'):'')+(falhas?(' · '+falhas+' com erro (serão tentadas de novo na próxima vez)'):'');
   _cpRodando=false; btn.style.display=''; stp.style.display='none';
   toast((_cpParar?'⏹️ Parado: ':'✅ Pronto: ')+resumo, falhas?'err':'ok');
+  cpCarregarHistorico();
   _cpMsg(semItens?('Nada para compactar.'+semItens):((_cpParar?'Parado. ':'Concluído. ')+resumo));
 }
 function _txtEconomia() {
@@ -780,7 +808,9 @@ function carregarTodos() {
     try {
       var resp = JSON.parse(xhr.responseText);
       if (!resp.ok) { el.innerHTML = '<div class="empty">⚠️ ' + (resp.msg || 'Erro ao carregar.') + '</div>'; return; }
-      renderLista(el, resp.documentos || [], true);
+      _cpDocs = resp.documentos || [];
+      _cpRender();
+      cpCarregarHistorico();
       if (resp.novos > 0) toast('☁️ ' + resp.novos + ' arquivo(s) novo(s) do Drive registrado(s)', 'ok');
     } catch(e) { el.innerHTML = '<div class="empty">Erro ao carregar.</div>'; }
   };
