@@ -485,6 +485,15 @@ function _cpBase64ParaFile(b64,nome){
 function _cpFileParaBase64(f){
   return new Promise(function(ok,err){ var r=new FileReader(); r.onload=function(){ ok(String(r.result).split(',')[1]||''); }; r.onerror=function(){ err(new Error('leitura')); }; r.readAsDataURL(f); });
 }
+function _cpDiag(j){
+  var d=j&&j.diag; if(!d) return '';
+  return ' Encontrei '+d.jpg+' foto(s) JPG nas '+d.pastas+' pasta(s)'+
+    (d.jpg_pequenos?(' · '+d.jpg_pequenos+' já pequena(s) (abaixo de 600 KB, não precisam)'):'')+
+    (d.jpg_feitos?(' · '+d.jpg_feitos+' já compactada(s)'):'')+
+    (d.jpg_grandes?(' · '+d.jpg_grandes+' grande(s) demais (acima de 20 MB)'):'')+
+    (d.outras_imagens?(' · '+d.outras_imagens+' imagem(ns) que não é JPG (PNG etc., não são reduzidas)'):'')+
+    '. PDFs não são reduzidos.';
+}
 function cpMostrar(){
   var c=document.getElementById('cp-card'); if(!c) return;
   if(!_isAdminMaster()){ c.style.display='none'; return; }
@@ -495,7 +504,7 @@ function cpMostrar(){
     if(!j.ok){ _cpMsg('⚠️ '+(j.msg||'Erro ao verificar')); return; }
     if(j.pendentes===undefined){ _cpMsg('Script de Documentação ainda na versão antiga: cole a v2 no Apps Script e publique a Nova versão.'); document.getElementById('cp-btn').style.display='none'; return; }
     _cpMsg(j.pendentes?('Faltam compactar '+j.pendentes+' foto(s) ('+_cpMB(j.bytes_pendentes)+' MB). Já compactadas: '+j.ja_compactados+' · economia total: '+_cpMB(j.ja_economizado)+' MB.')
-                     :('✅ Nada pendente. Já compactadas: '+j.ja_compactados+' · economia total: '+_cpMB(j.ja_economizado)+' MB.'));
+                     :('✅ Nada para compactar. Já compactadas: '+j.ja_compactados+' · economia total: '+_cpMB(j.ja_economizado)+' MB.'+_cpDiag(j)));
   }).catch(function(){ _cpMsg('📵 Não consegui falar com o script de compactação.'); });
 }
 function cpParar(){ _cpParar=true; _cpMsg('Parando após a foto atual…'); }
@@ -504,14 +513,14 @@ async function cpIniciar(){
   _cpRodando=true; _cpParar=false;
   var btn=document.getElementById('cp-btn'), stp=document.getElementById('cp-stop');
   btn.style.display='none'; stp.style.display='';
-  var feitas=0, ganho=0, semGanho=0, falhas=0, ign=[], total=0;
+  var feitas=0, ganho=0, semGanho=0, falhas=0, ign=[], total=0, semItens='';
   try{
     while(!_cpParar){
       var l=await _cpGet({action:'cp_listar',ignorar:ign.join(',')});
       if(!l.ok){ _cpMsg('⚠️ '+(l.msg||'Erro')); break; }
       if(l.pendentes===undefined){ _cpMsg('Script de Documentação ainda na versão antiga (precisa da v2).'); break; }
       if(!total) total=l.pendentes;
-      if(!l.itens.length) break;
+      if(!l.itens.length){ if(!feitas&&!semGanho&&!falhas) semItens=_cpDiag(l); break; }
       for(var i=0;i<l.itens.length&&!_cpParar;i++){
         var it=l.itens[i];
         _cpMsg('Compactando '+(feitas+semGanho+falhas+1)+' de '+total+': '+it.nome+' ('+_cpMB(it.tam)+' MB) · economizado até agora: '+_cpMB(ganho)+' MB');
@@ -536,7 +545,7 @@ async function cpIniciar(){
   var resumo=feitas+' compactada(s), economia de '+_cpMB(ganho)+' MB'+(semGanho?(' · '+semGanho+' já estavam boas'):'')+(falhas?(' · '+falhas+' com erro (serão tentadas de novo na próxima vez)'):'');
   _cpRodando=false; btn.style.display=''; stp.style.display='none';
   toast((_cpParar?'⏹️ Parado: ':'✅ Pronto: ')+resumo, falhas?'err':'ok');
-  _cpMsg((_cpParar?'Parado. ':'Concluído. ')+resumo);
+  _cpMsg(semItens?('Nada para compactar.'+semItens):((_cpParar?'Parado. ':'Concluído. ')+resumo));
 }
 function _txtEconomia() {
   if (_economiaBytes < 50 * 1024) return '';
