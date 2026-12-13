@@ -194,8 +194,17 @@
       RE.lastIndex = 0;
       if (el.closest && el.closest(FORA)) { el.__twmFeito = atual + (escuro ? '1' : '0'); continue; }
       var orig = el.__twmOrig && el.__twmFeitoBase === atual ? el.__twmOrig : null;
-      if (!orig) { orig = {}; for (var j = 0; j < el.style.length; j++) { var p0 = el.style[j]; if (PROPS.test(p0)) orig[p0] = [el.style.getPropertyValue(p0), el.style.getPropertyPriority(p0)]; } el.__twmOrig = orig; }
-      for (var p in orig) { try { el.style.setProperty(p, trocar(orig[p][0], escuro, /^background/.test(p)), orig[p][1]); } catch (e) {} }
+      if (!orig) {
+        orig = {};
+        for (var j = 0; j < el.style.length; j++) {
+          var p0 = el.style[j], v0 = el.style.getPropertyValue(p0);
+          // só mexe em quem tem cor escrita; partes de um atalho com var() vêm vazias e NÃO podem ser regravadas (apagaria o atalho)
+          if (PROPS.test(p0) && v0 && RE.test(v0)) orig[p0] = [v0, el.style.getPropertyPriority(p0)];
+          RE.lastIndex = 0;
+        }
+        el.__twmOrig = orig;
+      }
+      for (var p in orig) { try { var nv = trocar(orig[p][0], escuro, /^background/.test(p)); if (nv !== el.style.getPropertyValue(p)) el.style.setProperty(p, nv, orig[p][1]); } catch (e) {} }
       el.__twmFeitoBase = el.getAttribute('style') || '';
       el.__twmFeito = el.__twmFeitoBase + (escuro ? '1' : '0');
     }

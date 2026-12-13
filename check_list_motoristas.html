@@ -804,9 +804,10 @@ async function salvarChecklist() {
     const data_hora = `${pad(br.getUTCDate())}/${pad(br.getUTCMonth()+1)}/${br.getUTCFullYear()} ${pad(br.getUTCHours())}:${pad(br.getUTCMinutes())}:${pad(br.getUTCSeconds())}`;
 
     // Lista de problemas de manutenção — cada item vira UM serviço separado
-    const problemasManutencao = (formDados._manutCampos || [])
-      .map(t => (t || '').trim())
-      .filter(t => t.length > 0);
+    // Cada linha pode valer para várias unidades do conjunto (ex.: cavalo e as 2 carretas):
+    // aqui ela vira um serviço por unidade, para cada equipamento ter o seu registro.
+    const manutExp = manutExpandir();
+    const problemasManutencao = manutExp.problemas;
     // Junta em texto único só para exibir no histórico/resumo do checklist
     const solicitacaoManutencao = problemasManutencao.join(' | ');
 
@@ -823,7 +824,7 @@ async function salvarChecklist() {
       ...formDados,
       justificativa: (formDados.justificativa || document.getElementById('f-justificativa')?.value || '').trim(),
       solicitacao_manutencao: solicitacaoManutencao,
-      frota_manutencao: JSON.stringify(formDados._manutFrotas || []),
+      frota_manutencao: JSON.stringify(manutExp.frotas),
     };
 
     const registroLocal = { ...registro, foto_auto_avaliacao: registro.foto_auto_avaliacao ? 'Foto enviada' : '' };
@@ -1307,30 +1308,34 @@ function renderCamposManutencao() {
 
   var unidades = unidadesConjunto();
   var vpPadrao = caminhaoAtual ? caminhaoAtual.vp : '';
+  var validas = unidades.map(function(u){ return u.val; });
 
-  var html = '<div class="ios-field-label" style="padding:12px 16px 4px">SOLICITAÇÃO DE MANUTENÇÃO</div>';
+  var html = '<div class="ios-field-label" style="padding:12px 16px 4px">SOLICITAÇÃO DE MANUTENÇÃO</div>'
+    + (unidades.length > 1 ? '<div style="padding:0 16px 6px;font-size:12px;color:var(--ios-gray)">Toque nos equipamentos que precisam do serviço. Pode marcar mais de um: cada um fica com o seu registro.</div>' : '');
   campos.forEach(function(valor, idx) {
-    var frotaSel = (formDados._manutFrotas[idx] || vpPadrao).trim();
+    var sel = manutUnidadesDe(idx, validas, vpPadrao);
+    formDados._manutFrotas[idx] = sel.join(',');
 
-    // Monta as opções do seletor de unidade do conjunto
-    var opts = '';
+    var chip = function(val, txt, on, extra) {
+      return '<button type="button" class="manut-un" data-idx="' + idx + '" data-un="' + String(val).replace(/"/g,'&quot;') + '"' + (extra||'')
+        + ' style="border:1.5px solid ' + (on ? 'var(--ios-blue)' : 'var(--ios-sep)') + ';background:' + (on ? 'var(--ios-blue)' : 'var(--ios-fill)') + ';color:' + (on ? '#fff' : 'var(--ios-label)')
+        + ';border-radius:16px;padding:6px 11px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap">' + txt + '</button>';
+    };
+    var chips = '';
     if (unidades.length) {
-      opts = unidades.map(function(u) {
-        var sel = (u.val === frotaSel) ? ' selected' : '';
-        return '<option value="' + u.val.replace(/"/g,'&quot;') + '"' + sel + '>' + u.label + '</option>';
-      }).join('');
+      chips = unidades.map(function(u) { return chip(u.val, (sel.indexOf(u.val) >= 0 ? '✓ ' : '') + u.val, sel.indexOf(u.val) >= 0); }).join('');
+      if (unidades.length > 1) {
+        var todas = sel.length === unidades.length;
+        chips += chip('*', todas ? 'Só o cavalo' : 'Todos', false, ' data-todos="1"');
+      }
     } else {
-      // Sem conjunto conhecido → cai no valor atual como única opção
-      opts = '<option value="' + frotaSel.replace(/"/g,'&quot;') + '" selected>' + (frotaSel || '—') + '</option>';
+      chips = chip(sel[0] || '', sel[0] || '—', true, ' disabled');
     }
 
     html += '<div style="border-bottom:1px solid var(--ios-sep);padding:8px 16px">'
-      + '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">'
-      + '<span style="font-size:11px;font-weight:600;color:var(--ios-gray);white-space:nowrap">UNIDADE</span>'
-      + '<select class="manut-frota-input" data-idx="' + idx + '"'
-      + ' style="flex:1;background:var(--ios-fill);border:none;border-radius:6px;padding:5px 8px;font-size:13px;color:var(--ios-label);font-family:inherit;outline:none">'
-      + opts + '</select>'
-      + '<button class="manut-del" data-idx="' + idx + '" style="background:none;border:none;color:var(--ios-red);font-size:18px;cursor:pointer;padding:0 4px">✕</button>'
+      + '<div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:6px">'
+      + '<div style="flex:1;display:flex;flex-wrap:wrap;gap:6px">' + chips + '</div>'
+      + '<button class="manut-del" data-idx="' + idx + '" style="background:none;border:none;color:var(--ios-red);font-size:18px;cursor:pointer;padding:2px 4px">✕</button>'
       + '</div>'
       + '<input class="manut-input" data-idx="' + idx + '" type="text" placeholder="Ex: Trocar lâmpada de farol..." value="' + (valor||'').replace(/"/g,'&quot;') + '"'
       + ' style="width:100%;background:none;border:none;outline:none;font-size:15px;color:var(--ios-label);font-family:inherit">'
@@ -1376,17 +1381,23 @@ function renderCamposManutencao() {
     });
   });
 
-  wrap.querySelectorAll('.manut-frota-input').forEach(function(inp) {
-    // Garante que o valor atual do select já esteja salvo no array
-    var idx0 = parseInt(inp.dataset.idx);
-    if (!formDados._manutFrotas) formDados._manutFrotas = [];
-    formDados._manutFrotas[idx0] = inp.value.trim();
-
-    inp.addEventListener('change', function() {
+  wrap.querySelectorAll('.manut-un').forEach(function(btn) {
+    btn.addEventListener('click', function() {
       var idx = parseInt(this.dataset.idx);
-      if (!formDados._manutFrotas) formDados._manutFrotas = [];
-      formDados._manutFrotas[idx] = this.value.trim();
-      atualizarPreviewManutencao();
+      var todas = unidadesConjunto().map(function(u){ return u.val; });
+      var sel = manutUnidadesDe(idx, todas, vpPadrao);
+      if (this.dataset.todos) {
+        sel = (sel.length === todas.length) ? [vpPadrao || todas[0]] : todas.slice();
+      } else {
+        var un = this.dataset.un, pos = sel.indexOf(un);
+        if (pos >= 0) { if (sel.length > 1) sel.splice(pos, 1); }   // sempre fica ao menos um
+        else sel.push(un);
+        sel = todas.filter(function(t){ return sel.indexOf(t) >= 0; });   // mantém a ordem do conjunto
+      }
+      formDados._manutFrotas[idx] = sel.join(',');
+      // mantém o que já foi digitado nas linhas antes de redesenhar
+      wrap.querySelectorAll('.manut-input').forEach(function(i){ formDados._manutCampos[parseInt(i.dataset.idx)] = i.value; });
+      renderCamposManutencao();
     });
   });
 
@@ -1402,7 +1413,7 @@ function atualizarPreviewManutencao() {
 
   var frotas = formDados._manutFrotas || [];
   var itens = (formDados._manutCampos || []).map(function(c, i) {
-    return { frota: (frotas[i] || '').trim(), desc: (c||'').trim() };
+    return { frota: String(frotas[i] || '').split(',').map(function(x){ return x.trim(); }).filter(Boolean).join(' · '), desc: (c||'').trim() };
   }).filter(function(x){ return x.desc; });
 
   if (!itens.length) {
@@ -1423,6 +1434,29 @@ function atualizarPreviewManutencao() {
 
   preview.innerHTML = html;
   preview.style.display = 'block';
+}
+
+// ── Unidades marcadas numa linha da solicitação (guardadas como "VP-183,RB-175") ──
+function manutUnidadesDe(idx, validas, padrao) {
+  var bruto = String(((formDados._manutFrotas || [])[idx]) || '');
+  var sel = bruto.split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+  if (validas && validas.length) sel = sel.filter(function(x){ return validas.indexOf(x) >= 0; });
+  if (!sel.length) sel = [padrao || (validas && validas[0]) || bruto.trim()].filter(Boolean);
+  return sel;
+}
+// ── Na hora de enviar: uma linha marcada para 3 equipamentos vira 3 serviços (um por equipamento) ──
+function manutExpandir() {
+  var campos = formDados._manutCampos || [], frotas = formDados._manutFrotas || [];
+  var padrao = caminhaoAtual ? caminhaoAtual.vp : '';
+  var problemas = [], frotasOut = [];
+  campos.forEach(function(c, i) {
+    var desc = (c || '').trim();
+    if (!desc) return;
+    var uns = String(frotas[i] || padrao).split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+    if (!uns.length) uns = [padrao];
+    uns.forEach(function(u){ problemas.push(desc); frotasOut.push(u); });
+  });
+  return { problemas: problemas, frotas: frotasOut };
 }
 
 // ── Adiciona novo campo de manutenção (botão + no wrap) ──
