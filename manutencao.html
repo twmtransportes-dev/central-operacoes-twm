@@ -715,8 +715,12 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
 <div class="overlay" id="m-concl"><div class="modal">
   <div class="modal-title">✅ Concluir Serviço <button class="modal-x" onclick="fM('m-concl')">✕</button></div>
   <div class="fld"><label class="lbl">Solução aplicada *</label><textarea class="txa" id="cl-sol" placeholder="O que foi feito..."></textarea></div>
-  <div class="fld"><label class="lbl">Mecânico</label><input class="inp" id="cl-mec" placeholder="Nome do mecânico"></div>
-  <div class="fld"><label class="lbl">Tempo gasto</label><input class="inp" id="cl-tempo" placeholder="Ex: 2h30"></div>
+  <div class="fld"><label class="lbl">Mecânico</label><input class="inp" id="cl-mec" placeholder="Nome do mecânico" list="cl-mec-nomes" autocomplete="off">
+    <div id="cl-mec-mais"></div>
+    <button type="button" onclick="addMecConcl('')" style="margin-top:6px;background:none;border:1px dashed var(--brd2);color:var(--tx2);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;width:100%">+ Mais um mecânico no mesmo serviço</button>
+    <datalist id="cl-mec-nomes"></datalist></div>
+  <div class="fld"><label class="lbl">Tempo gasto</label><input class="inp" id="cl-tempo" placeholder="Ex: 2h30">
+    <div id="cl-tempo-dica" style="display:none;font-size:11px;color:var(--tx3);margin-top:4px">Tempo do serviço no relógio (do início ao fim), mesmo com mais de um mecânico.</div></div>
   <div class="fld" id="cl-junto-wrap" style="display:none"><label class="lbl">Mesma solução também em</label><div id="cl-junto"></div></div>
   <button class="btn-save" onclick="confirmarConcluir()">✅ Confirmar</button>
 </div></div>
@@ -1707,7 +1711,12 @@ function abrirConcluir(osId,svId){
   var sv=os&&os.servicos.find(function(s){return s.id===svId;});
   if(!sv) return;
   document.getElementById('cl-sol').value=sv.solucao||'';
-  document.getElementById('cl-mec').value=sv.mecanico||'';
+  // mais de um mecânico: guardados juntos no mesmo campo, separados por vírgula ("João, Pedro")
+  var mecs=_mecSeparar(sv.mecanico);
+  document.getElementById('cl-mec').value=mecs[0]||'';
+  document.getElementById('cl-mec-mais').innerHTML='';
+  mecs.slice(1).forEach(function(n){ addMecConcl(n,true); });
+  _mecSugestoes();
   document.getElementById('cl-tempo').value=sv.tempo||'';
   montarConclJunto(os,sv);
   oM('m-concl');
@@ -1715,6 +1724,30 @@ function abrirConcluir(osId,svId){
 // ── Fechar vários de uma vez: os outros serviços abertos da mesma O.S. aparecem para marcar.
 // Já vêm marcados os que têm o mesmo pedido (ex.: "lanternas não acendem" no VP-183, RB-175 e RB-176);
 // desmarque o que teve outra solução e feche esse depois, com a justificativa dele.
+function _mecSeparar(t){ return String(t||'').split(/\s*[,;\/]\s*|\s+e\s+/i).map(function(x){return x.trim();}).filter(Boolean); }
+function _mecJuntar(){
+  var nomes=[document.getElementById('cl-mec').value].concat([].map.call(document.querySelectorAll('#cl-mec-mais .cl-mec-x'),function(i){return i.value;}));
+  var vistos={}, out=[];
+  nomes.forEach(function(n){ n=String(n||'').trim(); var k=n.toLowerCase(); if(n&&!vistos[k]){ vistos[k]=1; out.push(n); } });
+  return out.join(', ');
+}
+function addMecConcl(nome,semFoco){
+  var box=document.getElementById('cl-mec-mais'); if(!box) return;
+  var d=document.createElement('div'); d.style.cssText='display:flex;gap:6px;margin-top:6px';
+  d.innerHTML='<input class="inp cl-mec-x" placeholder="Outro mecânico" list="cl-mec-nomes" autocomplete="off" style="flex:1">'
+    +'<button type="button" title="Tirar" style="background:none;border:none;color:var(--tx3);font-size:18px;cursor:pointer;padding:0 6px">✕</button>';
+  d.querySelector('input').value=nome||'';
+  d.querySelector('button').onclick=function(){ d.remove(); _mecDica(); };
+  box.appendChild(d); _mecDica();
+  if(!semFoco) d.querySelector('input').focus();
+}
+function _mecDica(){ var e=document.getElementById('cl-tempo-dica'); if(e) e.style.display=document.querySelectorAll('#cl-mec-mais .cl-mec-x').length?'':'none'; }
+function _mecSugestoes(){   // nomes já usados nas O.S. (para escolher em vez de digitar)
+  var dl=document.getElementById('cl-mec-nomes'); if(!dl) return;
+  var set={};
+  lerOS().forEach(function(o){ (o.servicos||[]).forEach(function(s){ _mecSeparar(s.mecanico).forEach(function(n){ set[n.toLowerCase()]=set[n.toLowerCase()]||n; }); }); });
+  dl.innerHTML=Object.keys(set).sort().slice(0,80).map(function(k){ return '<option value="'+esc(set[k])+'">'; }).join('');
+}
 function _svUnid(d){ var m=String(d||'').match(/^\s*\[([^\]]+)\]/); return m?m[1].trim():''; }
 function _svBase(d){ return String(d||'').replace(/^\s*\[[^\]]+\]\s*/,'').trim().toLowerCase().replace(/\s+/g,' '); }
 function montarConclJunto(os,sv){
@@ -1734,7 +1767,7 @@ function montarConclJunto(os,sv){
 }
 function confirmarConcluir(){
   var sol=(document.getElementById('cl-sol').value||'').trim();
-  var mec=(document.getElementById('cl-mec').value||'').trim();
+  var mec=_mecJuntar();
   var tempo=(document.getElementById('cl-tempo').value||'').trim();
   if(!sol){toast('Informe a solução','err');return;}
   ordens=lerOS();
