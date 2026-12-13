@@ -234,6 +234,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
   <div class="form-card" id="cp-card" style="padding:12px 14px;display:none">
     <div class="form-title" style="margin-bottom:4px">🗜️ Compactar fotos do Drive</div>
     <div class="cfg-note">Para fotos colocadas direto no Drive. Cada foto JPG grande é reduzida (mesma nitidez para leitura), mantendo o mesmo nome, link e pasta. Fotos já compactadas são puladas. Pode parar e continuar depois. Mantenha esta tela aberta.</div>
+    <div id="drv-uso" style="display:none;margin:10px 0 4px;padding:12px 14px;border:1px solid var(--border2);border-radius:12px;background:var(--bg2)"></div>
     <div id="cp-info" class="cfg-note" style="margin-top:6px"></div>
     <button class="btn-ghost" id="cp-btn" onclick="cpIniciar()" style="margin-top:6px">🗜️ Compactar agora</button>
     <button class="btn-ghost" id="cp-ver" onclick="cpVerCompactadas()" style="margin-top:6px">📋 Ver só as compactadas</button>
@@ -525,6 +526,7 @@ function cpMostrar(){
   var c=document.getElementById('cp-card'); if(!c) return;
   if(!_isAdminMaster()){ c.style.display='none'; return; }
   c.style.display='';
+  drvCarregar(false);
   if(_cpRodando) return;
   _cpMsg('Verificando o Drive…');
   _cpGet({action:'cp_listar'}).then(function(j){
@@ -533,6 +535,43 @@ function cpMostrar(){
     _cpMsg(j.pendentes?('Faltam compactar '+j.pendentes+' foto(s) ('+_cpMB(j.bytes_pendentes)+' MB). Já compactadas: '+j.ja_compactados+' · economia total: '+_cpMB(j.ja_economizado)+' MB.')
                      :('✅ Nada para compactar. Já compactadas: '+j.ja_compactados+' · economia total: '+_cpMB(j.ja_economizado)+' MB.'+_cpDiag(j)));
   }).catch(function(){ _cpMsg('📵 Não consegui falar com o script de compactação.'); });
+}
+// ═══ ESPAÇO DO DRIVE (em destaque no card; lido pelo script do Check List, só admin master) ═══
+var DRIVE_USO_URL = 'https://script.google.com/macros/s/AKfycbwAGLjEDNVAJk9nGujpVd6hTl3QY9Ss9Wl0Sm14TqCHBhdAFEPglhcXSzoN7ktSQjoa/exec';
+function _drvGB(b){ return (b/1073741824).toFixed(b>=10737418240?1:2).replace('.',','); }
+function _drvTam(b){ return b>=1073741824 ? _drvGB(b)+' GB' : (b/1048576).toFixed(0)+' MB'; }
+function drvCarregar(atualizar){
+  var box=document.getElementById('drv-uso'); if(!box || !_isAdminMaster()) return;
+  box.style.display='';
+  if(!box.innerHTML) box.innerHTML='<div class="cfg-note">Lendo o espaço do Drive…</div>';
+  var u=_cpUser(), q=new URLSearchParams();
+  q.set('action','drive_uso'); q.set('email',u.email||''); q.set('token',u.sessionToken||''); q.set('_',Date.now());
+  if(atualizar) q.set('atualizar','1');
+  fetch(DRIVE_USO_URL+'?'+q.toString()).then(function(r){ return r.json(); }).then(function(j){
+    if(!j || !j.ok || j.usado===undefined){
+      box.innerHTML='<div class="cfg-note">'+(j && j.msg ? '⚠️ '+j.msg : 'Espaço do Drive indisponível: o script do Check List ainda não tem essa leitura (cole o Código novo e publique a Nova versão).')+'</div>';
+      return;
+    }
+    var pct = j.limite>0 ? Math.min(100, j.usado/j.limite*100) : 0;
+    var cor = pct>=90 ? 'var(--twm-alerta,#D25B5B)' : pct>=75 ? '#E0A030' : 'var(--twm-azul,#3D63B8)';
+    var docsPct = j.usado>0 ? Math.round(j.docs_bytes/j.usado*100) : 0;
+    var livre = Math.max(0, j.limite - j.usado);
+    var quando = j.em ? new Date(j.em) : null;
+    box.innerHTML=
+      '<div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">Espaço do Google Drive</div>'
+      +'<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:4px 0 8px">'
+      +'<span style="font-size:30px;font-weight:800;line-height:1;color:'+cor+'">'+_drvGB(j.usado)+' GB</span>'
+      +'<span style="font-size:14px;color:var(--muted)">de '+_drvGB(j.limite)+' GB · '+Math.round(pct)+'% usado</span></div>'
+      +'<div style="height:10px;border-radius:6px;background:var(--border2);overflow:hidden"><div style="height:100%;width:'+pct.toFixed(1)+'%;background:'+cor+';border-radius:6px"></div></div>'
+      +'<div style="font-size:13px;margin-top:8px;line-height:1.55">'
+      +'📁 <b>Documentos do DataLink:</b> '+_drvTam(j.docs_bytes)+' ('+docsPct+'% do usado) em '+j.docs_arquivos+' arquivo(s)'+(j.parcial?' <i>(contagem parcial: muitos arquivos)</i>':'')+'<br>'
+      +(j.lixeira_bytes>0 ? '🗑️ <b>Lixeira:</b> '+_drvTam(j.lixeira_bytes)+' em '+j.lixeira_arquivos+' arquivo(s) — ainda ocupa espaço até ser esvaziada<br>' : '')
+      +'✅ <b>Livre:</b> '+_drvGB(livre)+' GB'
+      +'</div>'
+      +'<div style="font-size:11px;color:var(--muted);margin-top:6px">Conta: '+(j.conta||'—')+(quando?' · lido às '+('0'+quando.getHours()).slice(-2)+':'+('0'+quando.getMinutes()).slice(-2):'')
+      +' · <a href="#" onclick="drvCarregar(true);return false" style="color:inherit">atualizar agora</a></div>'
+      +(pct>=90 ? '<div style="margin-top:8px;font-size:13px;font-weight:700;color:var(--twm-alerta,#D25B5B)">⚠️ Drive quase cheio: compacte as fotos, esvazie a lixeira ou libere espaço.</div>' : '');
+  }).catch(function(){ box.innerHTML='<div class="cfg-note">📵 Não consegui ler o espaço do Drive agora.</div>'; });
 }
 function cpParar(){ _cpParar=true; _cpMsg('Parando após a foto atual…'); }
 async function cpIniciar(){
