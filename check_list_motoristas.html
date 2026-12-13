@@ -604,13 +604,14 @@ async function enviarParaPlanilha(registro) {
       justificativa:        registro.justificativa   || '',
       solicitacao_manutencao: registro.solicitacao_manutencao || '',
       frota_manutencao:     registro.frota_manutencao || registro.veiculo || '',
+      carretas:             registro.carretas || '',
       respostas:            JSON.stringify(respostas),
       auto_avaliacao:       fotoUrl ? 'Foto enviada' : '',
       foto_url:             fotoUrl,
       assinatura_url:       assinaUrl,
     });
     // Cópia paralela no Supabase (teste de fogo) — nunca bloqueia nem quebra o envio normal
-    try { if (window.TWMSB) TWMSB.checklist({ id: registro.id, veiculo: registro.veiculo||'', placa: registro.placa||'', motorista: registro.motorista||'', km_atual: registro.km_atual||'', data_hora: registro.data_hora||'', email: emailUser, carreta_reserva: registro.carreta_reserva||'', justificativa: registro.justificativa||'', solicitacao_manutencao: registro.solicitacao_manutencao||'', frota_manutencao: registro.frota_manutencao||registro.veiculo||'', respostas: respostas, auto_avaliacao: fotoUrl?'Foto enviada':'', foto_url: fotoUrl, assinatura_url: assinaUrl }); } catch(e) {}
+    try { if (window.TWMSB) TWMSB.checklist({ id: registro.id, veiculo: registro.veiculo||'', placa: registro.placa||'', motorista: registro.motorista||'', km_atual: registro.km_atual||'', data_hora: registro.data_hora||'', email: emailUser, carreta_reserva: registro.carreta_reserva||'', justificativa: registro.justificativa||'', solicitacao_manutencao: registro.solicitacao_manutencao||'', frota_manutencao: registro.frota_manutencao||registro.veiculo||'', carretas: registro.carretas||'', respostas: respostas, auto_avaliacao: fotoUrl?'Foto enviada':'', foto_url: fotoUrl, assinatura_url: assinaUrl }); } catch(e) {}
     const ctrlPlanilha = new AbortController();
     const timeoutPlanilha = setTimeout(() => ctrlPlanilha.abort(), 25000);
     const res = await fetch(SCRIPT_URL + '?' + params.toString(), { signal: ctrlPlanilha.signal });
@@ -825,6 +826,8 @@ async function salvarChecklist() {
       justificativa: (formDados.justificativa || document.getElementById('f-justificativa')?.value || '').trim(),
       solicitacao_manutencao: solicitacaoManutencao,
       frota_manutencao: JSON.stringify(manutExp.frotas),
+      // carretas do conjunto neste checklist: o servidor grava uma linha para cada uma no CHECK LIST
+      carretas: JSON.stringify(carretasDoConjunto()),
     };
 
     const registroLocal = { ...registro, foto_auto_avaliacao: registro.foto_auto_avaliacao ? 'Foto enviada' : '' };
@@ -1443,6 +1446,15 @@ function manutUnidadesDe(idx, validas, padrao) {
   if (validas && validas.length) sel = sel.filter(function(x){ return validas.indexOf(x) >= 0; });
   if (!sel.length) sel = [padrao || (validas && validas[0]) || bruto.trim()].filter(Boolean);
   return sel;
+}
+// ── Carretas do conjunto (sem o cavalo), com a placa de cada uma tirada da lista da frota ──
+function carretasDoConjunto() {
+  var vp = caminhaoAtual ? String(caminhaoAtual.vp || '').trim() : '';
+  var norm = function(c){ return String(c || '').toUpperCase().replace(/\s+/g, '').replace(/^RBL-/, 'RB-'); };
+  return unidadesConjunto().filter(function(u){ return u.val !== vp; }).map(function(u) {
+    var f = (FROTA || []).filter(function(x){ return norm(x.vp) === norm(u.val); })[0];
+    return { cod: u.val, placa: f ? String(f.placa || '') : '' };
+  });
 }
 // ── Na hora de enviar: uma linha marcada para 3 equipamentos vira 3 serviços (um por equipamento) ──
 function manutExpandir() {
