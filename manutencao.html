@@ -552,6 +552,7 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
 </style>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-supabase.js"></script>
 </head>
 <body>
 <div class="toast" id="toast"></div>
@@ -945,6 +946,7 @@ document.querySelectorAll('.overlay').forEach(function(el){
 
 // Sync servidor
 function sync(os){
+  try{ if(window.TWMSB) TWMSB.os('salvar',os); }catch(e){}
   if(!SCRIPT_URL||!navigator.onLine) return;
   // Fornecedor = nome da oficina externa (se houver serviço externo nesta OS)
   var fornecedor='';
@@ -2131,6 +2133,7 @@ function confirmarApagar(){
     localStorage.setItem(APAG_KEY,JSON.stringify(bl));}catch(e){}
   if(SCRIPT_URL&&navigator.onLine)
     fetch(SCRIPT_URL+'?'+new URLSearchParams({action:'apagarManutencao',id_os:idA}).toString()).catch(function(){});
+  try{ if(window.TWMSB&&os) TWMSB.os('apagar',os); }catch(e){}
   fM('m-conf');fecharFC();render();
   toast('O.S. '+(os?os.frota:'')+ ' apagada','err');
   _ctxOS=null;
@@ -2257,6 +2260,7 @@ function registrarPendencia(os, sv) {
     };
     lista.unshift(novaP);
     salvarPendencias(lista);
+    try{ if(window.TWMSB) TWMSB.pendencia('salvar',novaP); }catch(e){}
     // Envia para planilha
     if (SCRIPT_URL && navigator.onLine) {
       var p = new URLSearchParams({
@@ -2287,6 +2291,7 @@ function resolverPendencia(svId) {
     p.data_resol = hoje();
     salvarPendencias(lista);
     atualizarTabPend();
+    try{ if(window.TWMSB) TWMSB.pendencia('resolver',p); }catch(e){}
     // Atualiza na planilha
     if (SCRIPT_URL && navigator.onLine) {
       var pR = new URLSearchParams({
@@ -2428,6 +2433,7 @@ function reabrirOS(osId, svId) {
   // Remove do localStorage
   salvarPendencias(lerPendencias().filter(function(p){ return p.sv_id !== svId; }));
 
+  try{ if(window.TWMSB&&pend) TWMSB.pendencia('apagar',pend); }catch(e){}
   // Remove da planilha (backend) e recarrega para confirmar
   if (pend && SCRIPT_URL) {
     fetch(SCRIPT_URL + '?action=apagarPendencia&id=' + encodeURIComponent(pend.id),
@@ -2450,6 +2456,7 @@ function apagarPendencia(pid) {
   // remove do localStorage
   salvarPendencias(lerPendencias().filter(function(p){ return p.id !== pid; }));
 
+  try{ if(window.TWMSB) TWMSB.pendencia('apagar',{id:pid}); }catch(e){}
   // remove também no servidor (senão volta ao recarregar)
   if (SCRIPT_URL) {
     fetch(SCRIPT_URL + '?action=apagarPendencia&id=' + encodeURIComponent(pid),
@@ -2478,6 +2485,7 @@ function marcarResolvida(svId) {
   // 1) marca resolvida no localStorage
   resolverPendencia(svId);
 
+  try{ if(window.TWMSB&&pend) TWMSB.pendencia('resolver',pend); }catch(e){}
   // 2) marca resolvida no SERVIDOR (senão volta ao recarregar)
   if (SCRIPT_URL && pend) {
     fetch(SCRIPT_URL + '?action=resolverPendencia&id=' + encodeURIComponent(pend.id),

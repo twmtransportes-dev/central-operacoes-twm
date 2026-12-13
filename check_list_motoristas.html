@@ -225,6 +225,7 @@ body{
 </style>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-supabase.js"></script>
 </head>
 <body>
 
@@ -608,6 +609,8 @@ async function enviarParaPlanilha(registro) {
       foto_url:             fotoUrl,
       assinatura_url:       assinaUrl,
     });
+    // Cópia paralela no Supabase (teste de fogo) — nunca bloqueia nem quebra o envio normal
+    try { if (window.TWMSB) TWMSB.checklist({ id: registro.id, veiculo: registro.veiculo||'', placa: registro.placa||'', motorista: registro.motorista||'', km_atual: registro.km_atual||'', data_hora: registro.data_hora||'', email: emailUser, carreta_reserva: registro.carreta_reserva||'', justificativa: registro.justificativa||'', solicitacao_manutencao: registro.solicitacao_manutencao||'', frota_manutencao: registro.frota_manutencao||registro.veiculo||'', respostas: respostas, auto_avaliacao: fotoUrl?'Foto enviada':'', foto_url: fotoUrl, assinatura_url: assinaUrl }); } catch(e) {}
     const ctrlPlanilha = new AbortController();
     const timeoutPlanilha = setTimeout(() => ctrlPlanilha.abort(), 25000);
     const res = await fetch(SCRIPT_URL + '?' + params.toString(), { signal: ctrlPlanilha.signal });

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teste Supabase — DataLink</title>
+<style>body{font-family:system-ui,sans-serif;background:#111;color:#eee;padding:24px;max-width:520px;margin:auto}
+button{font-size:18px;padding:14px 20px;border-radius:10px;border:0;background:#2d9d6a;color:#fff;width:100%}
+#r{margin-top:20px;font-size:17px;line-height:1.5;white-space:pre-wrap}</style></head><body>
+<h2>Teste de conexão — Supabase</h2>
+<p>Envia 1 linha de teste (tabela de manutenção, tipo "teste"). Não mexe em nenhum dado real.</p>
+<button id="b">Testar agora</button><div id="r"></div>
+<script src="twm-supabase.js"></script>
+<script>
+document.getElementById('b').onclick=function(){
+  var r=document.getElementById('r'); r.textContent='Enviando...';
+  var t0=Date.now();
+  TWMSB.testar().then(function(res){
+    var ms=Date.now()-t0;
+    r.textContent = res==='ok' ? '✅ Funcionou! ('+ms+' ms)\nA linha chegou no banco.'
+      : res==='descartar' ? '❌ O banco recusou (tabelas/permissões não criadas ainda?).'
+      : '⚠️ Sem conexão ou erro temporário. Tente de novo.';
+  });
+};
+</script></body></html>
