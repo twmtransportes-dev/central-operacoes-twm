@@ -717,6 +717,7 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
   <div class="fld"><label class="lbl">Solução aplicada *</label><textarea class="txa" id="cl-sol" placeholder="O que foi feito..."></textarea></div>
   <div class="fld"><label class="lbl">Mecânico</label><input class="inp" id="cl-mec" placeholder="Nome do mecânico"></div>
   <div class="fld"><label class="lbl">Tempo gasto</label><input class="inp" id="cl-tempo" placeholder="Ex: 2h30"></div>
+  <div class="fld" id="cl-junto-wrap" style="display:none"><label class="lbl">Mesma solução também em</label><div id="cl-junto"></div></div>
   <button class="btn-save" onclick="confirmarConcluir()">✅ Confirmar</button>
 </div></div>
 
@@ -1708,7 +1709,28 @@ function abrirConcluir(osId,svId){
   document.getElementById('cl-sol').value=sv.solucao||'';
   document.getElementById('cl-mec').value=sv.mecanico||'';
   document.getElementById('cl-tempo').value=sv.tempo||'';
+  montarConclJunto(os,sv);
   oM('m-concl');
+}
+// ── Fechar vários de uma vez: os outros serviços abertos da mesma O.S. aparecem para marcar.
+// Já vêm marcados os que têm o mesmo pedido (ex.: "lanternas não acendem" no VP-183, RB-175 e RB-176);
+// desmarque o que teve outra solução e feche esse depois, com a justificativa dele.
+function _svUnid(d){ var m=String(d||'').match(/^\s*\[([^\]]+)\]/); return m?m[1].trim():''; }
+function _svBase(d){ return String(d||'').replace(/^\s*\[[^\]]+\]\s*/,'').trim().toLowerCase().replace(/\s+/g,' '); }
+function montarConclJunto(os,sv){
+  var wrap=document.getElementById('cl-junto-wrap'), box=document.getElementById('cl-junto');
+  if(!wrap||!box) return;
+  var outros=(os&&os.servicos||[]).filter(function(s){ return s.id!==sv.id && s.status!=='concl'; });
+  if(!outros.length){ wrap.style.display='none'; box.innerHTML=''; return; }
+  var base=_svBase(sv.descricao), un=_svUnid(sv.descricao);
+  box.innerHTML=(un?'<div style="font-size:11px;color:var(--tx3);margin:-2px 0 6px">Fechando <b style="color:var(--tx2)">'+esc(un)+'</b>. Marque os outros que este mesmo serviço resolveu.</div>':'')
+    +outros.map(function(o){
+      var igual=_svBase(o.descricao)===base, u=_svUnid(o.descricao), d=String(o.descricao||'').replace(/^\s*\[[^\]]+\]\s*/,'');
+      return '<label style="display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border:1px solid var(--brd);border-radius:8px;margin-bottom:5px;cursor:pointer;font-size:13px;line-height:1.3">'
+        +'<input type="checkbox" class="cl-junto-ck" value="'+esc(o.id)+'"'+(igual?' checked':'')+' style="margin-top:2px;width:17px;height:17px;flex:none">'
+        +'<span>'+(u?'<b>'+esc(u)+'</b> · ':'')+esc(d.length>70?d.slice(0,70)+'…':d)+'</span></label>';
+    }).join('');
+  wrap.style.display='';
 }
 function confirmarConcluir(){
   var sol=(document.getElementById('cl-sol').value||'').trim();
@@ -1719,11 +1741,17 @@ function confirmarConcluir(){
   var os=ordens.find(function(o){return o.id===_ctxOS;});
   var sv=os&&os.servicos.find(function(s){return s.id===_ctxSV;});
   if(!sv) return;
-  sv.status='concl';sv.ts_concl=Date.now();sv.solucao=sol;if(mec)sv.mecanico=mec;if(tempo)sv.tempo=tempo;
-  addHistorico(os,'Serviço concluído: '+sv.descricao.slice(0,40));
-  resolverPendencia(sv.id);
+  // serviços marcados em "Mesma solução também em" fecham junto, com a mesma solução, mecânico e tempo
+  var juntos=[].slice.call(document.querySelectorAll('#cl-junto .cl-junto-ck:checked')).map(function(c){return c.value;});
+  var lista=[sv].concat(os.servicos.filter(function(s){ return juntos.indexOf(s.id)>=0 && s.id!==sv.id && s.status!=='concl'; }));
+  var agoraTs=Date.now();
+  lista.forEach(function(x){
+    x.status='concl';x.ts_concl=agoraTs;x.solucao=sol;if(mec)x.mecanico=mec;if(tempo)x.tempo=tempo;
+    addHistorico(os,'Serviço concluído: '+String(x.descricao||'').slice(0,40));
+    resolverPendencia(x.id);
+  });
   atualizarStatusOS(os); sync(os); salvarOS(); fM('m-concl'); render();
-  toast('✅ Concluído!','ok');
+  toast(lista.length>1?'✅ '+lista.length+' serviços concluídos!':'✅ Concluído!','ok');
   if(_fcOsId===_ctxOS) abrirFC(_ctxOS);
 }
 
