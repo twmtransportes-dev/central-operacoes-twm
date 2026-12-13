@@ -7,7 +7,7 @@
  */
 (function(){
   var CFG = {
-    ATIVO: false,
+    ATIVO: true,
     URL:   'https://mgjenxvlgvjxwsxzkcon.supabase.co',
     KEY:   'sb_publishable_vXJHPkWKiLSSe7531UfFHw_wH0IbkqA',
     FILA_MAX: 300,
