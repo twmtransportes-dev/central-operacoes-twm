@@ -31,7 +31,9 @@
         'apikey': CFG.KEY,
         'Authorization': 'Bearer ' + CFG.KEY,
         'Content-Type': 'application/json',
-        'Prefer': 'return=minimal' + (item.t==='checklists' ? ',resolution=ignore-duplicates' : '')
+        // Só "inserir". (O "ignorar duplicado" fazia o banco exigir permissão de LEITURA, que o app não tem
+        // de propósito, e o checklist era recusado. Duplicado agora volta 409, tratado como já gravado.)
+        'Prefer': 'return=minimal'
       },
       body: JSON.stringify(item.d),
       signal: ctrl ? ctrl.signal : undefined,
@@ -40,7 +42,15 @@
       if (t) clearTimeout(t);
       // sucesso, ou duplicado (409) = já estava lá; 4xx de dado inválido não adianta repetir
       if (r.ok || r.status===409) return 'ok';
-      if (r.status>=400 && r.status<500 && r.status!==408 && r.status!==429) return 'descartar';
+      if (r.status>=400 && r.status<500 && r.status!==408 && r.status!==429) {
+        // guarda o motivo (últimos 20) para diagnóstico: localStorage twm_sb_erros
+        try { r.text().then(function(tx){ try {
+          var e = JSON.parse(localStorage.getItem('twm_sb_erros')||'[]');
+          e.push({ em: new Date().toISOString(), tabela: item.t, status: r.status, msg: String(tx||'').slice(0,300) });
+          localStorage.setItem('twm_sb_erros', JSON.stringify(e.slice(-20)));
+        } catch(x){} }); } catch(x){}
+        return 'descartar';
+      }
       return 'tentar';
     }).catch(function(){ if (t) clearTimeout(t); return 'tentar'; });
   }
