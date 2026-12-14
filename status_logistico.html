@@ -971,22 +971,46 @@ function carregarManutencao() {
     .then(function(r) { return r.json(); })
     .then(function(res) {
       manutOS = {};
+      var pendNovas = {};
       if (res.ok && Array.isArray(res.ordens)) prevCalcular(res.ordens);
       if (res.ok && Array.isArray(res.ordens)) {
+        // Mesma regra da Manutenção, olhando SERVIÇO por serviço:
+        //  - O.S. = tem algum serviço ainda por fazer (aberta, andamento, ag. peça, externa)
+        //  - Pendência = serviço com status "Pendente"
+        // O serviço vale para o equipamento do prefixo [VP-183] / [RB-214]; sem prefixo, para a célula FROTA inteira.
         res.ordens.forEach(function(os) {
           if (!osEstaAberta(os.status)) return;
-          // a célula FROTA pode ter cavalo + carreta ("VPL-185 RB-185"): a OS vale para os dois
           var cods = String(os.frota || '').toUpperCase().split(/[\s,\/;]+/).filter(function(x){ return /^[A-Z]{1,3}L?-?\d/.test(x); });
           if (cods.length < 2) cods = [os.frota];
-          cods.forEach(function(cod) {
+          var svs = os.servicos || [], ativos = {}, ordemUn = [];
+          function marca(u) { if (!ativos[u]) { ativos[u] = 1; ordemUn.push(u); } }
+          if (!svs.length) cods.forEach(marca);
+          svs.forEach(function(sv) {
+            var st = String(sv.status || 'aberta').toLowerCase();
+            var m = String(sv.descricao || '').match(/^\s*\[([^\]]+)\]/);
+            var uns = m ? [m[1].trim().toUpperCase()] : cods;
+            if (/^pend/.test(st)) {
+              uns.forEach(function(u) {
+                var k = chaveFlex(u); if (!k) return;
+                if (!pendNovas[k]) pendNovas[k] = [];
+                pendNovas[k].push({ id: os.id + '|' + sv.id, os_id: os.id, sv_id: sv.id, frota: u, tipo: sv.tipo || '',
+                                    descricao: sv.descricao || '', pend_nota: sv.pend_nota || '', motorista: os.motorista || '',
+                                    data_pend: os.data_aber || os.data || '', status: 'pendente' });
+              });
+            } else if (osEstaAberta(st)) {
+              uns.forEach(marca);
+            }
+          });
+          ordemUn.forEach(function(cod) {
             var k = chaveFlex(cod);   // aceita VP-313 e VPL-313 como o mesmo
             if (!k) return;
-            var o2 = os;
-            if (cods.length > 1) { o2 = {}; for (var kk in os) o2[kk] = os[kk]; o2.frota = cod; }
+            var o2 = {}; for (var kk in os) o2[kk] = os[kk];
+            if (cods.length > 1 || String(cod) !== String(os.frota)) o2.frota = cod;
             if (!manutOS[k]) manutOS[k] = [];
             manutOS[k].push(o2);
           });
         });
+        pendencias = pendNovas;
       }
     }).catch(function(){});
 }
@@ -1094,7 +1118,10 @@ function prevAceitar(idx, btn){
 }
 
 // ── CARREGAR PENDÊNCIAS ────────────────────────────────────────
-function carregarPendencias() {
+// As pendências agora saem das próprias O.S. (carregarManutencao), igual à Manutenção.
+// A rota antiga getPendencias marcava como pendente até serviço já concluído.
+function carregarPendencias() { return Promise.resolve(); }
+function carregarPendenciasAntigo() {
   return fetch(SCRIPT_BASE + '?action=getPendencias&_=' + Date.now())
     .then(function(r){ return r.json(); })
     .then(function(res) {

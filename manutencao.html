@@ -950,6 +950,7 @@ document.querySelectorAll('.overlay').forEach(function(el){
 
 // Sync servidor
 function sync(os){
+  os._ts_sync = Date.now();   // alteração local recente: a leitura da planilha não sobrescreve por 2 min
   try{ if(window.TWMSB) TWMSB.os('salvar',os); }catch(e){}
   if(!SCRIPT_URL||!navigator.onLine) return;
   // Fornecedor = nome da oficina externa (se houver serviço externo nesta OS)
@@ -1017,6 +1018,13 @@ function carregarDoServidor(){
         return true;
       });
 
+      // O.S. apagada neste aparelho que AINDA está na planilha: tenta apagar de novo
+      // (senão ela some daqui, mas continua aparecendo no Status Logístico e nos relatórios)
+      listaServidor.forEach(function(o){
+        if(apag.indexOf(o.id)>=0 && SCRIPT_URL)
+          fetch(SCRIPT_URL+'?'+new URLSearchParams({action:'apagarManutencao',id_os:o.id}).toString()).catch(function(){});
+      });
+
       // Adiciona/atualiza do servidor
       var idsLocal = localFiltrado.map(function(o){ return o.id; });
       listaServidor.forEach(function(o){
@@ -1025,8 +1033,26 @@ function carregarDoServidor(){
           o.ts=o.ts||Date.now(); localFiltrado.unshift(o); mudou=true;
         } else {
           var idx=localFiltrado.findIndex(function(l){return l.id===o.id;});
-          if(idx>=0 && localFiltrado[idx].status!==o.status){
-            localFiltrado[idx].status=o.status; mudou=true;
+          if(idx>=0){
+            var L=localFiltrado[idx];
+            // A planilha manda (mudanças feitas em outro aparelho).
+            // Não mexe se este aparelho alterou a O.S. há menos de 2 min (ainda gravando).
+            var recenteLocal = L._ts_sync && (Date.now()-L._ts_sync) < 120000;
+            if(L.status!==o.status && !recenteLocal){ L.status=o.status; mudou=true; }
+            var svSrv = o.servicos || [];
+            if(svSrv.length && !recenteLocal){
+              var porId={}; (L.servicos||[]).forEach(function(sv){ porId[sv.id]=sv; });
+              var novos = svSrv.map(function(ss){
+                var ls=porId[ss.id];
+                if(!ls){ mudou=true; return ss; }
+                ['status','pend_nota','mecanico','solucao','tempo'].forEach(function(f){
+                  if(ss[f]!==undefined && ss[f]!=='' && ls[f]!==ss[f]){ ls[f]=ss[f]; mudou=true; }
+                });
+                return ls;
+              });
+              if(novos.length!==(L.servicos||[]).length) mudou=true;
+              L.servicos=novos;
+            }
           }
         }
       });
