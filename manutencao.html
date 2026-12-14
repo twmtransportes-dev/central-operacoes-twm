@@ -302,7 +302,7 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
 .btn-nova-geral{display:none}
 .tab-btn{padding:6px 6px;font-size:10px}
 /* filtros de status: uma linha, sem rolagem lateral */
-.resumo{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;padding:8px 14px;overflow:visible}
+.resumo{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:8px 14px;overflow:visible}
 .res-card{min-width:0;padding:6px 12px 6px;display:flex;align-items:baseline;justify-content:center;gap:8px;border-radius:10px;border-top-width:3px}
 .res-n{font-size:17px}
 .res-l{font-size:10px;margin-top:0}
@@ -358,7 +358,7 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
   .toolbar .filter-btn{flex:1 1 0}
   .btn-nova-top{margin-left:0}
   /* os 7 filtros cabem na largura do celular */
-  .resumo{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:6px 8px}
+  .resumo{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:6px 8px}
   .res-card{display:block;padding:5px 2px 4px;text-align:center;border-radius:8px;border-top-width:3px}
   .res-n{font-size:16px;line-height:1}
   .res-l{font-size:7.5px;letter-spacing:.2px;margin-top:2px;white-space:nowrap}
@@ -620,7 +620,7 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
 <!-- ABAS -->
 <div class="tabs-bar">
   <button class="tab-btn on" id="tab-board-btn" onclick="showTab('board')">🗂 Board</button>
-  <button class="tab-btn warn" id="tab-pend-btn" onclick="showTab('pendencias')">⚠️ Pendências <span id="pend-tab-cnt" style="background:#f97316;color:#fff;border-radius:10px;padding:1px 6px;font-size:9px;margin-left:2px">0</span></button>
+  <button class="tab-btn warn" id="tab-pendencias-btn" onclick="showTab('pendencias')">⚠️ Pendências <span id="pend-tab-cnt" style="background:#f97316;color:#fff;border-radius:10px;padding:1px 6px;font-size:9px;margin-left:2px">0</span></button>
   <button class="tab-btn" id="tab-historico-btn" onclick="showTab('historico')">✅ Histórico</button>
 </div>
 
@@ -633,7 +633,6 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
   <div class="res-card r-an" data-col="andando" onclick="filtrarCol('andando')"><div class="res-n" id="cnt-an">0</div><div class="res-l"><span class="l-full">Andamento</span><span class="l-short">Andam.</span></div></div>
   <div class="res-card r-ag" data-col="agpeca" onclick="filtrarCol('agpeca')"><div class="res-n" id="cnt-ag">0</div><div class="res-l"><span class="l-full">Ag. Peça</span><span class="l-short">Peça</span></div></div>
   <div class="res-card r-ex" data-col="externa" onclick="filtrarCol('externa')"><div class="res-n" id="cnt-ex">0</div><div class="res-l"><span class="l-full">Externa</span><span class="l-short">Ext.</span></div></div>
-  <div class="res-card" data-col="pend" style="border-top-color:#f97316" onclick="filtrarCol('pend')"><div class="res-n" style="color:#f97316" id="cnt-pe">0</div><div class="res-l"><span class="l-full">Pendentes</span><span class="l-short">Pend.</span></div></div>
   <div class="res-card r-ok" data-col="concl" onclick="filtrarCol('concl')" title="Serviços concluídos nos últimos 30 dias"><div class="res-n" id="cnt-ok">0</div><div class="res-l"><span class="l-full">Concluídas</span><span class="l-short">Concl.</span></div></div>
   <div class="res-card ativo" data-col="" style="border-top-color:#6366f1" onclick="filtrarCol('')"><div class="res-n" style="color:#6366f1" id="cnt-all">0</div><div class="res-l"><span class="l-full">Equipamentos</span><span class="l-short">Equip.</span></div></div>
 </div>
@@ -898,7 +897,7 @@ var _filtroBusca='', _filtroMec='', _filtroCol='', _filtroAtrasado=false;
 //  UTILS
 // ════════════════════════════════════════
 function lerOS(){ try{return JSON.parse(localStorage.getItem(OS_KEY)||'[]');}catch(e){return[];} }
-function salvarOS(){ localStorage.setItem(OS_KEY,JSON.stringify(ordens)); }
+function salvarOS(){ _pmCache = null; localStorage.setItem(OS_KEY,JSON.stringify(ordens)); }
 function uid(){ return Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase(); }
 function hoje(){
   var d=new Date(), p=function(n){return String(n).padStart(2,'0');};
@@ -1092,7 +1091,8 @@ function render(){
   document.getElementById('cnt-an').textContent=cnt.andando;
   document.getElementById('cnt-ag').textContent=cnt.agpeca;
   document.getElementById('cnt-ex').textContent=cnt.externa;
-  document.getElementById('cnt-pe').textContent=cnt.pend;
+  var _cntPe=document.getElementById('cnt-pe'); if(_cntPe) _cntPe.textContent=cnt.pend;
+  try{ atualizarTabPend(); }catch(e){}   // contador da aba Pendências sempre igual ao que está nas O.S.
   document.getElementById('cnt-ok').textContent=concluidasLista(30).length;
   document.getElementById('cnt-all').textContent=lista.length;
 
@@ -1157,7 +1157,7 @@ function unidadesDaFrota(frotaCod){
 // deste conjunto (mesmo cavalo ou mesma carreta).
 function pendenciasDoConjunto(os){
   var minhasUnid = unidadesDaFrota(os.frota);
-  var lista = lerPendencias();
+  var lista = pendenciasMescladas();
   return lista.filter(function(p){
     if(p.status!=='pendente') return false;
     if(p.os_id===os.id) return false; // não conta as da própria OS
@@ -1809,7 +1809,7 @@ function confirmarPend(){
   var os=ordens.find(function(o){return o.id===_ctxOS;});
   var sv=os&&os.servicos.find(function(s){return s.id===_ctxSV;});
   if(!sv) return;
-  sv.status='pend';sv.pend_nota=motivo;if(mec)sv.mecanico=mec;
+  sv.status='pend';sv.pend_nota=motivo;sv.ts_pend=Date.now();if(mec)sv.mecanico=mec;
   addHistorico(os,'Pendência: '+motivo.slice(0,50));
   atualizarStatusOS(os); // define os.status='pendente' → remove do board
   registrarPendencia(os, sv);
@@ -1824,7 +1824,7 @@ function ativarPendencia(osId, pendId){
   ordens=lerOS();
   var os=ordens.find(function(o){return o.id===osId;});
   if(!os) return;
-  var lista=lerPendencias();
+  var lista=pendenciasMescladas();
   var p=lista.find(function(x){return x.id===pendId && x.status==='pendente';});
   if(!p){ toast('Pendência não encontrada','err'); return; }
 
@@ -1845,6 +1845,15 @@ function ativarPendencia(osId, pendId){
 
   // Baixa a pendência do quadro (resolvida = "puxada para O.S.")
   resolverPendencia(p.sv_id);
+  // O serviço pendente original fecha, apontando para esta O.S. (senão continuaria pendente)
+  var osOrig=ordens.find(function(o){return o.id===p.os_id;});
+  var svOrig=osOrig&&(osOrig.servicos||[]).find(function(s){return s.id===p.sv_id;});
+  if(svOrig && svOrig.status==='pend' && osOrig.id!==os.id){
+    svOrig.status='concl'; svOrig.ts_concl=Date.now();
+    svOrig.solucao=(svOrig.solucao?svOrig.solucao+' · ':'')+'Pendência ativada na O.S. '+os.id;
+    addHistorico(osOrig,'Pendência levada para a O.S. '+os.id);
+    atualizarStatusOS(osOrig); sync(osOrig);
+  }
 
   atualizarStatusOS(os);
   sync(os); salvarOS(); render();
@@ -2228,8 +2237,9 @@ function limparCache(){
 function showTab(tab) {
   document.querySelectorAll('.tab-pane').forEach(function(p){ p.classList.remove('on'); });
   document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('on'); });
-  document.getElementById('tab-'+tab).classList.add('on');
-  document.getElementById('tab-'+tab+'-btn').classList.add('on');
+  var _pane=document.getElementById('tab-'+tab), _btn=document.getElementById('tab-'+tab+'-btn');
+  if(_pane) _pane.classList.add('on');
+  if(_btn) _btn.classList.add('on');
   if (tab === 'pendencias') {
     renderPendList();                    // mostra o que já tem (local) na hora
     carregarPendenciasServidor().then(renderPendList);  // e atualiza com o servidor
@@ -2245,6 +2255,7 @@ function lerPendencias() {
   try { return JSON.parse(localStorage.getItem(PEND_KEY) || '[]'); } catch(e) { return []; }
 }
 function salvarPendencias(lista) {
+  _pmCache = null;
   localStorage.setItem(PEND_KEY, JSON.stringify(lista));
 }
 
@@ -2258,31 +2269,61 @@ function carregarPendenciasServidor() {
     .then(function(r){ return r.json(); })
     .then(function(res){
       if (res && res.ok && Array.isArray(res.pendencias)) {
-        _pendServidor = res.pendencias;
+        _pendServidor = res.pendencias; _pmCache = null;
       }
     })
     .catch(function(){ /* offline: fica só com as locais */ });
 }
 
-// Junta local + servidor sem duplicar
+// Lista ÚNICA de pendências.
+// Pendente = serviço com status "Pendente" dentro de uma O.S. (é o que fica gravado
+// na planilha, aba ORDENS_SERVICO). O registro antigo do aparelho (localStorage)
+// só serve para mostrar as RESOLVIDAS e completar data/mecânico.
+function _unidadeDoServico(os, sv){
+  var m = String(sv.descricao||'').match(/^\s*\[([^\]]+)\]/);
+  return m ? m[1].trim().toUpperCase() : (os.frota || '—');
+}
+function _dataBR(ts){ try{ return ts ? new Date(ts).toLocaleDateString('pt-BR') : ''; }catch(e){ return ''; } }
+var _pmCache = null;   // a lista é usada várias vezes no mesmo desenho do board
 function pendenciasMescladas() {
-  var locais = lerPendencias();
-  var vistos = {};
-  var out = [];
-
-  function chave(p){
-    return (p.sv_id || '') + '|' + (p.os_id || '') + '|' + (p.frota || '');
-  }
-  // primeiro as locais (têm mais dados: mecânico, ts, status resolvida)
-  locais.forEach(function(p){
-    out.push(p);
-    vistos[chave(p)] = true;
+  if (_pmCache && Date.now() - _pmCache.t < 1500) return _pmCache.v.slice();
+  var reg = lerPendencias();
+  var regPorSv = {};
+  reg.forEach(function(p){ if(p.sv_id && p.status==='pendente') regPorSv[p.sv_id] = p; });
+  var out = [], vistos = {};
+  var oss = lerOS();
+  oss.forEach(function(os){
+    (os.servicos||[]).forEach(function(sv){
+      if (sv.status !== 'pend') return;
+      var r = regPorSv[sv.id] || {};
+      vistos[os.id + '|' + sv.id] = true;
+      out.push({
+        id:        'SV:' + os.id + ':' + sv.id,
+        os_id:     os.id,
+        sv_id:     sv.id,
+        frota:     _unidadeDoServico(os, sv),
+        tipo:      sv.tipo || r.tipo || '',
+        descricao: sv.descricao || '',
+        pend_nota: sv.pend_nota || r.pend_nota || '',
+        mecanico:  sv.mecanico || r.mecanico || '',
+        motorista: os.motorista || r.motorista || '',
+        data_pend: r.data_pend || _dataBR(sv.ts_pend) || os.data_aber || '',
+        ts_pend:   r.ts_pend || sv.ts_pend || os.ts || 0,
+        status:    'pendente',
+        data_resol:'',
+        _os:       true
+      });
+    });
   });
-  // depois as do servidor que ainda não estão
+  out.sort(function(x,y){ return (y.ts_pend||0) - (x.ts_pend||0); });
+  // Do servidor: só de O.S. que este aparelho ainda não carregou
+  var idsLocais = {}; oss.forEach(function(o){ idsLocais[o.id] = true; });
+  var apag = []; try{ apag = JSON.parse(localStorage.getItem(APAG_KEY)||'[]'); }catch(e){}
   _pendServidor.forEach(function(p){
-    var k = chave(p);
+    if (!p.os_id || idsLocais[p.os_id] || apag.indexOf(p.os_id) >= 0) return;
+    var k = p.os_id + '|' + (p.sv_id||'');
     if (vistos[k]) return;
-    // normaliza para o formato usado no render
+    vistos[k] = true;
     out.push({
       id:        p.id || ('S-' + k),
       os_id:     p.os_id || '',
@@ -2298,9 +2339,11 @@ function pendenciasMescladas() {
       data_resol:'',
       _doServidor: true
     });
-    vistos[k] = true;
   });
-  return out;
+  // Resolvidas (histórico deste aparelho)
+  reg.forEach(function(p){ if (p.status === 'resolvida') out.push(p); });
+  _pmCache = {t: Date.now(), v: out};
+  return out.slice();
 }
 
 // Chamado ao confirmar pendência — registra no histórico
@@ -2352,6 +2395,17 @@ function registrarPendencia(os, sv) {
 function resolverPendencia(svId) {
   var lista = lerPendencias();
   var p = lista.find(function(x){ return x.sv_id === svId && x.status === 'pendente'; });
+  if (!p) {
+    var d = pendenciasMescladas().find(function(x){ return x.sv_id === svId && x.status === 'pendente'; });
+    if (d) {
+      lista.unshift({ id:'P-'+uid(), os_id:d.os_id, sv_id:d.sv_id, frota:d.frota, tipo:d.tipo, descricao:d.descricao,
+                      pend_nota:d.pend_nota, mecanico:d.mecanico, motorista:d.motorista, data_pend:d.data_pend,
+                      ts_pend:d.ts_pend, status:'resolvida', data_resol:hoje() });
+      salvarPendencias(lista);
+      atualizarTabPend();
+    }
+    return;
+  }
   if (p) {
     p.status = 'resolvida';
     p.data_resol = hoje();
@@ -2517,23 +2571,47 @@ function reabrirOS(osId, svId) {
 
 function apagarPendencia(pid) {
   if (!isAdminMaster()) { toast('Sem permissão', 'err'); return; }
-  if (!confirm('Apagar este registro de pendência?')) return;
+  var p = pendenciasMescladas().find(function(x){ return x.id === pid; });
+  if (!p) { toast('Pendência não encontrada', 'err'); return; }
 
-  // remove do localStorage
-  salvarPendencias(lerPendencias().filter(function(p){ return p.id !== pid; }));
-
-  try{ if(window.TWMSB) TWMSB.pendencia('apagar',{id:pid}); }catch(e){}
-  // remove também no servidor (senão volta ao recarregar)
-  if (SCRIPT_URL) {
-    fetch(SCRIPT_URL + '?action=apagarPendencia&id=' + encodeURIComponent(pid),
-      { method:'GET', redirect:'follow' })
-      .then(function(){ carregarPendenciasServidor().then(function(){ atualizarTabPend(); renderPendList(); }); })
-      .catch(function(){});
+  if (p._os) {
+    var txt = String(p.descricao||'').replace(/^\s*\[[^\]]*\]\s*/,'');
+    if (!confirm('Apagar esta pendência?\n\n' + p.frota + ' — ' + txt + '\n\nO serviço sai da O.S. e da planilha.')) return;
+    ordens = lerOS();
+    var os = ordens.find(function(o){ return o.id === p.os_id; });
+    if (os) {
+      os.servicos = (os.servicos||[]).filter(function(s){ return s.id !== p.sv_id; });
+      addHistorico(os, 'Pendência apagada: ' + txt.slice(0,40));
+      if (!os.servicos.length) {
+        // O.S. ficou sem serviço: apaga a O.S. inteira (igual ao botão Apagar O.S.)
+        ordens = ordens.filter(function(o){ return o.id !== os.id; });
+        try{ var bl=JSON.parse(localStorage.getItem(APAG_KEY)||'[]'); if(bl.indexOf(os.id)<0) bl.push(os.id); localStorage.setItem(APAG_KEY,JSON.stringify(bl)); }catch(e){}
+        if (SCRIPT_URL && navigator.onLine)
+          fetch(SCRIPT_URL+'?'+new URLSearchParams({action:'apagarManutencao',id_os:os.id}).toString()).catch(function(){});
+        try{ if(window.TWMSB) TWMSB.os('apagar',os); }catch(e){}
+      } else {
+        atualizarStatusOS(os);
+        sync(os);
+      }
+      salvarOS();
+    }
+    // limpa o registro antigo deste serviço (neste aparelho e na aba PENDENCIAS)
+    var antigos = lerPendencias().filter(function(x){ return x.sv_id === p.sv_id; });
+    salvarPendencias(lerPendencias().filter(function(x){ return x.sv_id !== p.sv_id; }));
+    antigos.forEach(function(x){
+      if (SCRIPT_URL) fetch(SCRIPT_URL + '?action=apagarPendencia&id=' + encodeURIComponent(x.id)).catch(function(){});
+    });
+    try{ if(window.TWMSB) TWMSB.pendencia('apagar',p); }catch(e){}
+    render();
+  } else {
+    if (!confirm('Apagar este registro de pendência?')) return;
+    salvarPendencias(lerPendencias().filter(function(x){ return x.id !== pid; }));
+    try{ if(window.TWMSB) TWMSB.pendencia('apagar',{id:pid}); }catch(e){}
+    if (SCRIPT_URL) fetch(SCRIPT_URL + '?action=apagarPendencia&id=' + encodeURIComponent(pid)).catch(function(){});
   }
-
   atualizarTabPend();
   renderPendList();
-  toast('Registro apagado', 'ok');
+  toast('Pendência apagada', 'ok');
 }
 
 function pendVerOS(btn) {
