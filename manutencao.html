@@ -958,6 +958,10 @@ function sync(os){
   (os.servicos||[]).forEach(function(s){
     if(s.status==='externa' && s.oficina_nome && !fornecedor) fornecedor=s.oficina_nome;
   });
+  // data de conclusão de cada serviço vai junto (coluna DATA_CONCL): base dos relatórios do mês
+  (os.servicos||[]).forEach(function(s){
+    if(s.status==='concl' && !s.data_concl){ var t=s.ts_concl||os.ts_concl; if(t){ var d=new Date(t),z=function(n){return String(n).padStart(2,'0');}; s.data_concl=z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear(); } }
+  });
   var p=new URLSearchParams({action:'salvarManutencao',id_os:os.id,frota:os.frota,
     prioridade:os.prioridade,status:os.status,origem:os.origem||'manual',
     fornecedor:fornecedor,
@@ -1224,7 +1228,7 @@ function renderCardGrupo(g){
     '<div class="card-svs">' +
       oss.map(function(o){
         var svs=o.servicos||[];
-        return (porOS?'<div class="os-sep" onclick="abrirFC(\''+o.id+'\')" title="Abrir esta O.S.">'+esc(o.id)+' · '+esc(o.data_aber||'')+(o.origem==='checklist'?' · 📋':'')+'</div>':'') +
+        return (porOS?'<div class="os-sep" onclick="abrirFC(\''+o.id+'\')" title="Abrir esta O.S.">'+esc(o.id)+' · '+esc(o.data_aber||'')+(o.origem==='checklist'?' · 📋':'')+(o.origem==='retorno'?' · 🏁':'')+'</div>':'') +
         svs.map(function(sv){
           var st=sv.status||'aberta';
           var extra='';
@@ -1448,7 +1452,8 @@ function abrirFC(osId){
     '<span style="font-size:10px;color:var(--tx3)">📅 '+os.data_aber+'</span>'+
     (os.ts?'<span style="font-size:10px;color:var(--tx3)">⏱ '+tempoDecorrido(os.ts)+'</span>':'')+
     (atrasado?'<span style="font-size:10px;font-weight:700;color:var(--red)">⚠️ Atrasada</span>':'')+
-    (os.origem==='checklist'?'<span style="font-size:10px;color:var(--ac)">📋 Check List</span>':'');
+    (os.origem==='checklist'?'<span style="font-size:10px;color:var(--ac)">📋 Check List</span>':'')+
+    (os.origem==='retorno'?'<span style="font-size:10px;color:var(--ac)">🏁 Retorno à garagem (aceito pela logística)</span>':'');
 
   // Body
   var html='';

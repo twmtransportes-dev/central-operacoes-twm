@@ -683,6 +683,9 @@ const STATUS_META = {
 var fleetData   = [];
 var manutOS     = {};   // { frota: [os, ...] }
 var pendencias  = {};   // { frota: [pend, ...] }
+var feitoMes     = { itens: {}, pneus: {} };   // equipamentos que já fizeram itens críticos / vistoria de pneus no mês
+var retornoOS    = {};   // O.S. de retorno já aceita, por equipamento { chave: osId }
+var todasOSIds   = {};   // todos os IDs de O.S. (para não sobrescrever uma que já existe)
 var placaParaVP = {};   // { 'RML0I14': 'VP183' }  → normalizado, p/ cruzar alertas
 var placaParaVPLabel = {}; // { 'RML0I14': 'VP-183' } → formatado, p/ exibir no card
 var vpCarretas = {};       // { 'V183': ['RB-175','RB-176'] } carretas do conjunto
@@ -960,6 +963,7 @@ function carregarManutencao() {
     .then(function(r) { return r.json(); })
     .then(function(res) {
       manutOS = {};
+      if (res.ok && Array.isArray(res.ordens)) prevCalcular(res.ordens);
       if (res.ok && Array.isArray(res.ordens)) {
         res.ordens.forEach(function(os) {
           if (!osEstaAberta(os.status)) return;
@@ -977,6 +981,108 @@ function carregarManutencao() {
         });
       }
     }).catch(function(){});
+}
+
+// ── PREVISÃO DE MANUTENÇÃO NO RETORNO À GARAGEM ────────────────
+// Caminhão voltando (status RETORNO na programação ou GPS "voltando"): mostra o que ele precisa
+// fazer na garagem — itens críticos do mês, vistoria de pneus do mês e pendências — e a logística
+// pode ACEITAR: vira uma O.S. normal na Manutenção (origem "retorno").
+var PREV_ITENS = /ITENS?\s+CR[IÍ]TICOS/i, PREV_PNEUS = /VISTORIA\s+DE\s+PNEUS/i;
+function _prevMesAtual(txt){
+  var m = String(txt || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/), h = new Date();
+  return !!m && (+m[2]) === (h.getMonth() + 1) && (+m[3]) === h.getFullYear();
+}
+function _prevCods(frota){
+  var c = String(frota || '').toUpperCase().split(/[\s,\/;]+/).filter(function(x){ return /^[A-Z]{1,3}L?-?\d/.test(x); });
+  return c.length ? c : [String(frota || '')];
+}
+function _prevUnid(desc){ var m = String(desc || '').match(/^\s*\[([^\]]+)\]/); return m ? m[1].trim() : ''; }
+function prevCalcular(ordens){
+  feitoMes = { itens: {}, pneus: {} }; retornoOS = {}; todasOSIds = {};
+  ordens.forEach(function(os){
+    if (os.id) todasOSIds[os.id] = 1;
+    var aberta = osEstaAberta(os.status) && !/^concl/i.test(String(os.status || '')), cods = _prevCods(os.frota);
+    if (os.origem === 'retorno' && aberta) cods.forEach(function(c){ var k = chaveFlex(c); if (k) retornoOS[k] = os.id; });
+    (os.servicos || []).forEach(function(sv){
+      var txt = (sv.tipo || '') + ' ' + (sv.descricao || '');
+      var qual = PREV_ITENS.test(txt) ? 'itens' : PREV_PNEUS.test(txt) ? 'pneus' : '';
+      if (!qual) return;
+      var feito = String(sv.status || '').toLowerCase().indexOf('concl') === 0;
+      var noMes = _prevMesAtual(sv.data_concl) || (!sv.data_concl && _prevMesAtual(os.data_aber || os.data));
+      if (!feito || !noMes) return;
+      var un = _prevUnid(sv.descricao);
+      (un ? [un] : cods).forEach(function(c){ var k = chaveFlex(c); if (k) feitoMes[qual][k] = 1; });
+    });
+  });
+}
+// equipamentos do conjunto, sem repetir e com "176" virando "RB-176" (quando a carreta vem como "RB-175/176")
+function _prevAlvos(alvos){
+  var out = [], vistos = {}, prefixo = '';
+  (alvos || []).forEach(function(a){
+    var lab = String(a.label || '').trim().toUpperCase();
+    var m = lab.match(/^([A-Z]{1,3}L?)-?\d/);
+    if (m) prefixo = m[1]; else if (/^\d+$/.test(lab) && prefixo) lab = prefixo + '-' + lab; else return;
+    var k = chaveFlex(lab); if (!k || vistos[k]) return; vistos[k] = 1;
+    out.push({ label: lab, chave: k, tipo: a.tipo });
+  });
+  return out;
+}
+function prevVoltando(v){ return v && !v.semViagem && (v.status === 'retorno' || (v.gps && v.gps.sentido === 'voltando')); }
+function prevRetorno(v, alertas){
+  if (!prevVoltando(v) || !alertas || !alertas.alvos || !alertas.alvos.length) return null;
+  var alvos = _prevAlvos(alertas.alvos);
+  var r = { itens: [], pneus: [], pends: alertas.pends.length, aceito: '', alvos: alvos };
+  alvos.forEach(function(a){
+    if (!feitoMes.itens[a.chave]) r.itens.push(a.label);
+    if (!feitoMes.pneus[a.chave]) r.pneus.push(a.label);
+    if (retornoOS[a.chave] && !r.aceito) r.aceito = retornoOS[a.chave];
+  });
+  if (!r.itens.length && !r.pneus.length && !r.pends && !r.aceito) return null;
+  return r;
+}
+function prevHtmlModal(v, alertas){
+  var r = prevRetorno(v, alertas); if (!r) return '';
+  var h = '<div style="margin:12px 0;padding:12px;background:rgba(61,99,184,.10);border-radius:12px;border:1px solid rgba(61,99,184,.35)">'
+    + '<div style="font-weight:800;font-size:14px;margin-bottom:8px">🏁 Retornando para a garagem — previsão de manutenção</div>';
+  if (r.itens.length) h += '<div style="font-size:13px;margin-bottom:4px">• <b>Itens críticos do mês</b> (encarregado): ' + esc(r.itens.join(', ')) + '</div>';
+  if (r.pneus.length) h += '<div style="font-size:13px;margin-bottom:4px">• <b>Vistoria de pneus</b> — sulco, pressão e estado (borracheiro): ' + esc(r.pneus.join(', ')) + '</div>';
+  if (r.pends)        h += '<div style="font-size:13px;margin-bottom:4px">• <b>' + r.pends + ' pendência(s)</b> do conjunto (listadas abaixo)</div>';
+  if (r.aceito) {
+    h += '<div style="margin-top:10px;font-size:13px;font-weight:700">✓ Aceito — está na Manutenção (' + esc(r.aceito) + ')</div>';
+  } else {
+    var idx = _prevPend.length; _prevPend.push({ v: v, r: r });
+    h += '<button onclick="prevAceitar(' + idx + ',this)" style="margin-top:10px;width:100%;padding:12px;border:0;border-radius:10px;background:#3D63B8;color:#fff;font-weight:800;font-size:14px;cursor:pointer">✓ Aceitar e mandar para a Manutenção</button>'
+      + '<div style="font-size:11px;color:var(--muted);margin-top:6px">Ao aceitar, abre uma O.S. normal na Manutenção com estes serviços. As pendências continuam no quadro de Pendências e podem ser ativadas na O.S.</div>';
+  }
+  return h + '</div>';
+}
+var _prevPend = [];
+function _prevHoje(){ var d = new Date(), z = function(n){ return String(n).padStart(2, '0'); }; return { br: z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear(), id: String(d.getFullYear()).slice(2) + z(d.getMonth() + 1) + z(d.getDate()) }; }
+function prevAceitar(idx, btn){
+  var it = _prevPend[idx]; if (!it) return;
+  var r = it.r, v = it.v, hj = _prevHoje();
+  var cav = (r.alvos.filter(function(a){ return a.tipo === 'cavalo'; })[0] || r.alvos[0]).label;
+  var idOs = 'OS-RET-' + String(cav).toUpperCase().replace(/[^A-Z0-9]/g, '') + '-' + hj.id;
+  if (todasOSIds[idOs]) { alert('Já existe a ' + idOs + ' na Manutenção (aceita hoje).'); return; }
+  var svs = [], n = 0, base = idOs.slice(-10);
+  r.itens.forEach(function(u){ svs.push({ id: 'SV-' + base + '-' + (n++), tipo: '[ITENS CRÍTICOS]', descricao: '[' + u + '] Itens críticos do mês (vistoria mensal)', status: 'aberta', mecanico: '', tempo: '', solucao: '', ts: Date.now() + n }); });
+  r.pneus.forEach(function(u){ svs.push({ id: 'SV-' + base + '-' + (n++), tipo: '[35] PNEUS', descricao: '[' + u + '] Vistoria de pneus (sulco, pressão e estado)', status: 'aberta', mecanico: '', tempo: '', solucao: '', ts: Date.now() + n }); });
+  if (!svs.length) { alert('Itens críticos e vistoria de pneus já foram feitos este mês. As pendências podem ser ativadas direto na Manutenção.'); return; }
+  var quem = ''; try { var u = JSON.parse(localStorage.getItem('twm_user_cache') || '{}'); quem = u.nome || u.email || ''; } catch (e) {}
+  var frota = [cav].concat(r.alvos.filter(function(a){ return a.label !== cav; }).map(function(a){ return a.label; })).join(' ');
+  var q = new URLSearchParams({ action: 'salvarManutencao', id_os: idOs, frota: frota, prioridade: 'normal', status: 'aberta', origem: 'retorno',
+    fornecedor: '', motorista: quem ? 'Aceito por ' + quem : '', data_aber: hj.br, servicos: JSON.stringify(svs) });
+  if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+  fetch(SCRIPT_BASE + '?' + q.toString()).then(function(x){ return x.json(); }).then(function(j){
+    if (!j || !j.ok) throw new Error((j && j.msg) || 'erro');
+    todasOSIds[idOs] = 1;
+    r.alvos.forEach(function(a){ retornoOS[a.chave] = idOs; });
+    if (btn) { btn.textContent = '✓ Aceito — ' + idOs + ' aberta na Manutenção'; btn.style.background = '#2f7d4f'; }
+    try { renderDashboard(); } catch (e) {}
+  }).catch(function(e){
+    if (btn) { btn.disabled = false; btn.textContent = '✓ Aceitar e mandar para a Manutenção'; }
+    alert('Não consegui abrir a O.S. agora (' + (e && e.message || 'sem conexão') + '). Tente de novo.');
+  });
 }
 
 // ── CARREGAR PENDÊNCIAS ────────────────────────────────────────
@@ -1379,6 +1485,11 @@ function renderDashboard() {
         alertHtml += '<span class="alert-badge alert-pend alert-badge-click" onclick="event.stopPropagation();abrirAlertaPend(' + _idx + ')" style="cursor:pointer">⚠️ ' + alertas.pends.length + ' Pend.</span>';
       }
 
+      // previsão de manutenção no retorno (itens críticos / pneus / pendências)
+      var pr = prevRetorno(v, alertas);
+      if (pr) alertHtml += '<span class="alert-badge" style="background:rgba(61,99,184,.16);color:#3D63B8;border:1px solid rgba(61,99,184,.4)">'
+        + (pr.aceito ? '🏁 Manutenção aceita' : '🏁 Previsão de manutenção') + '</span>';
+
       // v1.3: selos extras — urgente, aguardando peça, oficina externa
       var rm = resumoManut(alertas);
       var clk = ' alert-badge-click" onclick="event.stopPropagation();abrirAlertaOS(' + _idx + ')" style="cursor:pointer"';
@@ -1554,7 +1665,7 @@ function openModal(v) {
     ['Agendamento', fmtDate(v.agend)],
   ];
 
-  document.getElementById('modalRows').innerHTML = alertSection + rows.map(function(r) {
+  document.getElementById('modalRows').innerHTML = prevHtmlModal(v, alertas) + alertSection + rows.map(function(r) {
     return '<div class="modal-row"><label>' + r[0] + '</label><span>' + r[1] + '</span></div>';
   }).join('');
 
