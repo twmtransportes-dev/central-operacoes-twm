@@ -2370,23 +2370,8 @@ function registrarPendencia(os, sv) {
     lista.unshift(novaP);
     salvarPendencias(lista);
     try{ if(window.TWMSB) TWMSB.pendencia('salvar',novaP); }catch(e){}
-    // Envia para planilha
-    if (SCRIPT_URL && navigator.onLine) {
-      var p = new URLSearchParams({
-        action:    'salvarPendencia',
-        id:        novaP.id,
-        data:      novaP.data_pend,
-        frota:     novaP.frota,
-        servico:   novaP.tipo,
-        descricao: novaP.descricao,
-        motivo:    novaP.pend_nota,
-        mecanico:  novaP.mecanico,
-        motorista: novaP.motorista,
-        status:    'Pendente',
-        data_resol:''
-      });
-      fetch(SCRIPT_URL + '?' + p.toString()).catch(function(){});
-    }
+    // Na planilha a pendência já vai pela própria O.S. (ORDENS_SERVICO, STATUS_SERVICO = pend).
+    // A aba antiga PENDENCIAS não é mais usada.
   }
   atualizarTabPend();
 }
@@ -2412,15 +2397,6 @@ function resolverPendencia(svId) {
     salvarPendencias(lista);
     atualizarTabPend();
     try{ if(window.TWMSB) TWMSB.pendencia('resolver',p); }catch(e){}
-    // Atualiza na planilha
-    if (SCRIPT_URL && navigator.onLine) {
-      var pR = new URLSearchParams({
-        action:    'resolverPendencia',
-        id:        p.id,
-        data_resol:p.data_resol
-      });
-      fetch(SCRIPT_URL + '?' + pR.toString()).catch(function(){});
-    }
   }
 }
 
@@ -2554,13 +2530,6 @@ function reabrirOS(osId, svId) {
   salvarPendencias(lerPendencias().filter(function(p){ return p.sv_id !== svId; }));
 
   try{ if(window.TWMSB&&pend) TWMSB.pendencia('apagar',pend); }catch(e){}
-  // Remove da planilha (backend) e recarrega para confirmar
-  if (pend && SCRIPT_URL) {
-    fetch(SCRIPT_URL + '?action=apagarPendencia&id=' + encodeURIComponent(pend.id),
-      { method:'GET', redirect:'follow' })
-      .then(function(){ carregarPendenciasServidor().then(function(){ atualizarTabPend(); renderPendList(); }); })
-      .catch(function(){});
-  }
 
   // Move o serviço de volta para "aberta" no board
   moverSV(osId, svId, 'aberta');
@@ -2595,19 +2564,14 @@ function apagarPendencia(pid) {
       }
       salvarOS();
     }
-    // limpa o registro antigo deste serviço (neste aparelho e na aba PENDENCIAS)
-    var antigos = lerPendencias().filter(function(x){ return x.sv_id === p.sv_id; });
+    // limpa o registro antigo deste serviço neste aparelho
     salvarPendencias(lerPendencias().filter(function(x){ return x.sv_id !== p.sv_id; }));
-    antigos.forEach(function(x){
-      if (SCRIPT_URL) fetch(SCRIPT_URL + '?action=apagarPendencia&id=' + encodeURIComponent(x.id)).catch(function(){});
-    });
     try{ if(window.TWMSB) TWMSB.pendencia('apagar',p); }catch(e){}
     render();
   } else {
     if (!confirm('Apagar este registro de pendência?')) return;
     salvarPendencias(lerPendencias().filter(function(x){ return x.id !== pid; }));
     try{ if(window.TWMSB) TWMSB.pendencia('apagar',{id:pid}); }catch(e){}
-    if (SCRIPT_URL) fetch(SCRIPT_URL + '?action=apagarPendencia&id=' + encodeURIComponent(pid)).catch(function(){});
   }
   atualizarTabPend();
   renderPendList();
@@ -2630,13 +2594,7 @@ function marcarResolvida(svId) {
   resolverPendencia(svId);
 
   try{ if(window.TWMSB&&pend) TWMSB.pendencia('resolver',pend); }catch(e){}
-  // 2) marca resolvida no SERVIDOR (senão volta ao recarregar)
-  if (SCRIPT_URL && pend) {
-    fetch(SCRIPT_URL + '?action=resolverPendencia&id=' + encodeURIComponent(pend.id),
-      { method:'GET', redirect:'follow' })
-      .then(function(){ carregarPendenciasServidor().then(function(){ atualizarTabPend(); renderPendList(); }); })
-      .catch(function(){});
-  }
+  // 2) na planilha, a O.S. é regravada abaixo com o serviço Concluído (sync)
 
   // 3) o serviço no board vai para CONCLUÍDO (resolvido, não reaberto)
   ordens = lerOS();
