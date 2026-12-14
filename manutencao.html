@@ -997,6 +997,27 @@ function addHistorico(os, txt){
   os.historico.push({txt:txt, ts:Date.now()});
 }
 
+// A planilha pode ter o status escrito de vários jeitos ("Pendente", "pendente",
+// "em_andamento", "Concluída"...). O app usa códigos curtos: aberta, andando,
+// agpeca, externa, pend (serviço) / pendente (O.S.), concl.
+function _normSt(st, ehServico){
+  var s=String(st||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  if(!s) return ehServico?'aberta':'aberta';
+  if(/^pend/.test(s)) return ehServico?'pend':'pendente';
+  if(/^concl|finaliz|fechad/.test(s)) return 'concl';
+  if(/andament|andando/.test(s)) return 'andando';
+  if(/ag.?peca|aguard/.test(s)) return 'agpeca';
+  if(/extern/.test(s)) return 'externa';
+  if(/^abert/.test(s)) return 'aberta';
+  return String(st);
+}
+function _normOS(o){
+  if(!o) return o;
+  o.status=_normSt(o.status,false);
+  (o.servicos||[]).forEach(function(sv){ sv.status=_normSt(sv.status,true); });
+  return o;
+}
+
 // Carrega do servidor
 function carregarDoServidor(){
   if(!SCRIPT_URL||!navigator.onLine) return;
@@ -1005,10 +1026,11 @@ function carregarDoServidor(){
     .then(function(resp){
       if(!resp.ok) return;
       // O Apps Script retorna a lista em resp.os (algumas versões usam resp.ordens)
-      var listaServidor = resp.os || resp.ordens || [];
-      var local  = lerOS();
+      var listaServidor = (resp.os || resp.ordens || []).map(_normOS);
+      var _antes = localStorage.getItem(OS_KEY)||'[]';
+      var local  = lerOS().map(_normOS);
       var apag   = []; try{apag=JSON.parse(localStorage.getItem(APAG_KEY)||'[]');}catch(e){}
-      var mudou  = false;
+      var mudou  = JSON.stringify(local) !== _antes;   // status corrigido também é gravado
 
       // IDs que existem no servidor (exceto os apagados localmente)
       var idsServidor = listaServidor
@@ -2328,7 +2350,7 @@ function pendenciasMescladas() {
   var oss = lerOS();
   oss.forEach(function(os){
     (os.servicos||[]).forEach(function(sv){
-      if (sv.status !== 'pend') return;
+      if (_normSt(sv.status, true) !== 'pend') return;
       var r = regPorSv[sv.id] || {};
       vistos[os.id + '|' + sv.id] = true;
       out.push({
