@@ -966,7 +966,15 @@ function sync(os){
     prioridade:os.prioridade,status:os.status,origem:os.origem||'manual',
     fornecedor:fornecedor,
     motorista:os.motorista||'',data_aber:os.data_aber,servicos:JSON.stringify(os.servicos||[])});
-  fetch(SCRIPT_URL+'?'+p.toString()).catch(function(){});
+  fetch(SCRIPT_URL+'?'+p.toString()).then(avisarOutrasTelas).catch(function(){});
+}
+
+// Avisa as outras telas abertas neste navegador (Status Logístico, Painel) que a
+// planilha de manutenção mudou: elas releem na hora. Outros aparelhos percebem
+// pela versão do servidor em poucos segundos.
+function avisarOutrasTelas(){
+  try{ if(window.BroadcastChannel){ var bc=new BroadcastChannel('twm_manut'); bc.postMessage({t:Date.now()}); bc.close(); } }catch(e){}
+  try{ localStorage.setItem('twm_manut_ping', String(Date.now())); }catch(e){}
 }
 
 function atualizarStatusOS(os){
@@ -1022,7 +1030,7 @@ function carregarDoServidor(){
       // (senão ela some daqui, mas continua aparecendo no Status Logístico e nos relatórios)
       listaServidor.forEach(function(o){
         if(apag.indexOf(o.id)>=0 && SCRIPT_URL)
-          fetch(SCRIPT_URL+'?'+new URLSearchParams({action:'apagarManutencao',id_os:o.id}).toString()).catch(function(){});
+          fetch(SCRIPT_URL+'?'+new URLSearchParams({action:'apagarManutencao',id_os:o.id}).toString()).then(avisarOutrasTelas).catch(function(){});
       });
 
       // Adiciona/atualiza do servidor
@@ -2233,7 +2241,7 @@ function confirmarApagar(){
     if(bl.indexOf(idA)<0)bl.push(idA);
     localStorage.setItem(APAG_KEY,JSON.stringify(bl));}catch(e){}
   if(SCRIPT_URL&&navigator.onLine)
-    fetch(SCRIPT_URL+'?'+new URLSearchParams({action:'apagarManutencao',id_os:idA}).toString()).catch(function(){});
+    fetch(SCRIPT_URL+'?'+new URLSearchParams({action:'apagarManutencao',id_os:idA}).toString()).then(avisarOutrasTelas).catch(function(){});
   try{ if(window.TWMSB&&os) TWMSB.os('apagar',os); }catch(e){}
   fM('m-conf');fecharFC();render();
   toast('O.S. '+(os?os.frota:'')+ ' apagada','err');
@@ -2582,7 +2590,7 @@ function apagarPendencia(pid) {
         ordens = ordens.filter(function(o){ return o.id !== os.id; });
         try{ var bl=JSON.parse(localStorage.getItem(APAG_KEY)||'[]'); if(bl.indexOf(os.id)<0) bl.push(os.id); localStorage.setItem(APAG_KEY,JSON.stringify(bl)); }catch(e){}
         if (SCRIPT_URL && navigator.onLine)
-          fetch(SCRIPT_URL+'?'+new URLSearchParams({action:'apagarManutencao',id_os:os.id}).toString()).catch(function(){});
+          fetch(SCRIPT_URL+'?'+new URLSearchParams({action:'apagarManutencao',id_os:os.id}).toString()).then(avisarOutrasTelas).catch(function(){});
         try{ if(window.TWMSB) TWMSB.os('apagar',os); }catch(e){}
       } else {
         atualizarStatusOS(os);

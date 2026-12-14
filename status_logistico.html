@@ -1808,7 +1808,34 @@ function fecharAlertaModal(e) {
 // ── INIT & AUTO-REFRESH ────────────────────────────────────────
 carregarPrefs();   // restaura filtro/ordenação escolhidos antes
 carregarTudo();
-setInterval(function(){ if(!document.hidden) carregarTudo(); }, 120000);   // tela escondida não consulta (ao voltar, atualiza na hora)
+setInterval(function(){ if(!document.hidden) carregarTudo(); }, 120000);
+
+// ── MANUTENÇÃO EM TEMPO REAL ──────────────────────────────────
+// 1) Mesma tela do navegador: a Manutenção avisa na hora que gravou/apagou.
+// 2) Outros aparelhos: a cada 8s pergunta ao servidor a "versão" (resposta mínima);
+//    se mudou, relê só as O.S. e redesenha.
+var _manutVerSL = null, _manutRelendo = false;
+function reler_manutencao() {
+  if (_manutRelendo) return;
+  _manutRelendo = true;
+  carregarManutencao().then(function(){ _manutRelendo = false; try { renderDashboard(); } catch(e) {} },
+                            function(){ _manutRelendo = false; });
+}
+function verificar_versao_manut() {
+  if (document.hidden || !navigator.onLine) return;
+  fetch(SCRIPT_BASE + '?action=manutVersao&_=' + Date.now())
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if (!j || !j.ok || !j.v) return;
+      if (_manutVerSL !== null && j.v !== _manutVerSL) reler_manutencao();
+      _manutVerSL = j.v;
+    }).catch(function(){});
+}
+setInterval(verificar_versao_manut, 8000);
+verificar_versao_manut();
+try { if (window.BroadcastChannel) new BroadcastChannel('twm_manut').onmessage = function(){ reler_manutencao(); }; } catch(e) {}
+window.addEventListener('storage', function(ev){ if (ev.key === 'twm_manut_ping') reler_manutencao(); });
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) reler_manutencao(); });   // tela escondida não consulta (ao voltar, atualiza na hora)
 
 // alerta do mural: checa mais rápido (15s) para o alerta ser responsivo
 atualizarMural();
