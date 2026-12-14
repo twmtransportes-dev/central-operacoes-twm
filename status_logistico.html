@@ -887,10 +887,18 @@ function chaveFlex(v) {
 
 // Separa "RB-175 / RB-176" em ['RB-175','RB-176']
 function listaCarretas(txt) {
+  // "RB-175/176" → ["RB-175","RB-176"] (o número sozinho herda o prefixo da anterior)
+  var prefixo = '';
   return String(txt || '')
     .split(/[\/,;+]/)
     .map(function(s){ return s.trim(); })
-    .filter(function(s){ return s.length > 0; });
+    .filter(function(s){ return s.length > 0; })
+    .map(function(s){
+      var m = s.match(/^([A-Za-z]{1,4})\s*-?\s*\d/);
+      if (m) { prefixo = m[1].toUpperCase(); return s; }
+      if (/^\d+$/.test(s) && prefixo) return prefixo + '-' + s;
+      return s;
+    });
 }
 
 // Uma OS conta como "aberta" se NÃO estiver concluída/cancelada.
@@ -899,7 +907,7 @@ function listaCarretas(txt) {
 function osEstaAberta(st) {
   var s = String(st || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (!s) return true;
-  if (s.indexOf('conclu')  >= 0) return false;
+  if (s.indexOf('concl')   >= 0) return false;   // "concl" = como a Manutenção grava ao concluir
   if (s.indexOf('finaliz') >= 0) return false;
   if (s.indexOf('cancel')  >= 0) return false;
   if (s.indexOf('fechad')  >= 0) return false;

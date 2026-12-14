@@ -420,10 +420,12 @@ function filtrar(val, tipo) {
 // ── HISTÓRICO ─────────────────────────────────────────────────
 function sulcoCor(s) {
   if (!s) return '';
-  const n = parseFloat(s);
-  if (n >= 6) return 'sulco-badge';
-  if (n >= 3) return 'sulco-badge warn';
-  return 'sulco-badge danger';
+  const n = parseFloat(String(s).replace(',', '.'));
+  if (isNaN(n)) return 'sulco-badge';
+  // Mesmos limites da planilha de sulco (Parâmetros): TROCAR ≤ 2 mm · ATENÇÃO ≤ 5 mm
+  if (n <= 2) return 'sulco-badge danger';
+  if (n <= 5) return 'sulco-badge warn';
+  return 'sulco-badge';
 }
 
 function renderHist() {
