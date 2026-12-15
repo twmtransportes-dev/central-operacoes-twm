@@ -94,6 +94,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
 .msg{font-size:13px;border-radius:10px;padding:9px 11px;margin:8px 0;display:none}
 .msg.ok{display:block;background:rgba(16,185,129,.12);color:var(--green)}
 .msg.er{display:block;background:rgba(239,68,68,.12);color:var(--red)}
+.msg.av{display:block;background:rgba(245,158,11,.14);color:#B45309}
 .os{border:1px solid var(--brd2);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--bg3)}
 .os .cab{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;flex-wrap:wrap}
 .os .sv{font-size:12.5px;padding:5px 0 0 8px;border-left:2px solid var(--brd2);margin-top:6px;line-height:1.4}
@@ -200,17 +201,73 @@ function avisoResolvido(x, onde){
   if(/reservas e tamb[eé]m atrelada/i.test(o)) return x.STATUS==='RESERVA' ? cav.length===0 : cav.length<=1;
   return false;
 }
-// lista do que conferir: avisos ⚠ que ainda valem + carretas em dois cavalos agora
+// ═══ NÃO CONFORMIDADES — calculadas na hora com os dados atuais ═══════
+// Cada uma some sozinha quando o problema é corrigido. nivel: alto | medio | baixo
+function _codigos(t){ var out=[], pre='RB'; String(t||'').split(/[\/,;]+/).forEach(function(c){ c=String(c).trim().toUpperCase(); var m=c.match(/^([A-Z]+)[-\s]*(\d+)$/); if(m){ pre=m[1]; out.push(m[1]+'-'+(+m[2])); } else if(/^\d+$/.test(c)) out.push(pre+'-'+(+c)); }); return out; }
+function _dia(t){ var m=String(t||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m? new Date(+m[3],+m[2]-1,+m[1]).getTime() : 0; }
+function _placaOk(p){ p=String(p||'').toUpperCase().replace(/[\s-]/g,''); return /^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(p); }
 function paraConferir(){
-  var onde=ondeEsta(), saida=[], vistos={};
-  (D.itens||[]).forEach(function(x){
-    if(/^\s*⚠/.test(x.OBSERVACAO||'') && !avisoResolvido(x,onde)){ saida.push({x:x, txt:String(x.OBSERVACAO).replace(/^\s*⚠\s*/,'')}); vistos[x.FROTA]=1; }
+  if(D._conf) return D._conf;
+  var it=D.itens||[], onde=ondeEsta(), saida=[], hoje=Date.now(), anoAtual=new Date().getFullYear();
+  var add=function(x,txt,nivel,tipo){ saida.push({x:x,txt:txt,nivel:nivel||'medio',tipo:tipo||''}); };
+  var porChave={}; it.forEach(function(x){ porChave[chaveCar(x.FROTA)]=x; });
+  var placas={};
+  it.forEach(function(x){
+    var g=grupo(x), car=norm(x.TIPO)==='CARRETA', cam=norm(x.TIPO)==='CAMINHAO', fora=g==='fora';
+    var nomeSt=String(x.STATUS||'').toLowerCase();
+    // 1) aviso escrito na observação (⚠) que ainda vale
+    if(/^\s*⚠/.test(x.OBSERVACAO||'') && !avisoResolvido(x,onde)) add(x,String(x.OBSERVACAO).replace(/^\s*⚠\s*/,''),'medio','obs');
+    if(car){
+      var cav=onde[chaveCar(x.FROTA)]||[];
+      // 2) carreta em dois cavalos ao mesmo tempo
+      if(!fora && cav.length>1 && !(/^\s*⚠/.test(x.OBSERVACAO||'') && /atrelada a/i.test(x.OBSERVACAO||''))) add(x,'está atrelada a '+cav.join(' e ')+' ao mesmo tempo — deixe só no cavalo certo','alto','dupla');
+      // 3) carreta reserva/parada atrelada a um cavalo
+      if(!fora && cav.length && x.STATUS==='RESERVA' && !(/^\s*⚠/.test(x.OBSERVACAO||'') && /reservas/i.test(x.OBSERVACAO||''))) add(x,'está como RESERVA mas atrelada a '+cav.join(' e ')+' — mude para ATIVO ou tire do cavalo','medio','reserva');
+      if(g==='parado' && cav.length) add(x,'está '+nomeSt+' mas continua atrelada a '+cav.join(' e '),'alto','parada');
+      // 4) carreta ATIVA solta (sem cavalo)
+      if(!fora && x.STATUS==='ATIVO' && !cav.length && !x._atrelada_a) add(x,'está ATIVA mas não está atrelada a nenhum cavalo — atrele ou mude para RESERVA','baixo','solta');
+      // 5) carreta com carretas atreladas (não faz sentido)
+      if(String(x.CARRETAS_ATRELADAS||'').trim()) add(x,'é carreta mas tem carretas atreladas preenchidas','baixo','tipo');
+    } else {
+      var minhas=_codigos(x.CARRETAS_ATRELADAS);
+      // 6) cavalo que saiu da frota ou parado ainda com carretas
+      if(fora && minhas.length) add(x,'está '+nomeSt+' mas ainda tem as carretas '+minhas.join(' / ')+' — tire as carretas dele','alto','fora_carreta');
+      if(g==='parado' && minhas.length) add(x,'está '+nomeSt+' com as carretas '+minhas.join(' / ')+' — se elas foram para outro cavalo, troque no cadastro','baixo','parado_carreta');
+      // 7) carreta citada que não existe no cadastro
+      minhas.forEach(function(c){ var k=chaveCar(c), cc=porChave[k]; if(!cc) add(x,'tem a carreta '+c+' que não existe no cadastro','alto','car_inexistente'); else if(grupo(cc)==='fora') add(x,'tem a carreta '+cc.FROTA+' que está '+String(cc.STATUS).toLowerCase(),'alto','car_fora'); });
+      // 8) caminhão (truck) com carreta
+      if(cam && minhas.length) add(x,'é CAMINHÃO mas tem carretas atreladas — confira o tipo','baixo','tipo');
+      // 9) checklist mais novo que o cadastro, com carretas diferentes
+      if(!fora && x._chk && x._chk.carreta!==undefined && _dia(x._chk.data)>_dia(x.ATUALIZADO_EM)){
+        var doChk=_codigos(x._chk.carreta).map(chaveCar).sort().join('|'), doCad=minhas.map(chaveCar).sort().join('|');
+        if(doChk && doChk!==doCad) add(x,'o checklist de '+String(x._chk.data).slice(0,10)+' veio com '+(_codigos(x._chk.carreta).join(' / '))+', no cadastro está '+(minhas.join(' / ')||'sem carreta')+' — confira a troca de carreta','medio','chk_carreta');
+      }
+    }
+    // 10) saiu da frota mas fez checklist depois
+    if(fora && x._chk && _dia(x._chk.data) && _dia(x.DATA_STATUS) && _dia(x._chk.data)>_dia(x.DATA_STATUS)) add(x,'está '+nomeSt+' desde '+x.DATA_STATUS+' mas teve checklist em '+String(x._chk.data).slice(0,10),'alto','chk_fora');
+    // 11) saiu da frota com serviço aberto na Manutenção
+    if(fora && x._man && x._man.servicos_abertos>0) add(x,'está '+nomeSt+' mas tem '+x._man.servicos_abertos+' serviço(s) aberto(s) na Manutenção','alto','os_fora');
+    // 12) parado há muito tempo
+    if(g==='parado' && _dia(x.DATA_STATUS)){ var dias=Math.floor((hoje-_dia(x.DATA_STATUS))/86400000); if(dias>30) add(x,'está '+nomeSt+' há '+dias+' dias'+(x.MOTIVO_STATUS?' ('+x.MOTIVO_STATUS+')':''),'medio','parado_longo'); }
+    // 13) status diferente de ATIVO sem data ou sem motivo
+    if(x.STATUS!=='ATIVO' && x.STATUS!=='RESERVA' && (!String(x.DATA_STATUS||'').trim() || !String(x.MOTIVO_STATUS||'').trim())) add(x,'está '+nomeSt+' sem '+(!String(x.DATA_STATUS||'').trim()?'data':'motivo')+' do status','baixo','st_sem');
+    if(!fora){
+      // 14) placa: em branco, formato estranho, repetida
+      var pl=String(x.PLACA||'').toUpperCase().replace(/[\s-]/g,'');
+      if(!pl) add(x,'sem placa no cadastro','medio','placa');
+      else { if(!_placaOk(pl)) add(x,'placa '+x.PLACA+' fora do padrão (AAA-9A99)','baixo','placa'); (placas[pl]=placas[pl]||[]).push(x); }
+      // 15) ano estranho
+      var af=parseInt(String(x.ANO_FAB||'').replace(/\D/g,''),10), am=parseInt(String(x.ANO_MOD||'').replace(/\D/g,''),10);
+      if(af && (af<1970 || af>anoAtual+1)) add(x,'ano de fabricação '+af+' fora do normal','baixo','ano');
+      if(af && am && (am<af || am>af+1)) add(x,'ano modelo '+am+' não combina com ano de fabricação '+af,'baixo','ano');
+      // 16) agregado sem empresa
+      if(norm(x.PROPRIEDADE)==='AGREGADO' && !car && !String(x.EMPRESA_AGREGADO||'').trim()) add(x,'agregado sem a empresa preenchida','baixo','agregado');
+    }
   });
-  (D.itens||[]).forEach(function(x){
-    if(vistos[x.FROTA] || norm(x.TIPO)!=='CARRETA' || grupo(x)==='fora') return;
-    var cav=onde[chaveCar(x.FROTA)]||[];
-    if(cav.length>1){ saida.push({x:x, txt:'está atrelada a '+cav.join(' e ')+' ao mesmo tempo — deixe só no cavalo certo'}); vistos[x.FROTA]=1; }
-  });
+  Object.keys(placas).forEach(function(p){ var l=placas[p]; if(l.length>1) l.forEach(function(x){ add(x,'placa '+x.PLACA+' repetida em '+l.map(function(y){return y.FROTA;}).join(' e '),'alto','placa_rep'); }); });
+  var ord={alto:0,medio:1,baixo:2};
+  saida.sort(function(a,b){ return (ord[a.nivel]-ord[b.nivel]) || a.x.FROTA.localeCompare(b.x.FROTA); });
+  D._conf=saida;
   return saida;
 }
 function temAviso(x){ return paraConferir().some(function(a){ return a.x===x; }); }
@@ -232,7 +289,7 @@ async function carregar(depois){
     document.getElementById('sub').textContent='';
     return;
   }
-  D=r;
+  D=r; D._conf=null;
   document.getElementById('abas').style.display='';
   document.getElementById('b-novo').style.display='';
   document.getElementById('sub').textContent='Cadastro único · '+(r.itens||[]).length+' equipamentos · atualizado em '+(r.gerado_txt||'')+(r.cadastro_ligado?'':' · ⚠ cadastro ainda não ligado no script (cad_ativar)');
@@ -251,7 +308,7 @@ async function limparAvisosResolvidos(){
     for(var i=0;i<lista.length;i++){
       var x=lista[i], resto=String(x.OBSERVACAO||'').replace(/^\s*⚠[^\n]*/,'').trim();
       var r=await api('gf_salvar',{frota_original:x.FROTA, campos:JSON.stringify({OBSERVACAO:resto}), motivo:'aviso resolvido — apagado automaticamente'});
-      if(r && r.ok) x.OBSERVACAO=resto; else break;
+      if(r && r.ok){ x.OBSERVACAO=resto; D._conf=null; } else break;
     }
   }catch(e){}
   _limpando=false;
@@ -317,12 +374,12 @@ function desenharGeral(){
       : '<div class="vazio">Nenhum equipamento com serviço aberto.</div>')+'</div>';
   // conferir
   var conf=paraConferir();
-  var semPlaca=emOp.filter(function(x){ return !String(x.PLACA||'').trim(); });
-  h+='<div class="card"><h3>Para conferir no cadastro <span>'+(conf.length+semPlaca.length)+'</span></h3>'
-    +conf.slice(0,10).map(function(a){ var x=a.x; return '<div class="al medio" onclick="ficha(\''+esc(x.FROTA)+'\')"><div><b>'+esc(x.FROTA)+'</b><small>'+esc(a.txt)+'</small></div><span class="seta">›</span></div>'; }).join('')
-    +semPlaca.slice(0,6).map(function(x){ return '<div class="al" onclick="ficha(\''+esc(x.FROTA)+'\')"><div><b>'+esc(x.FROTA)+'</b><small>sem placa no cadastro</small></div><span class="seta">›</span></div>'; }).join('')
-    +((conf.length+semPlaca.length)>16?'<div class="vazio">Use o filtro “Para conferir” no Cadastro da frota para ver todos.</div>':'')
-    +(!(conf.length+semPlaca.length)?'<div class="vazio">Nada pendente. 👍</div>':'')+'</div>';
+  var nAlto=conf.filter(function(a){return a.nivel==='alto';}).length, nMed=conf.filter(function(a){return a.nivel==='medio';}).length, nBx=conf.length-nAlto-nMed;
+  h+='<div class="card"><h3>Não conformidades <span>'+(conf.length?nAlto+' graves · '+nMed+' médias · '+nBx+' leves':'automáticas')+'</span></h3>'
+    +conf.slice(0,12).map(function(a){ var x=a.x; return '<div class="al '+(a.nivel==='alto'?'alto':(a.nivel==='medio'?'medio':''))+'" onclick="ficha(\''+esc(x.FROTA)+'\')"><div><b>'+esc(x.FROTA)+'</b><small>'+esc(a.txt)+'</small></div><span class="seta">›</span></div>'; }).join('')
+    +(conf.length>12?'<div style="margin-top:6px"><button class="btn pe" onclick="filtrarEIr({status:\'_CONFERIR\'})">Ver as '+conf.length+' no Cadastro da frota</button></div>':'')
+    +(!conf.length?'<div class="vazio">Nenhuma não conformidade. 👍</div>':'')
+    +'<div class="page-sub" style="margin-top:8px">Calculadas na hora com o cadastro, a Manutenção e o Check List. Quando você corrige, o aviso some sozinho.</div></div>';
   // sem checklist
   h+='<div class="card larga"><h3>Cavalos ativos sem checklist há mais de 7 dias <span>pelas últimas 4.000 linhas do Check List</span></h3>'
     +(semChk.length? '<div class="tbw"><table class="tb"><tr><th>Frota</th><th>Placa</th><th>Último checklist</th><th>KM</th><th>Motorista</th></tr>'
@@ -338,7 +395,7 @@ function desenharGeral(){
 function opcoes(lista, sel, vazio){ return '<option value="">'+esc(vazio)+'</option>'+lista.map(function(v){ return '<option value="'+esc(v[0])+'"'+(v[0]===sel?' selected':'')+'>'+esc(v[1])+'</option>'; }).join(''); }
 function desenharFrota(){
   var sts=(D.status||[]).map(function(s){ return [s,s]; });
-  sts=sts.concat([['_OS','Com serviço aberto'],['_SEMCHK','Sem checklist +7 dias'],['_CONFERIR','Para conferir (⚠)'],['_INCOMPLETO','Cadastro incompleto'],['_FORA','Saíram da frota'],['_OPER','Em operação']]);
+  sts=sts.concat([['_OS','Com serviço aberto'],['_SEMCHK','Sem checklist +7 dias'],['_CONFERIR','Não conformidades (⚠)'],['_INCOMPLETO','Cadastro incompleto'],['_FORA','Saíram da frota'],['_OPER','Em operação']]);
   var h='<div class="filtros">'
     +'<input id="f-q" placeholder="🔎 Buscar frota, placa, modelo, carreta…" value="'+esc(FIL.q)+'" oninput="FIL.q=this.value;lista()">'
     +'<select id="f-tipo" onchange="FIL.tipo=this.value;lista()">'+opcoes(((D.listas&&D.listas.tipos)||[]).map(function(t){return [t,t];}),FIL.tipo,'Todos os tipos')+'</select>'
@@ -390,9 +447,10 @@ function ficha(frota){
   var vis=(x._visivel_em||[]), mods=(D.modulos||[]);
   var h='<h2><span>'+esc(x.FROTA)+' '+tagSt(x)+'</span><button onclick="fechar()">✕</button></h2>'
     +(function(){
-      var aviso=paraConferir().filter(function(a){ return a.x===x; })[0];
+      var avisos=paraConferir().filter(function(a){ return a.x===x; }), aviso=avisos.filter(function(a){ return a.tipo==='obs'; })[0];
       var temObs=/^\s*⚠/.test(x.OBSERVACAO||''), resolvido=temObs && avisoResolvido(x);
       var h2='';
+      avisos.filter(function(a){ return a.tipo!=='obs'; }).forEach(function(a){ h2+='<div class="msg '+(a.nivel==='alto'?'er':'av')+'" style="display:block">⚠ '+esc(a.txt)+'</div>'; });
       if(aviso) h2+='<div class="msg er" style="display:block">⚠ '+esc(aviso.txt)+(temObs?'<br><button class="btn pe" style="margin-top:6px" onclick="apagarAviso(\''+esc(x.FROTA)+'\')">Já conferi — apagar aviso</button>':'')+'</div>';
       else if(resolvido){ var resto=String(x.OBSERVACAO).replace(/^\s*⚠[^\n]*/,'').trim(); if(resto) h2+='<div class="msg ok" style="display:block">'+esc(resto)+'</div>'; }
       else if(x.OBSERVACAO) h2+='<div class="msg ok" style="display:block">'+esc(x.OBSERVACAO)+'</div>';
