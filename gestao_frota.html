@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1d4ed8">
+<title>TWM — Gestão de Frota</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+(function(){var p=localStorage.getItem('twm_tema')||'auto';var h=new Date().getHours();var claro=p==='claro'||(p!=='escuro'&&h>=6&&h<18);if(claro)document.documentElement.classList.add('light');}());
+</script>
+<style>
+:root{--bg:#0A0A0F;--bg2:#0F0F18;--bg3:#13131E;--brd:rgba(255,255,255,.06);--brd2:rgba(255,255,255,.13);--tx:#F0EEF8;--mu:#7A7890;--blue:#2563EB;--blue2:#3B82F6;--green:#10B981;--red:#EF4444;--go:#F59E0B;--roxo:#8B5CF6}
+.light{--bg:#F4F3FF;--bg2:#fff;--bg3:#fafafa;--brd:rgba(0,0,0,.07);--brd2:rgba(0,0,0,.13);--tx:#1A1A2E;--mu:#6B6880}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.hd{background:var(--blue);padding:0 14px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:2px solid var(--blue2)}
+.hd-logo{display:flex;align-items:center;gap:8px}
+.hd-badge{width:32px;height:32px;background:rgba(255,255,255,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:900;color:#fff}
+.hd-title{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#fff}
+.hd-back{font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.85);text-decoration:none}
+.content{padding:16px;max-width:1180px;margin:0 auto}
+.topo{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.page-title{font-family:'Barlow Condensed',sans-serif;font-size:24px;font-weight:800}
+.page-sub{font-size:12px;color:var(--mu)}
+.acoes{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font-family:'Barlow',sans-serif;font-weight:700;font-size:13px;border:1px solid var(--brd2);background:var(--bg2);color:var(--tx);border-radius:10px;padding:8px 12px;cursor:pointer}
+.btn.pri{background:var(--blue);border-color:var(--blue2);color:#fff}
+.btn.pe{padding:5px 9px;font-size:12px}
+.btn:disabled{opacity:.5}
+.abas{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto}
+.aba{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;padding:8px 14px;border-radius:10px;border:1px solid var(--brd2);background:var(--bg2);color:var(--mu);cursor:pointer;white-space:nowrap}
+.aba.on{background:var(--blue);border-color:var(--blue2);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+@media(min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:12px 14px;border-top:4px solid var(--blue2);min-height:96px;cursor:pointer}
+.kpi.ok{border-top-color:var(--green)}.kpi.at{border-top-color:var(--go)}.kpi.ru{border-top-color:var(--red)}.kpi.ne{border-top-color:var(--mu)}
+.kpi small{display:block;font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.5px}
+.kpi b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:34px;font-weight:900;line-height:1.1}
+.kpi i{display:block;font-style:normal;font-size:12px;color:var(--mu)}
+.grade{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:900px){.grade{grid-template-columns:1fr 1fr}.larga{grid-column:1/-1}}
+.card{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:14px}
+.card h3{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h3 span{font-family:'Barlow',sans-serif;font-size:11px;color:var(--mu);text-transform:none;letter-spacing:0;font-weight:600}
+.barra{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.barra .nm{width:150px;flex-shrink:0}
+.barra .tr{flex:1;height:14px;background:var(--bg3);border-radius:7px;overflow:hidden;display:flex}
+.barra .tr div{height:100%}
+.barra .vl{width:40px;text-align:right;font-weight:700}
+.leg{display:flex;gap:14px;font-size:11px;color:var(--mu);margin-top:8px;flex-wrap:wrap}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.al{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:10px;background:var(--bg3);border-left:4px solid var(--blue2);margin-bottom:6px;cursor:pointer}
+.al.alto{border-left-color:var(--red)}.al.medio{border-left-color:var(--go)}
+.al b{font-size:14px;display:block}
+.al small{display:block;font-size:12px;color:var(--mu);margin-top:2px}
+.al .seta{margin-left:auto;color:var(--mu);font-size:18px}
+.filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.filtros input,.filtros select{padding:9px 11px;border:1.5px solid var(--brd2);border-radius:10px;background:var(--bg2);color:var(--tx);font-family:'Barlow',sans-serif;font-size:14px;outline:none}
+.filtros input{flex:1;min-width:180px}
+.tbw{overflow-x:auto;background:var(--bg2);border:1px solid var(--brd2);border-radius:14px}
+table.tb{width:100%;border-collapse:collapse;font-size:13px}
+.tb th{text-align:left;font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.4px;padding:8px;border-bottom:1px solid var(--brd2);white-space:nowrap;background:var(--bg2);position:sticky;top:0}
+.tb td{padding:8px;border-bottom:1px solid var(--brd);white-space:nowrap}
+.tb tr.lk{cursor:pointer}
+.tb tr.lk:hover td{background:var(--bg3)}
+.tb tr.fora td{color:var(--mu)}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:7px;background:var(--bg3);white-space:nowrap;display:inline-block}
+.tag.ATIVO{background:rgba(16,185,129,.14);color:var(--green)}
+.tag.RESERVA{background:rgba(59,130,246,.14);color:var(--blue2)}
+.tag.PARADO{background:rgba(245,158,11,.16);color:var(--go)}
+.tag.fora{background:rgba(122,120,144,.16);color:var(--mu)}
+.tag.ru{background:rgba(239,68,68,.14);color:var(--red)}.tag.at{background:rgba(245,158,11,.14);color:var(--go)}
+.vazio{color:var(--mu);font-size:13px;padding:6px 2px}
+.carregando{text-align:center;color:var(--mu);padding:60px 10px;font-size:14px}
+.erro{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:var(--tx);border-radius:12px;padding:14px;font-size:14px;line-height:1.5}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:300}
+.ov.on{display:flex}
+@media(min-width:700px){.ov{align-items:center}}
+.md{background:var(--bg2);width:100%;max-width:760px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
+@media(min-width:700px){.md{border-radius:18px}}
+.md h2{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.md h2 button{background:none;border:none;color:var(--mu);font-size:24px;cursor:pointer}
+.md h4{font-family:'Barlow Condensed',sans-serif;font-size:14px;text-transform:uppercase;letter-spacing:.5px;margin:16px 0 6px;color:var(--blue2);display:flex;justify-content:space-between;align-items:center}
+.dados{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px;font-size:13px}
+@media(min-width:620px){.dados{grid-template-columns:repeat(3,1fr)}}
+.dados div small{display:block;font-size:10.5px;color:var(--mu);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.dados div span{display:block;font-weight:600;word-break:break-word}
+.fld{margin-bottom:10px}
+.fld label{display:block;font-size:12px;font-weight:700;color:var(--mu);margin-bottom:4px}
+.fld input,.fld textarea,.fld select{width:100%;padding:10px 12px;border:1.5px solid var(--brd2);border-radius:10px;background:var(--bg);color:var(--tx);font-family:'Barlow',sans-serif;font-size:14px;outline:none}
+.fld small{display:block;font-size:11px;color:var(--mu);margin-top:3px}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.msg{font-size:13px;border-radius:10px;padding:9px 11px;margin:8px 0;display:none}
+.msg.ok{display:block;background:rgba(16,185,129,.12);color:var(--green)}
+.msg.er{display:block;background:rgba(239,68,68,.12);color:var(--red)}
+.os{border:1px solid var(--brd2);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--bg3)}
+.os .cab{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;flex-wrap:wrap}
+.os .sv{font-size:12.5px;padding:5px 0 0 8px;border-left:2px solid var(--brd2);margin-top:6px;line-height:1.4}
+.os .sv small{color:var(--mu)}
+.lg{font-size:12.5px;border-bottom:1px solid var(--brd);padding:6px 0;line-height:1.4}
+.lg small{color:var(--mu)}
+.futuro{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:760px){.futuro{grid-template-columns:1fr 1fr}}
+.futuro .card p{font-size:13px;line-height:1.5;color:var(--tx)}
+.futuro .card p.mu{color:var(--mu);margin-top:6px;font-size:12px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;z-index:400;display:none}
+</style>
+<script src="twm-config.js"></script>
+<link rel="stylesheet" href="twm-visual.css">
+<script src="twm-visual.js"></script>
+</head>
+<body>
+<div class="hd">
+  <div class="hd-logo"><div class="hd-badge">TWM</div><div class="hd-title">Gestão de Frota</div></div>
+  <a class="hd-back" href="index.html">← Central</a>
+</div>
+<div class="content">
+  <div class="topo">
+    <div><div class="page-title" id="tit">Gestão de Frota</div><div class="page-sub" id="sub">Carregando…</div></div>
+    <div class="acoes">
+      <button class="btn" id="b-atual" onclick="carregar()">🔄 Atualizar</button>
+      <button class="btn pri" id="b-novo" style="display:none" onclick="editar(null)">＋ Novo equipamento</button>
+    </div>
+  </div>
+  <div class="abas" id="abas" style="display:none">
+    <button class="aba on" data-a="geral" onclick="aba('geral')">Visão geral</button>
+    <button class="aba" data-a="frota" onclick="aba('frota')">Cadastro da frota</button>
+    <button class="aba" data-a="futuro" onclick="aba('futuro')">Custos e próximas áreas</button>
+  </div>
+  <div id="corpo"><div class="carregando">⏳ Lendo o cadastro da frota…</div></div>
+</div>
+<div class="ov" id="ov" onclick="if(event.target===this)fechar()"><div class="md" id="md"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+// Script "Check list frota" (arquivos Cadastro e GestaoFrota). Pode ser trocado em twm-config.js (TWM_CHECKLIST_URL).
+var GF_URL = String(window.TWM_CHECKLIST_URL || 'https://script.google.com/macros/s/AKfycbwAGLjEDNVAJk9nGujpVd6hTl3QY9Ss9Wl0Sm14TqCHBhdAFEPglhcXSzoN7ktSQjoa/exec');
+var D = null, ABA = 'geral', FIL = {q:'', tipo:'', status:'', prop:''};
+var ROT = {FROTA:'Frota', TIPO:'Tipo', PROPRIEDADE:'Propriedade', STATUS:'Status', DATA_STATUS:'Data do status', MOTIVO_STATUS:'Motivo do status',
+  PLACA:'Placa', MARCA_MODELO:'Marca / modelo', ANO_FAB:'Ano fabricação', ANO_MOD:'Ano modelo', OPERACAO:'Operação', CARRETAS_ATRELADAS:'Carretas atreladas',
+  EMPRESA_AGREGADO:'Empresa (agregado)', CHASSI:'Chassi', RENAVAM:'Renavam', EIXOS:'Eixos', CAPACIDADE_L:'Capacidade (L)', DATA_ENTRADA:'Entrada na frota',
+  CENTRO_CUSTO:'Centro de custo', OBSERVACAO:'Observação', ATUALIZADO_EM:'Atualizado em', ATUALIZADO_POR:'Atualizado por'};
+
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function user(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
+function num(n){ return (n===null||n===undefined||isNaN(n)) ? '—' : Number(n).toLocaleString('pt-BR'); }
+function toast(t){ var el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){ el.style.display='none'; },2800); }
+function norm(s){ return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+try{ sessionStorage.removeItem('twm_voltar_painel'); }catch(e){}
+
+async function api(action, params){
+  var u=user(), q=new URLSearchParams();
+  q.set('action',action); q.set('email',u.email||''); q.set('token',u.sessionToken||''); q.set('_',Date.now());
+  Object.keys(params||{}).forEach(function(k){ if(params[k]!==undefined && params[k]!==null) q.set(k,params[k]); });
+  try{
+    var r=await fetch(GF_URL+'?'+q.toString());
+    var j=await r.json();
+    return j && typeof j==='object' ? j : {ok:false,msg:'Resposta inesperada do servidor.'};
+  }catch(e){ return {ok:false,msg:'Sem conexão com o servidor. Verifique a internet e tente de novo.'}; }
+}
+
+// ── classificação ──────────────────────────────────────────────────
+function ehCavalo(it){ var t=norm(it.TIPO); return t==='CAVALO'||t==='CAMINHAO'; }
+function visEm(it,m){ return (it._visivel_em||[]).indexOf(m)>=0; }
+function grupo(it){                       // ativo | reserva | parado | fora
+  if(!(it._visivel_em||[]).length) return it.STATUS==='ATIVO'?'ativo':(it.STATUS==='RESERVA'?'reserva':'ativo');
+  if(!visEm(it,'MANUTENCAO')) return 'fora';
+  if(!visEm(it,'CHECKLIST')) return 'parado';
+  return it.STATUS==='RESERVA'?'reserva':'ativo';
+}
+function tagSt(it){
+  var g=grupo(it), cls = g==='fora'?'fora':(g==='parado'?'PARADO':(g==='reserva'?'RESERVA':'ATIVO'));
+  return '<span class="tag '+cls+'">'+esc(it.STATUS||'ATIVO')+'</span>';
+}
+function idade(it){ var a=parseInt(String(it.ANO_FAB||'').replace(/\D/g,''),10); if(!a||a<1950) return null; return new Date().getFullYear()-a; }
+function achar(frota){ var k=norm(frota).replace(/^VPL/,'VP').replace(/^RBL/,'RB'); return (D.itens||[]).find(function(it){ return norm(it.FROTA).replace(/^VPL/,'VP').replace(/^RBL/,'RB')===k; }); }
+
+// ── carga ──────────────────────────────────────────────────────────
+async function carregar(depois){
+  var c=document.getElementById('corpo'), b=document.getElementById('b-atual');
+  if(!user().email || !user().sessionToken){
+    c.innerHTML='<div class="erro">Entre no aplicativo com o seu usuário primeiro.<br><br><button class="btn pri" onclick="location.href=\'index.html\'">Ir para a Central</button></div>';
+    document.getElementById('sub').textContent=''; return;
+  }
+  b.disabled=true; b.textContent='⏳ Atualizando…';
+  if(!D) c.innerHTML='<div class="carregando">⏳ Lendo o cadastro da frota…</div>';
+  var r=await api('gf_resumo');
+  b.disabled=false; b.textContent='🔄 Atualizar';
+  if(!r.ok){
+    var sess=r.codigo==='SESSAO_INVALIDA';
+    c.innerHTML='<div class="erro">'+esc(r.msg||'Não foi possível carregar.')+(sess?'<br><br><button class="btn pri" onclick="location.href=\'index.html\'">Ir para a Central</button>':'')+'</div>';
+    document.getElementById('sub').textContent='';
+    return;
+  }
+  D=r;
+  document.getElementById('abas').style.display='';
+  document.getElementById('b-novo').style.display='';
+  document.getElementById('sub').textContent='Cadastro único · '+(r.itens||[]).length+' equipamentos · atualizado em '+(r.gerado_txt||'')+(r.cadastro_ligado?'':' · ⚠ cadastro ainda não ligado no script (cad_ativar)');
+  desenhar();
+  if(typeof depois==='function') depois();
+}
+function aba(a){ ABA=a; document.querySelectorAll('.aba').forEach(function(x){ x.classList.toggle('on', x.dataset.a===a); }); desenhar(); window.scrollTo(0,0); }
+function desenhar(){ if(!D) return; if(ABA==='frota') desenharFrota(); else if(ABA==='futuro') desenharFuturo(); else desenharGeral(); }
+
+// ── visão geral ────────────────────────────────────────────────────
+function kpi(rot,val,sub,cls,acao){ return '<div class="kpi '+(cls||'')+'" onclick="'+(acao||'')+'"><small>'+rot+'</small><b>'+val+'</b><i>'+sub+'</i></div>'; }
+function filtrarEIr(f){ FIL=Object.assign({q:'',tipo:'',status:'',prop:''},f); aba('frota'); }
+function desenharGeral(){
+  var it=D.itens||[], cav=it.filter(ehCavalo), car=it.filter(function(x){ return norm(x.TIPO)==='CARRETA'; });
+  var conta=function(l,g){ return l.filter(function(x){ return grupo(x)===g; }).length; };
+  var cavAtv=cav.filter(function(x){ return grupo(x)==='ativo'; });
+  var comOS=cavAtv.filter(function(x){ return x._man && x._man.servicos_abertos>0; });
+  var ext=cavAtv.filter(function(x){ return x._man && x._man.externa; }).length;
+  var disp=cavAtv.length? Math.round((cavAtv.length-comOS.length)*100/cavAtv.length):null;
+  var emOp=it.filter(function(x){ var g=grupo(x); return g!=='fora'; });
+  var semChk=cavAtv.filter(function(x){ return !x._chk || (x._chk.dias!==null && x._chk.dias>7); });
+  var idadeMed=function(l){ var v=l.map(idade).filter(function(n){ return n!==null; }); return v.length? (v.reduce(function(a,b){return a+b;},0)/v.length):null; };
+  var campos=['PLACA','MARCA_MODELO','ANO_FAB','CHASSI','RENAVAM','EIXOS'], tot=0, ok=0;
+  emOp.forEach(function(x){ campos.forEach(function(c){ tot++; if(String(x[c]||'').trim()) ok++; }); });
+  var compl=tot?Math.round(ok*100/tot):0;
+  var fora=it.filter(function(x){ return grupo(x)==='fora'; });
+  var h='<div class="kpis">'
+    +kpi('Cavalos e caminhões ativos', num(cavAtv.length), conta(cav,'reserva')+' reserva · '+conta(cav,'parado')+' parados', 'ok', "filtrarEIr({tipo:'CAVALO'})")
+    +kpi('Carretas em operação', num(conta(car,'ativo')), conta(car,'reserva')+' reserva · '+conta(car,'parado')+' paradas', 'ok', "filtrarEIr({tipo:'CARRETA'})")
+    +kpi('Disponibilidade hoje', disp===null?'—':disp+'%', comOS.length+' cavalos com serviço aberto'+(ext?' · '+ext+' em oficina externa':''), disp===null?'':(disp>=90?'ok':(disp>=80?'at':'ru')), "filtrarEIr({status:'_OS'})")
+    +kpi('O.S. em aberto', num(D.os_abertas), 'na Manutenção, toda a frota', D.os_abertas?'at':'ok', "location.href='manutencao.html'")
+    +kpi('Idade média', (function(){ var a=idadeMed(cavAtv), b=idadeMed(car.filter(function(x){ return grupo(x)!=='fora'; })); return (a===null?'—':a.toFixed(1).replace('.',','))+' anos'; })(), 'cavalos · carretas: '+(function(){ var b=idadeMed(car.filter(function(x){ return grupo(x)!=='fora'; })); return b===null?'—':b.toFixed(1).replace('.',',')+' anos'; })(), '', "")
+    +kpi('Sem checklist há +7 dias', num(semChk.length), 'cavalos ativos', semChk.length?'at':'ok', "filtrarEIr({status:'_SEMCHK'})")
+    +kpi('Cadastro completo', compl+'%', 'placa, modelo, ano, chassi, renavam e eixos', compl>=90?'ok':(compl>=60?'at':'ru'), "filtrarEIr({status:'_INCOMPLETO'})")
+    +kpi('Saíram da frota', num(fora.length), 'vendidos, devolvidos, baixados…', 'ne', "filtrarEIr({status:'_FORA'})")
+    +'</div><div class="grade">';
+  // composição
+  var props=(D.listas&&D.listas.propriedades)||['PRÓPRIO','LOCADO','AGREGADO'];
+  var CORP={'PRÓPRIO':'var(--blue2)','LOCADO':'var(--roxo)','AGREGADO':'var(--go)'};
+  var linhas=[['Cavalos',cav.filter(function(x){return norm(x.TIPO)==='CAVALO';})],['Caminhões',cav.filter(function(x){return norm(x.TIPO)==='CAMINHAO';})],['Carretas',car]];
+  var maxC=Math.max.apply(null,linhas.map(function(l){ return l[1].filter(function(x){return grupo(x)!=='fora';}).length; }))||1;
+  h+='<div class="card"><h3>Composição da frota <span>em operação (sem os que saíram)</span></h3>'
+    +linhas.map(function(l){
+      var ls=l[1].filter(function(x){return grupo(x)!=='fora';});
+      return '<div class="barra"><span class="nm">'+l[0]+'</span><span class="tr">'+props.map(function(p){
+        var n=ls.filter(function(x){ return norm(x.PROPRIEDADE)===norm(p); }).length;
+        return n?'<div title="'+esc(p)+': '+n+'" style="width:'+(n*100/maxC)+'%;background:'+(CORP[p]||'var(--mu)')+'"></div>':'';
+      }).join('')+'</span><span class="vl">'+ls.length+'</span></div>';
+    }).join('')
+    +'<div class="leg">'+props.map(function(p){ return '<span><i style="background:'+(CORP[p]||'var(--mu)')+'"></i>'+esc(p.charAt(0)+p.slice(1).toLowerCase())+'</span>'; }).join('')+'</div></div>';
+  // idade
+  var faixas=[['até 3 anos',0,3],['4 a 6 anos',4,6],['7 a 10 anos',7,10],['mais de 10',11,99],['sem ano',-1,-1]];
+  var idf=function(l){ return faixas.map(function(f){ return l.filter(function(x){ var a=idade(x); return f[1]<0? a===null : (a!==null&&a>=f[1]&&a<=f[2]); }).length; }); };
+  var ic=idf(cav.filter(function(x){return grupo(x)!=='fora';})), ir=idf(car.filter(function(x){return grupo(x)!=='fora';}));
+  var maxI=Math.max.apply(null,ic.map(function(v,i){ return v+ir[i]; }))||1;
+  h+='<div class="card"><h3>Idade da frota <span>pelo ano de fabricação</span></h3>'
+    +faixas.map(function(f,i){ return '<div class="barra"><span class="nm">'+f[0]+'</span><span class="tr"><div style="width:'+(ic[i]*100/maxI)+'%;background:var(--blue2)"></div><div style="width:'+(ir[i]*100/maxI)+'%;background:var(--green)"></div></span><span class="vl">'+(ic[i]+ir[i])+'</span></div>'; }).join('')
+    +'<div class="leg"><span><i style="background:var(--blue2)"></i>Cavalos e caminhões</span><span><i style="background:var(--green)"></i>Carretas</span></div></div>';
+  // com serviço aberto
+  var abertos=it.filter(function(x){ return x._man && x._man.servicos_abertos>0 && grupo(x)!=='fora'; }).sort(function(a,b){ return b._man.servicos_abertos-a._man.servicos_abertos; });
+  h+='<div class="card"><h3>Com serviço aberto <span>'+abertos.length+' equipamentos</span></h3>'
+    +(abertos.length? abertos.slice(0,12).map(function(x){
+        return '<div class="al '+(x._man.externa?'alto':'medio')+'" onclick="ficha(\''+esc(x.FROTA)+'\')"><div><b>'+esc(x.FROTA)+' · '+x._man.servicos_abertos+' serviço(s)</b><small>'+(x._man.externa?'oficina externa · ':'')+x._man.abertas+' O.S. aberta(s) · '+esc(x.PLACA||'')+'</small></div><span class="seta">›</span></div>'; }).join('')
+        +(abertos.length>12?'<div class="vazio">e mais '+(abertos.length-12)+' — veja no Cadastro da frota.</div>':'')
+      : '<div class="vazio">Nenhum equipamento com serviço aberto.</div>')+'</div>';
+  // conferir
+  var conf=it.filter(function(x){ return /^\s*⚠/.test(x.OBSERVACAO||''); });
+  var semPlaca=emOp.filter(function(x){ return !String(x.PLACA||'').trim(); });
+  h+='<div class="card"><h3>Para conferir no cadastro <span>'+(conf.length+semPlaca.length)+'</span></h3>'
+    +conf.slice(0,10).map(function(x){ return '<div class="al medio" onclick="ficha(\''+esc(x.FROTA)+'\')"><div><b>'+esc(x.FROTA)+'</b><small>'+esc(String(x.OBSERVACAO).replace(/^\s*⚠\s*/,''))+'</small></div><span class="seta">›</span></div>'; }).join('')
+    +semPlaca.slice(0,6).map(function(x){ return '<div class="al" onclick="ficha(\''+esc(x.FROTA)+'\')"><div><b>'+esc(x.FROTA)+'</b><small>sem placa no cadastro</small></div><span class="seta">›</span></div>'; }).join('')
+    +((conf.length+semPlaca.length)>16?'<div class="vazio">Use o filtro “Para conferir” no Cadastro da frota para ver todos.</div>':'')
+    +(!(conf.length+semPlaca.length)?'<div class="vazio">Nada pendente. 👍</div>':'')+'</div>';
+  // sem checklist
+  h+='<div class="card larga"><h3>Cavalos ativos sem checklist há mais de 7 dias <span>pelas últimas 4.000 linhas do Check List</span></h3>'
+    +(semChk.length? '<div class="tbw"><table class="tb"><tr><th>Frota</th><th>Placa</th><th>Último checklist</th><th>KM</th><th>Motorista</th></tr>'
+      +semChk.sort(function(a,b){ return ((b._chk?b._chk.dias:99999))-((a._chk?a._chk.dias:99999)); }).slice(0,15).map(function(x){
+        return '<tr class="lk" onclick="ficha(\''+esc(x.FROTA)+'\')"><td><b>'+esc(x.FROTA)+'</b></td><td>'+esc(x.PLACA)+'</td><td>'+(x._chk?esc(x._chk.data)+' <span class="tag at">'+x._chk.dias+' dias</span>':'<span class="tag ru">nenhum</span>')+'</td><td>'+esc(x._chk?x._chk.km:'')+'</td><td>'+esc(x._chk?x._chk.motorista:'')+'</td></tr>'; }).join('')+'</table></div>'
+      +(semChk.length>15?'<div style="margin-top:8px"><button class="btn pe" onclick="filtrarEIr({status:\'_SEMCHK\'})">Ver os '+semChk.length+' no Cadastro da frota</button></div>':'')
+      : '<div class="vazio">Todos os cavalos ativos fizeram checklist na última semana.</div>')+'</div>';
+  h+='</div>';
+  document.getElementById('corpo').innerHTML=h;
+}
+
+// ── cadastro da frota (lista) ──────────────────────────────────────
+function opcoes(lista, sel, vazio){ return '<option value="">'+esc(vazio)+'</option>'+lista.map(function(v){ return '<option value="'+esc(v[0])+'"'+(v[0]===sel?' selected':'')+'>'+esc(v[1])+'</option>'; }).join(''); }
+function desenharFrota(){
+  var sts=(D.status||[]).map(function(s){ return [s,s]; });
+  sts=sts.concat([['_OS','Com serviço aberto'],['_SEMCHK','Sem checklist +7 dias'],['_CONFERIR','Para conferir (⚠)'],['_INCOMPLETO','Cadastro incompleto'],['_FORA','Saíram da frota'],['_OPER','Em operação']]);
+  var h='<div class="filtros">'
+    +'<input id="f-q" placeholder="🔎 Buscar frota, placa, modelo, carreta…" value="'+esc(FIL.q)+'" oninput="FIL.q=this.value;lista()">'
+    +'<select id="f-tipo" onchange="FIL.tipo=this.value;lista()">'+opcoes(((D.listas&&D.listas.tipos)||[]).map(function(t){return [t,t];}),FIL.tipo,'Todos os tipos')+'</select>'
+    +'<select id="f-st" onchange="FIL.status=this.value;lista()">'+opcoes(sts,FIL.status,'Todos os status')+'</select>'
+    +'<select id="f-prop" onchange="FIL.prop=this.value;lista()">'+opcoes(((D.listas&&D.listas.propriedades)||[]).map(function(t){return [t,t];}),FIL.prop,'Própria, locada e agregada')+'</select>'
+    +'</div><div class="page-sub" id="f-n" style="margin:-2px 0 8px"></div><div class="tbw" id="f-tab"></div>';
+  document.getElementById('corpo').innerHTML=h;
+  lista();
+}
+function passa(x){
+  var q=norm(FIL.q);
+  if(q){ var txt=norm([x.FROTA,x.PLACA,x.MARCA_MODELO,x.CARRETAS_ATRELADAS,x._atrelada_a,x.OPERACAO,x.EMPRESA_AGREGADO,x.CHASSI].join(' ')); if(txt.indexOf(q)<0) return false; }
+  if(FIL.tipo){ if(FIL.tipo==='CAVALO'){ if(!ehCavalo(x)) return false; } else if(norm(x.TIPO)!==norm(FIL.tipo)) return false; }
+  if(FIL.prop && norm(x.PROPRIEDADE)!==norm(FIL.prop)) return false;
+  var s=FIL.status;
+  if(s==='_OS') return !!(x._man&&x._man.servicos_abertos>0) && grupo(x)!=='fora';
+  if(s==='_SEMCHK') return ehCavalo(x) && grupo(x)==='ativo' && (!x._chk || x._chk.dias>7);
+  if(s==='_CONFERIR') return /^\s*⚠/.test(x.OBSERVACAO||'');
+  if(s==='_INCOMPLETO') return grupo(x)!=='fora' && ['PLACA','MARCA_MODELO','ANO_FAB','CHASSI','RENAVAM','EIXOS'].some(function(c){ return !String(x[c]||'').trim(); });
+  if(s==='_FORA') return grupo(x)==='fora';
+  if(s==='_OPER') return grupo(x)!=='fora';
+  if(s && x.STATUS!==s) return false;
+  return true;
+}
+function lista(){
+  var l=(D.itens||[]).filter(passa);
+  document.getElementById('f-n').textContent=l.length+' de '+(D.itens||[]).length+' equipamentos';
+  document.getElementById('f-tab').innerHTML='<table class="tb"><tr><th>Frota</th><th>Tipo</th><th>Status</th><th>Placa</th><th>Marca / modelo</th><th>Ano</th><th>Conjunto</th><th>Manutenção</th><th>Último checklist</th></tr>'
+    +(l.length?l.map(function(x){
+      var conj = norm(x.TIPO)==='CARRETA' ? (x._atrelada_a?'em '+esc(x._atrelada_a):'<span style="color:var(--mu)">solta</span>') : esc(x.CARRETAS_ATRELADAS||'');
+      var man = x._man&&x._man.servicos_abertos ? '<span class="tag '+(x._man.externa?'ru':'at')+'">'+x._man.servicos_abertos+' aberto(s)'+(x._man.externa?' · externa':'')+'</span>' : '';
+      var ck = x._chk ? esc(x._chk.data.slice(0,10))+(x._chk.dias>7&&ehCavalo(x)?' <span class="tag at">'+x._chk.dias+'d</span>':'') : '';
+      return '<tr class="lk'+(grupo(x)==='fora'?' fora':'')+'" onclick="ficha(\''+esc(x.FROTA)+'\')"><td><b>'+esc(x.FROTA)+'</b>'+(/^\s*⚠/.test(x.OBSERVACAO||'')?' ⚠':'')+'</td><td>'+esc(x.TIPO)+'</td><td>'+tagSt(x)+'</td><td>'+esc(x.PLACA)+'</td><td>'+esc(x.MARCA_MODELO)+'</td><td>'+esc(x.ANO_FAB)+'</td><td>'+conj+'</td><td>'+man+'</td><td>'+ck+'</td></tr>';
+    }).join(''):'<tr><td colspan="9" class="vazio">Nenhum equipamento com esses filtros.</td></tr>')+'</table>';
+}
+
+// ── ficha do veículo ───────────────────────────────────────────────
+function abrir(h){ document.getElementById('md').innerHTML=h; document.getElementById('ov').classList.add('on'); }
+function fechar(){ document.getElementById('ov').classList.remove('on'); }
+function ficha(frota){
+  var x=achar(frota); if(!x){ toast('Equipamento não encontrado.'); return; }
+  var campos=['TIPO','PROPRIEDADE','PLACA','MARCA_MODELO','ANO_FAB','ANO_MOD','OPERACAO','CARRETAS_ATRELADAS','EMPRESA_AGREGADO','CHASSI','RENAVAM','EIXOS','CAPACIDADE_L','DATA_ENTRADA','CENTRO_CUSTO','DATA_STATUS','MOTIVO_STATUS','ATUALIZADO_EM','ATUALIZADO_POR'];
+  var dados=campos.filter(function(c){ return c!=='CARRETAS_ATRELADAS' || norm(x.TIPO)!=='CARRETA'; }).map(function(c){
+    var v=x[c]; if(c==='EMPRESA_AGREGADO' && !v) return '';
+    return '<div><small>'+esc(ROT[c]||c)+'</small><span>'+(v?esc(v):'<span style="color:var(--mu)">—</span>')+'</span></div>'; }).join('');
+  if(norm(x.TIPO)==='CARRETA') dados='<div><small>Atrelada a</small><span>'+(x._atrelada_a?esc(x._atrelada_a):'<span style="color:var(--mu)">solta</span>')+'</span></div>'+dados;
+  var vis=(x._visivel_em||[]), mods=(D.modulos||[]);
+  var h='<h2><span>'+esc(x.FROTA)+' '+tagSt(x)+'</span><button onclick="fechar()">✕</button></h2>'
+    +(x.OBSERVACAO?'<div class="msg '+(/^\s*⚠/.test(x.OBSERVACAO)?'er':'ok')+'" style="display:block">'+esc(x.OBSERVACAO)+'</div>':'')
+    +'<div class="acoes" style="margin:8px 0 4px"><button class="btn pri pe" onclick="editar(\''+esc(x.FROTA)+'\')">✏️ Editar dados</button><button class="btn pe" onclick="mudarStatus(\''+esc(x.FROTA)+'\')">🔁 Mudar status</button></div>'
+    +'<h4>Dados do cadastro</h4><div class="dados">'+dados+'</div>'
+    +'<h4>Aparece nos módulos</h4><div style="font-size:12.5px;line-height:1.7">'+(mods.length?mods.map(function(m){ var on=vis.indexOf(m.chave)>=0; return '<span class="tag '+(on?'ATIVO':'fora')+'" style="margin:0 4px 4px 0">'+(on?'✓ ':'✕ ')+esc(m.nome)+'</span>'; }).join(''):'<span class="vazio">sem regras</span>')+'</div>'
+    +'<div id="fc-det"><div class="carregando" style="padding:24px">⏳ Buscando manutenção, checklists e histórico…</div></div>';
+  abrir(h);
+  api('gf_ficha',{frota:x.FROTA}).then(function(r){
+    var el=document.getElementById('fc-det'); if(!el) return;
+    if(!r.ok){ el.innerHTML='<div class="msg er" style="display:block">'+esc(r.msg||'Não foi possível buscar os detalhes.')+'</div>'; return; }
+    var nomeSt=function(s){ s=String(s||'').toLowerCase(); if(/^concl|finaliz/.test(s)) return ['Concluído','ATIVO']; if(/^pend/.test(s)) return ['Pendente','PARADO']; if(/extern/.test(s)) return ['Oficina externa','ru']; if(/peca|peça/.test(s)) return ['Ag. peça','at']; if(/andam|andando/.test(s)) return ['Em andamento','RESERVA']; return ['Aberto','RESERVA']; };
+    var o='<h4>Manutenção <span class="page-sub">'+r.ordens.length+' O.S.</span></h4>'
+      +(r.ordens.length? r.ordens.slice(0,30).map(function(os){
+          var st=nomeSt(os.status);
+          return '<div class="os"><div class="cab"><span>'+esc(os.id)+' · '+esc(String(os.data||'').slice(0,16))+'</span><span class="tag '+st[1]+'">'+st[0]+'</span></div>'
+            +(os.servicos||[]).map(function(sv){ var s2=nomeSt(sv.status); return '<div class="sv">'+esc(sv.descricao)+' <span class="tag '+s2[1]+'">'+s2[0]+'</span>'
+              +'<br><small>'+[sv.tipo, sv.mecanico?'mecânico: '+sv.mecanico:'', sv.solucao?'solução: '+sv.solucao:'', sv.pend_nota?'pendência: '+sv.pend_nota:'', sv.oficina?'oficina: '+sv.oficina:'', sv.data_concl?'concluído em '+String(sv.data_concl).slice(0,10):''].filter(String).map(esc).join(' · ')+'</small></div>'; }).join('')
+            +'</div>'; }).join('')+(r.ordens.length>30?'<div class="vazio">Mostrando as 30 mais recentes.</div>':'')
+        : '<div class="vazio">Nenhuma O.S. registrada para este equipamento.</div>')
+      +'<h4>Checklists <span class="page-sub">últimos '+r.checklists.length+'</span></h4>'
+      +(r.checklists.length? '<div class="tbw"><table class="tb"><tr><th>Data</th><th>Cavalo</th><th>Carretas</th><th>KM</th><th>Motorista</th><th>Itens “não”</th><th>O.S.</th></tr>'
+          +r.checklists.map(function(c){ return '<tr'+(c.cancelado?' class="fora"':'')+'><td>'+esc(c.data)+(c.cancelado?' <span class="tag fora">cancelado</span>':'')+'</td><td>'+esc(c.veiculo)+'</td><td>'+esc(c.carreta)+'</td><td>'+esc(c.km)+'</td><td>'+esc(c.motorista)+'</td><td>'+(c.nao?'<span class="tag at">'+c.nao+'</span>':'0')+'</td><td>'+esc(c.os)+'</td></tr>'; }).join('')+'</table></div>'
+        : '<div class="vazio">Nenhum checklist nas últimas 4.000 linhas.</div>')
+      +'<h4>Histórico do cadastro</h4>'
+      +(r.historico.length? r.historico.map(function(hh){ return '<div class="lg"><b>'+esc(ROT[hh.campo]||hh.campo)+'</b>: '+esc(hh.antes||'—')+' → <b>'+esc(hh.depois||'—')+'</b><br><small>'+esc(hh.quando)+' · '+esc(hh.usuario)+(hh.motivo?' · '+esc(hh.motivo):'')+'</small></div>'; }).join('')
+        : '<div class="vazio">Sem alterações registradas.</div>');
+    el.innerHTML=o;
+  });
+}
+
+// ── edição ─────────────────────────────────────────────────────────
+function campo(c, v, tipo, extra){
+  var lab=esc(ROT[c]||c);
+  if(tipo==='sel') return '<div class="fld"><label>'+lab+'</label><select id="e-'+c+'">'+extra.map(function(o){ return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>'; }).join('')+'</select></div>';
+  if(tipo==='area') return '<div class="fld"><label>'+lab+'</label><textarea id="e-'+c+'" rows="2">'+esc(v)+'</textarea></div>';
+  return '<div class="fld"><label>'+lab+'</label><input id="e-'+c+'" value="'+esc(v)+'"'+(extra?' placeholder="'+esc(extra)+'"':'')+'></div>';
+}
+function editar(frota){
+  var x=frota?achar(frota):null, v=function(c){ return x?(x[c]||''):''; };
+  var tipos=(D.listas&&D.listas.tipos)||['CAVALO','CARRETA','CAMINHÃO'], props=(D.listas&&D.listas.propriedades)||['PRÓPRIO','LOCADO','AGREGADO'], sts=(D.status&&D.status.length?D.status:['ATIVO']);
+  var h='<h2><span>'+(x?'Editar '+esc(x.FROTA):'Novo equipamento')+'</span><button onclick="fechar()">✕</button></h2>'
+    +'<div class="dois">'+campo('FROTA',v('FROTA'),'txt','VP-183, RB-98, VA-9123')+campo('PLACA',v('PLACA'),'txt','ABC-1D23')+'</div>'
+    +'<div class="dois">'+campo('TIPO',v('TIPO')||'CAVALO','sel',tipos)+campo('PROPRIEDADE',v('PROPRIEDADE')||'PRÓPRIO','sel',props)+'</div>'
+    +(x?'':'<div class="dois">'+campo('STATUS','ATIVO','sel',sts)+campo('DATA_ENTRADA','', 'txt','dd/mm/aaaa')+'</div>')
+    +campo('MARCA_MODELO',v('MARCA_MODELO'),'txt','Scania / R 450 A6x4')
+    +'<div class="dois">'+campo('ANO_FAB',v('ANO_FAB'))+campo('ANO_MOD',v('ANO_MOD'))+'</div>'
+    +campo('CARRETAS_ATRELADAS',v('CARRETAS_ATRELADAS'),'txt','só para cavalo: RB-98 / RB-99')
+    +campo('OPERACAO',v('OPERACAO'),'txt','BITRENS 09 EIXOS - PRODUTO CLARO')
+    +'<div class="dois">'+campo('CHASSI',v('CHASSI'))+campo('RENAVAM',v('RENAVAM'))+'</div>'
+    +'<div class="dois">'+campo('EIXOS',v('EIXOS'))+campo('CAPACIDADE_L',v('CAPACIDADE_L'))+'</div>'
+    +'<div class="dois">'+(x?campo('DATA_ENTRADA',v('DATA_ENTRADA'),'txt','dd/mm/aaaa'):'')+campo('CENTRO_CUSTO',v('CENTRO_CUSTO'))+'</div>'
+    +campo('EMPRESA_AGREGADO',v('EMPRESA_AGREGADO'),'txt','só para agregado')
+    +campo('OBSERVACAO',v('OBSERVACAO'),'area')
+    +'<div class="fld"><label>Motivo da alteração (vai para o histórico)</label><input id="e-motivo" placeholder="ex.: placa conferida no CRLV"></div>'
+    +(x?'<div class="page-sub" style="margin-bottom:8px">Para vender, devolver, baixar ou parar use <b>Mudar status</b>. Trocar o número da frota cria um novo nome na lista do motorista; o histórico antigo continua com o número antigo.</div>':'')
+    +'<div class="msg" id="e-msg"></div><div class="acoes"><button class="btn pri" id="e-salvar" onclick="salvarEdicao('+(x?'\''+esc(x.FROTA)+'\'':'null')+')">💾 Salvar</button><button class="btn" onclick="'+(x?'ficha(\''+esc(x.FROTA)+'\')':'fechar()')+'">Cancelar</button></div>';
+  abrir(h);
+}
+async function salvarEdicao(frota){
+  var x=frota?achar(frota):null, ids=['FROTA','PLACA','TIPO','PROPRIEDADE','STATUS','DATA_ENTRADA','MARCA_MODELO','ANO_FAB','ANO_MOD','CARRETAS_ATRELADAS','OPERACAO','CHASSI','RENAVAM','EIXOS','CAPACIDADE_L','CENTRO_CUSTO','EMPRESA_AGREGADO','OBSERVACAO'];
+  var c={}; ids.forEach(function(i){ var el=document.getElementById('e-'+i); if(el) c[i]=el.value.trim(); });
+  if(x){ Object.keys(c).forEach(function(k){ if(String(x[k]||'')===c[k]) delete c[k]; }); if(!Object.keys(c).length){ ficha(x.FROTA); toast('Nada mudou.'); return; } }
+  await enviar(frota, c, document.getElementById('e-motivo').value.trim(), 'e-msg', 'e-salvar');
+}
+function mudarStatus(frota){
+  var x=achar(frota), sts=(D.status&&D.status.length?D.status:['ATIVO']);
+  var h='<h2><span>Status de '+esc(x.FROTA)+'</span><button onclick="fechar()">✕</button></h2>'
+    +'<div class="fld"><label>Status atual</label><div>'+tagSt(x)+(x.DATA_STATUS?' <span class="page-sub">desde '+esc(x.DATA_STATUS)+'</span>':'')+'</div></div>'
+    +'<div class="fld"><label>Novo status</label><select id="s-st" onchange="prevStatus()">'+sts.map(function(s){ return '<option'+(s===x.STATUS?' selected':'')+'>'+esc(s)+'</option>'; }).join('')+'</select><small id="s-prev"></small></div>'
+    +'<div class="dois"><div class="fld"><label>Data</label><input id="s-data" value="'+new Date().toLocaleDateString('pt-BR')+'"></div><div class="fld"><label>Motivo (obrigatório)</label><input id="s-mot" placeholder="ex.: vendido para Transportadora X"></div></div>'
+    +'<div class="msg" id="s-msg"></div><div class="acoes"><button class="btn pri" id="s-salvar" onclick="salvarStatus(\''+esc(x.FROTA)+'\')">💾 Salvar status</button><button class="btn" onclick="ficha(\''+esc(x.FROTA)+'\')">Cancelar</button></div>';
+  abrir(h); prevStatus();
+}
+function prevStatus(){
+  var s=document.getElementById('s-st').value, r=(D.regras||{})[s]||{}, mods=D.modulos||[];
+  var nao=mods.filter(function(m){ return r[m.chave]===false; }).map(function(m){ return m.nome; });
+  document.getElementById('s-prev').textContent = nao.length? 'Vai sumir de: '+nao.join(', ')+'. O histórico já gravado continua.' : 'Aparece em todos os módulos.';
+}
+async function salvarStatus(frota){
+  var x=achar(frota), s=document.getElementById('s-st').value, mot=document.getElementById('s-mot').value.trim();
+  var m=document.getElementById('s-msg');
+  if(s===x.STATUS){ m.className='msg er'; m.textContent='Escolha um status diferente do atual.'; return; }
+  if(!mot){ m.className='msg er'; m.textContent='Escreva o motivo.'; return; }
+  await enviar(frota, {STATUS:s, DATA_STATUS:document.getElementById('s-data').value.trim(), MOTIVO_STATUS:mot}, mot, 's-msg', 's-salvar');
+}
+async function enviar(frota, campos, motivo, idMsg, idBtn){
+  var m=document.getElementById(idMsg), b=document.getElementById(idBtn);
+  b.disabled=true; b.textContent='⏳ Salvando…'; m.className='msg'; m.textContent='';
+  var r=await api('gf_salvar',{frota_original:frota||'', campos:JSON.stringify(campos), motivo:motivo});
+  b.disabled=false; b.textContent='💾 Salvar';
+  if(!r.ok){ m.className='msg er'; m.textContent=r.msg||'Não foi possível salvar.'; return; }
+  try{ localStorage.removeItem('twm_cad_frota_v1'); }catch(e){}   // os outros módulos leem o cadastro novo na próxima abertura
+  toast(r.msg||'Salvo no cadastro ✓');
+  var alvo=r.frota;
+  carregar(function(){ if(alvo) ficha(alvo); });
+}
+
+// ── custos e próximas áreas ────────────────────────────────────────
+function desenharFuturo(){
+  var c=function(t,txt,falta){ return '<div class="card"><h3>'+t+'</h3><p>'+txt+'</p><p class="mu">'+falta+'</p></div>'; };
+  document.getElementById('corpo').innerHTML='<div class="futuro">'
+    +c('💰 Custos e custo por km','Custo de manutenção, pneus, combustível e fixos por veículo e por conjunto, com custo por km.','Falta: valor em R$ nas O.S. e nas compras, e KM confiável (rastreador). Quem lança os valores ainda está em definição.')
+    +c('⛽ Abastecimento e consumo','Consumo km/L por veículo e motorista, desvio de média, custo de diesel e Arla por km.','Falta: a API do rastreador (KM e telemetria). Os abastecimentos já registrados entram aqui.')
+    +c('🔘 Pneus','CPK por marca e vida, sulco médio da frota, pneus para trocar e vencimento pelo DOT.','Falta: ligar a planilha nova de pneus (TWM_Pneus) aos módulos.')
+    +c('🛒 Compras e orçamentos','Gasto por veículo e fornecedor, comparação de orçamentos externos e aprovação por alçada.','Falta: definir alçadas de aprovação e registrar o valor de cada orçamento.')
+    +c('📁 Documentos e conformidade','CRLV, CIV, CIPP, tacógrafo e AET por veículo, com vencimentos na ficha.','Falta: ligar o índice do módulo Documentação ao cadastro único.')
+    +c('📡 Telemetria e Globus','Excesso de velocidade, ociosidade, frenagens e abertura/encerramento automático de O.S.','Falta: API do rastreador e API do Globus.')
+    +'</div>';
+}
+
+carregar();
+</script>
+</body>
+</html>

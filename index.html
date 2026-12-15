@@ -691,6 +691,7 @@ const MODULOS = [
   {id:'compras',          nome:'Compras',         desc:'Solicitações de compra',              href:'solicitacao_compras.html',   icon:'🛒', bg:'#AF52DE', perm:'solicitacao_compra', wide:true},
   {id:'seguranca',       nome:'Segurança',       desc:'Usuários, senhas e credenciais',      href:'seguranca.html',             icon:'🔐', bg:'#8E8E93', perm:'admin_master'},
   {id:'relatorios',       nome:'Relatórios',      desc:'Análises e relatórios gerenciais',    href:'relatorios.html',            icon:'📊', bg:'#007AFF', perm:'relatorios'},
+  {id:'gestao_frota',     nome:'Gestão de Frota',  desc:'Cadastro único, indicadores e ficha do veículo', href:'gestao_frota.html', icon:'🚛', bg:'#0F766E', perm:'gestao_frota'},
   {id:'painel_executivo', nome:'Painel Executivo', desc:'Indicadores, alertas e automações',  href:'painel_executivo.html',      icon:'📈', bg:'#1D4ED8', perm:'painel_executivo'},
   {id:'assistente_ia',    nome:'Assistente IA',    desc:'Configuração e acessos (só master)', href:'assistente_ia.html',         icon:'IA', iconHtml:'<svg width="40" height="40" viewBox="0 0 56 56" aria-hidden="true" style="display:block"><circle cx="28" cy="28" r="28" fill="#3D63B8"/><text x="28" y="27.5" text-anchor="middle" font-family="Barlow,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="15.5" font-weight="800" letter-spacing=".6" fill="#fff">TWM</text><rect x="16.5" y="32" width="23" height="13" rx="6.5" fill="#D25B5B"/><text x="28" y="41.6" text-anchor="middle" font-family="Barlow,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing=".8" fill="#fff">IA</text></svg>', bg:'#3D63B8', perm:'admin_master'},
 ];
@@ -918,6 +919,7 @@ function renderMods(){
   MODULOS.forEach(function(m){
     if(m.perm==='admin_master' && !getPerm().admin_master) return;   // Segurança: só administrador master (o servidor também confere)
     if(m.perm==='painel_executivo' && !(getPerm().admin_master || getPerm().painel_executivo || getPerm().PAINEL_EXECUTIVO)) return;   // Painel: master ou quem tem PAINEL_EXECUTIVO (o servidor também confere)
+    if(m.perm==='gestao_frota' && !(getPerm().admin_master || getPerm().gestao_frota || getPerm().GESTAO_FROTA)) return;   // Gestão de Frota: master ou quem tem GESTAO_FROTA (o servidor também confere)
     if(!temPerm(m.perm)) return;
     menu.push([m.nome, m.href, m.icon, m.perm]);   // 4º item: a permissão, para o menu lateral conferir de novo ao desenhar
     var cls = 'ios-app-cell' + (m.wide?' wide':'');
