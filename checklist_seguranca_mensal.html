@@ -173,6 +173,7 @@ body.light .app-header{box-shadow:0 1px 8px rgba(0,0,0,.08)}
 </script>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-frota.js"></script>
 </head>
 <body>
 
@@ -463,6 +464,7 @@ const FROTAS_FIXAS = [
 ];
 
 function carregarFrotasSeguranca() {
+  if (window.TWMFrota) TWMFrota.pronto().then(() => { try { renderFrotas((document.getElementById('srchFrota')||{}).value || ''); } catch (e) {} });
   // 1. Cache local — exibe imediatamente
   const cache = lerLocal('twm_frotas_checklist') || [];
   if (cache.length) {
@@ -499,7 +501,9 @@ function renderFrotas(filtro) {
     todasFrotas = FROTAS_FIXAS.map(f => ({f, tipo: f.startsWith('RB') ? 'Carreta' : 'Cavalo'}));
   }
   const f = (filtro||'').toLowerCase();
-  const fil = f ? todasFrotas.filter(v => v.f.toLowerCase().includes(f)) : todasFrotas;
+  // cadastro único da frota: esconde vendidos, devolvidos etc. (sem cadastro, mostra tudo como antes)
+  const base = window.TWMFrota ? TWMFrota.filtrar(todasFrotas, 'SEGURANCAMENSAL', v => v.f) : todasFrotas;
+  const fil = f ? base.filter(v => v.f.toLowerCase().includes(f)) : base;
   const el = document.getElementById('listaFrotas');
   if (!fil.length) {
     el.innerHTML = '<div class="empty">Nenhum resultado.</div>';

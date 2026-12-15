@@ -169,6 +169,7 @@ body.light .app-header{box-shadow:0 1px 8px rgba(0,0,0,.08)}
 </script>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-frota.js"></script>
 </head>
 <body>
 
@@ -604,6 +605,7 @@ function lerLocal(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){re
 
 // ── FROTAS ────────────────────────────────────────────────────
 function carregarFrotas() {
+  if (window.TWMFrota) TWMFrota.pronto().then(() => { try { renderFrotas((document.getElementById('srchFrota')||{}).value || ''); } catch (e) {} });
   // Mostra cache local enquanto busca (UX rápido)
   const cache = lerLocal('twm_frotas_lvt') || [];
   if (cache.length) {
@@ -646,7 +648,9 @@ function filtrarFrotas(val) { renderFrotas(val); }
 function renderFrotas(filtro) {
   if (!todasFrotas.length) todasFrotas = FROTAS_FIXAS.map(f => ({f, tipo:'Cavalo'}));
   const f = (filtro||'').toLowerCase();
-  const fil = f ? todasFrotas.filter(v => v.f.toLowerCase().includes(f)) : todasFrotas;
+  // cadastro único da frota: esconde vendidos, devolvidos etc. (sem cadastro, mostra tudo como antes)
+  const base = window.TWMFrota ? TWMFrota.filtrar(todasFrotas, 'LVT', v => v.f) : todasFrotas;
+  const fil = f ? base.filter(v => v.f.toLowerCase().includes(f)) : base;
   const el = document.getElementById('listaFrotas');
   if (!fil.length) { el.innerHTML = '<div class="empty">Nenhum resultado.</div>'; return; }
   el.innerHTML = fil.map(v => {

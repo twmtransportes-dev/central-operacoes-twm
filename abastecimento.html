@@ -151,6 +151,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
 </style>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-frota.js"></script>
 </head>
 <body>
 
@@ -433,6 +434,25 @@ function carregarFrotas() {
   } else {
     sel.innerHTML = '<option value="">Buscando frotas...</option>';
   }
+  // 1º o cadastro único da frota (só cavalos e caminhões); se não responder, a fonte antiga
+  if (window.TWMFrota) {
+    TWMFrota.pronto().then(function() {
+      var l = null;
+      try { l = TWMFrota.lista('ABASTECIMENTO', {tipos: ['CAVALO', 'CAMINHÃO'], propriedades: ['PRÓPRIO', 'LOCADO']}); } catch (e) { l = null; }
+      if (!l || !l.length) { carregarFrotasAbastAntigo(sel); return; }
+      var frotas = [], vistas = {};
+      l.forEach(function(it) { var f = String(it.frota || '').trim().toUpperCase(); if (f && !vistas[f]) { vistas[f] = 1; frotas.push(f); } });
+      frotas.sort();
+      salvar('twm_frotas_abast', frotas);
+      var antes = sel.value;
+      preencherFrotas(sel, frotas);
+      if (antes && frotas.indexOf(antes) >= 0) sel.value = antes;
+    }, function() { carregarFrotasAbastAntigo(sel); });
+    return;
+  }
+  carregarFrotasAbastAntigo(sel);
+}
+function carregarFrotasAbastAntigo(sel) {
   // Busca do Apps Script — mesma fonte dos pneus
   var xhr = new XMLHttpRequest();
   xhr.timeout = 10000;

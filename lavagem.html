@@ -157,6 +157,7 @@ body.light .app-header{box-shadow:0 1px 8px rgba(0,0,0,.08)}
 </script>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-frota.js"></script>
 </head>
 <body>
 
@@ -443,6 +444,38 @@ function carregarFrotasCSV(){
     var cache=JSON.parse(localStorage.getItem('twm_lav_frotas')||'[]');
     if(cache.length>0){renderAlertas();renderStats(false);renderStats(true);}
   }catch(e){}
+  // 1º o cadastro único da frota; se não responder, a fonte antiga (Apps Script da lavagem)
+  if(window.TWMFrota){
+    TWMFrota.pronto().then(function(){
+      var todas=null;
+      try{
+        var l=TWMFrota.lista('LAVAGEM',{propriedades:['PRÓPRIO','LOCADO']});
+        if(l&&l.length){
+          var cav=[],car=[],vistas={};
+          l.forEach(function(it){
+            var f=String(it.frota||'').trim().toUpperCase(); if(!f||vistas[f])return; vistas[f]=1;
+            (it.tipo==='CARRETA'?car:cav).push({frota:f,tipo:it.tipo==='CARRETA'?'CARRETA':'CAVALO'});
+          });
+          todas=cav.concat(car);
+        }
+      }catch(e){todas=null;}
+      if(!todas||!todas.length){carregarFrotasLavAntigo();return;}
+      aplicarFrotasLav(todas);
+    },function(){carregarFrotasLavAntigo();});
+    return;
+  }
+  carregarFrotasLavAntigo();
+}
+function aplicarFrotasLav(todas){
+  if(todas.length>0){
+    try{localStorage.setItem('twm_lav_frotas',JSON.stringify(todas));}catch(e){}
+    try{if(typeof renderAlertas==='function')renderAlertas();renderStats(false);renderStats(true);}catch(e){}
+    var scr=document.getElementById('scr-frotas');
+    if(scr&&scr.classList.contains('on'))renderFrotas();
+    setSyncBar('✅ '+todas.length+' frotas carregadas','ok');
+  }
+}
+function carregarFrotasLavAntigo(){
   // Busca do Apps Script
   var xhr=new XMLHttpRequest();xhr.timeout=10000;
   xhr.open('GET',SCRIPT_LAV+'?action=getFrota&_='+Date.now(),true);
@@ -460,13 +493,7 @@ function carregarFrotasCSV(){
           var f=(v.f||'').trim().toUpperCase();
           if(f&&!vistas[f]){vistas[f]=1;todas.push({frota:f,tipo:'CARRETA'});}
         });
-        if(todas.length>0){
-          localStorage.setItem('twm_lav_frotas',JSON.stringify(todas));
-          renderAlertas();renderStats(false);renderStats(true);
-          var scr=document.getElementById('scr-frotas');
-          if(scr&&scr.classList.contains('on'))renderFrotas();
-          setSyncBar('✅ '+todas.length+' frotas carregadas','ok');
-        }
+        aplicarFrotasLav(todas);
       }
     }catch(e){setSyncBar('📵 Sem conexão — usando lista salva','');}
   };

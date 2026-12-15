@@ -1946,7 +1946,7 @@ var _frStatus = {};
 function gerarRelFrota() {
   // Carrega cadastro completo da frota (cavalos + carretas)
   var xhrF = new XMLHttpRequest(); xhrF.timeout = 15000;
-  xhrF.open('GET', SCRIPT_CL+'?action=getFrotasChecklist&_='+Date.now(), true);
+  xhrF.open('GET', SCRIPT_CL+'?action=getFrotasChecklist&modulo=RELATORIOS&_='+Date.now(), true);
   xhrF.onload = function(){
     try {
       var res = JSON.parse(xhrF.responseText);

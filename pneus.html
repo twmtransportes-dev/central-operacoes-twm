@@ -110,6 +110,7 @@ body.light .app-header{box-shadow:0 1px 8px rgba(0,0,0,.08)}
 </script>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-frota.js"></script>
 </head>
 <body>
 
@@ -306,6 +307,9 @@ function mapCar(v) {
 
 function carregarFrota() {
   setSyncBar('⏳ Sincronizando...');
+  if (window.TWMFrota) TWMFrota.pronto().then(() => {
+    try { if (CAV.length) renderLista(CAV, 'lC', ''); if (CAR.length) renderLista(CAR, 'lR', ''); } catch (e) {}
+  });
 
   // Tenta getCavalos — se falhar usa getFrota como fallback
   fetch(SCRIPT_URL + '?action=getCavalos')
@@ -388,6 +392,8 @@ function showTab(t) {
 
 // ── LISTA ─────────────────────────────────────────────────────
 function renderLista(items, elId, filtro) {
+  // cadastro único da frota: esconde vendidos, devolvidos etc. (sem cadastro, mostra tudo como antes)
+  if (window.TWMFrota) items = TWMFrota.filtrar(items, 'PNEUS', v => v.f);
   const f = (filtro || '').toLowerCase();
   const fil = f ? items.filter(v => v.f.toLowerCase().includes(f)) : items;
   const el = document.getElementById(elId);

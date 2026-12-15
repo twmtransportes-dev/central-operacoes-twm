@@ -939,7 +939,7 @@ function aplicarMapeamentoFrota(frotas) {
   });
 }
 function carregarMapeamentoFrota() {
-  return fetch(SCRIPT_BASE + '?action=getFrotasChecklist&_=' + Date.now())
+  return fetch(SCRIPT_BASE + '?action=getFrotasChecklist&modulo=STATUSLOGISTICO&_=' + Date.now())
     .then(function(r){ return r.json(); })
     .then(function(res) {
       if (res && res.ok && Array.isArray(res.frotas)) {
