@@ -95,6 +95,35 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
 .msg.er{display:block;background:rgba(239,68,68,.12);color:var(--red)}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;z-index:400;display:none}
 .leg{display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--mu);margin:-4px 0 12px}
+
+
+</style>
+<style data-twm-cor="manter">
+/* ── Resumo (igual à aba Resumo da planilha) ── */
+.rs-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.rs-bar input{flex:1;min-width:160px;padding:9px 11px;border:1.5px solid var(--brd2);border-radius:10px;background:var(--bg2);color:var(--tx);font-family:'Barlow',sans-serif;font-size:14px;outline:none}
+.seg{display:inline-flex;border:1.5px solid var(--brd2);border-radius:10px;overflow:hidden}
+.seg button{border:none;background:var(--bg2);color:var(--mu);font-weight:700;font-size:12.5px;padding:8px 11px;cursor:pointer;font-family:'Barlow',sans-serif}
+.seg button.on{background:var(--blue);color:#fff}
+.rsw{overflow:auto;max-height:calc(100vh - 230px);background:#fff;border:1px solid #c9ced8;border-radius:8px}
+table.rs{border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-size:12.5px;color:#111;background:#fff}
+.rs th{background:#1F3A5F;color:#fff;font-weight:700;font-size:11px;text-transform:uppercase;padding:7px 6px;border:1px solid #9aa6b8;text-align:center;line-height:1.2;position:sticky;top:0;z-index:2;min-width:84px}
+.rs th.tt{background:#14273F;font-size:12px;letter-spacing:.5px}
+.rs td{border:1px solid #d3d8e0;padding:5px 7px;text-align:right;white-space:nowrap}
+.rs td.c{text-align:center}.rs td.l{text-align:left}
+.rs td.fr{position:sticky;left:0;background:#fff;font-weight:700;text-align:left;z-index:1;cursor:pointer;color:#1F3A5F}
+.rs th.fr{left:0;z-index:3}
+.rs tr:nth-child(even) td{background:#f6f8fb}
+.rs tr:nth-child(even) td.fr{background:#f6f8fb}
+.rs tr:hover td{background:#eaf1ff}
+.rs td.vm{background:#F33F31 !important;color:#fff;font-weight:700}
+.rs td.am{background:#FFE14D !important;color:#111;font-weight:700}
+.rs td.al{background:#F33F31 !important;color:#fff;font-weight:800;text-align:center}
+.rs td.it{color:#B42318;font-weight:700;text-align:left}
+.rs td.sem{color:#9aa1ad;text-align:center}
+.rs tr.grp td{background:#DCE3EE !important;color:#1F3A5F;font-weight:800;text-align:left;letter-spacing:.5px;position:sticky;left:0}
+.rs-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin:0 0 8px}
+.rs-leg i{display:inline-block;width:14px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 </style>
 <script src="twm-config.js"></script>
 <link rel="stylesheet" href="twm-visual.css">
@@ -114,7 +143,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
     </div>
   </div>
   <div class="abas" id="abas" style="display:none">
-    <button class="aba on" data-a="alertas" onclick="aba('alertas')">⚠️ Alertas</button>
+    <button class="aba on" data-a="resumo" onclick="aba('resumo')">📋 Resumo</button>
+    <button class="aba" data-a="alertas" onclick="aba('alertas')">⚠️ Alertas</button>
     <button class="aba" data-a="veiculos" onclick="aba('veiculos')">🚛 Prazos por veículo</button>
     <button class="aba" data-a="historico" onclick="aba('historico')">📜 Histórico</button>
   </div>
@@ -125,7 +155,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
 <script>
 // Script "Check list frota" (arquivo Preventivas). Pode ser trocado em twm-config.js (TWM_CHECKLIST_URL).
 var PV_URL = String(window.TWM_CHECKLIST_URL || 'https://script.google.com/macros/s/AKfycbwAGLjEDNVAJk9nGujpVd6hTl3QY9Ss9Wl0Sm14TqCHBhdAFEPglhcXSzoN7ktSQjoa/exec');
-var D=null, ABA='alertas', F={q:'', st:'', grupo:''}, FH={q:''};
+var D=null, ABA='resumo', F={q:'', st:'', grupo:''}, FH={q:''}, RS={q:'', modo:'falta'};
 var ST_NOME={vencido:'Vencido', trocar:'Trocar já', proximo:'Próximo', ok:'Em dia', sem_km:'Sem KM', sem_registro:'Sem registro'};
 var CURTO={OLEO_MOTOR:'Óleo motor',FILTROS:'Filtros',RETARDER:'Retarder',CAIXA:'Caixa',DIFERENCIAL:'Diferencial',RADIADOR:'Radiador',PREVENTIVA:'Revisão'};
 
@@ -160,7 +190,62 @@ async function carregar(depois){
   if(typeof depois==='function') depois();
 }
 function aba(a){ ABA=a; document.querySelectorAll('.aba').forEach(function(x){ x.classList.toggle('on',x.dataset.a===a); }); desenhar(); window.scrollTo(0,0); }
-function desenhar(){ if(!D) return; if(ABA==='veiculos') desenharVeiculos(); else if(ABA==='historico') desenharHist(); else desenharAlertas(); }
+function desenhar(){ if(!D) return; if(ABA==='resumo') desenharResumo(); else if(ABA==='veiculos') desenharVeiculos(); else if(ABA==='historico') desenharHist(); else desenharAlertas(); }
+
+// ── Resumo: mesma cara da aba Resumo da planilha antiga ─────────────
+// vermelho: faltam menos de 800 km (ou vencido) · amarelo: 800 a 2.000 km · ITENS: o que está a 2.000 km ou menos
+function desenharResumo(){
+  document.getElementById('corpo').innerHTML='<div class="rs-bar"><input placeholder="🔎 Buscar veículo ou placa…" value="'+esc(RS.q)+'" oninput="RS.q=this.value;tabResumo()">'
+    +'<span class="seg"><button id="rs-f" class="'+(RS.modo==='falta'?'on':'')+'" onclick="RS.modo=\'falta\';desenharResumo()">KM que falta</button><button id="rs-e" class="'+(RS.modo==='em'?'on':'')+'" onclick="RS.modo=\'em\';desenharResumo()">Troca em (KM)</button></span>'
+    +'<button class="btn pe" onclick="baixarResumo()">⬇ Excel</button></div>'
+    +'<div class="rs-leg" data-twm-cor="manter"><span><i style="background:#F33F31"></i>faltam menos de '+km(vermelhoKm())+' km ou vencido</span><span><i style="background:#FFE14D"></i>'+km(vermelhoKm())+' a '+km(D.config.ATENCAO_KM)+' km</span><span>ITENS = o que está a '+km(D.config.ATENCAO_KM)+' km ou menos</span><span id="rs-n"></span></div>'
+    +'<div class="rsw" data-twm-cor="manter"><table class="rs" id="rs"></table></div>';
+  tabResumo();
+}
+function vermelhoKm(){ return (D.config&&D.config.VERMELHO_KM)||800; }
+var RS_COLS=[['OLEO_MOTOR','Troca de óleo'],['FILTROS','Troca de filtros'],['CAIXA','Troca óleo de caixa'],['DIFERENCIAL','Troca óleo de diferencial'],['RADIADOR','Troca do fluido do radiador'],['RETARDER','Troca óleo retarder'],['PREVENTIVA','Preventiva']];
+var RS_ITEM={OLEO_MOTOR:'OLEO',FILTROS:'FILTROS',CAIXA:'CAIXA',DIFERENCIAL:'DIFERENCIAL',RETARDER:'RETARDER',RADIADOR:'RADIADOR',PREVENTIVA:'PREVENTIVA'};
+function rsLinha(v){
+  var it=function(c){ return v.itens.find(function(i){ return i.cod===c; }); };
+  var itens=v.itens.filter(function(i){ return i.alerta!==false && i.falta!==null && i.falta<=D.config.ATENCAO_KM; }).map(function(i){ return RS_ITEM[i.cod]||i.cod; });
+  return {v:v, it:it, itens:itens, alerta6:!!(v.revisao&&v.revisao.alerta)};
+}
+function tabResumo(){
+  var q=norm(RS.q), vm=vermelhoKm(), at=D.config.ATENCAO_KM, n=0, grupoAnt=null;
+  var nomeGrp={'PRÓPRIA':'TWM','AGREGADO':'AGREGADOS (VIASEG)','APOIO':'CARROS'};
+  var head='<tr><th class="fr">Veículo</th><th>KM atual</th>'+RS_COLS.map(function(c){ return '<th>'+c[1]+(RS.modo==='em'?' em':'')+'</th>'; }).join('')+'<th style="min-width:150px">Itens</th><th>Alerta de 6 meses da última preventiva</th><th>Data da última revisão</th></tr>';
+  var linhas=(D.veiculos||[]).filter(function(v){ return v.ativo && (!q || norm(v.frota+' '+v.placa).indexOf(q)>=0); }).map(function(v){
+    var L=rsLinha(v); n++;
+    var g=String(v.grupo||'').toUpperCase(), sep='';
+    if(g!==grupoAnt){ grupoAnt=g; sep='<tr class="grp"><td colspan="'+(RS_COLS.length+5)+'">'+esc(nomeGrp[g]||g||'—')+'</td></tr>'; }
+    var cel=RS_COLS.map(function(c){
+      var x=L.it(c[0]);
+      if(!x) return '<td></td>';
+      if(x.status==='sem_registro'||x.falta===null&&RS.modo==='falta') return '<td class="sem" title="sem registro da última troca">—</td>';
+      var cls=x.falta===null?'':(x.falta<vm?'vm':(x.falta<=at?'am':''));
+      var val=RS.modo==='em'?km(x.proxima):(x.falta===null?'—':km(x.falta));
+      return '<td class="'+cls+'" title="'+esc(x.nome)+': troca em '+km(x.proxima)+' km">'+val+'</td>';
+    }).join('');
+    return sep+'<tr><td class="fr" onclick="ficha(\''+esc(v.frota)+'\')">'+esc(v.frota)+'</td><td>'+km(v.km&&v.km.valor)+'</td>'+cel
+      +'<td class="it">'+esc(L.itens.join(', '))+'</td>'
+      +(L.alerta6?'<td class="al">ALERTA</td>':'<td></td>')
+      +'<td class="c">'+esc(v.revisao&&v.revisao.data||'')+'</td></tr>';
+  }).join('');
+  document.getElementById('rs').innerHTML='<tr><th class="tt" colspan="'+(RS_COLS.length+5)+'" style="text-align:left">Controle de troca de óleo e filtros e preventiva — '+(RS.modo==='em'?'KM da próxima troca':'KM que falta para a troca')+'</th></tr>'+head+linhas;
+  document.getElementById('rs-n').textContent=n+' veículos';
+  // cabeçalho em duas linhas: a 2ª fica presa logo abaixo da 1ª
+  var t=document.getElementById('rs'), h1=t.rows[0]?t.rows[0].offsetHeight:0;
+  if(t.rows[1]) [].forEach.call(t.rows[1].cells,function(th){ th.style.top=h1+'px'; });
+}
+function baixarResumo(){
+  var vm=vermelhoKm(), linhas=[['Veículo','Placa','KM atual'].concat(RS_COLS.map(function(c){ return c[1]+' (falta)'; })).concat(RS_COLS.map(function(c){ return c[1]+' (em)'; })).concat(['Itens','Alerta 6 meses','Data da última revisão'])];
+  (D.veiculos||[]).filter(function(v){ return v.ativo; }).forEach(function(v){
+    var L=rsLinha(v);
+    linhas.push([v.frota,v.placa,v.km?v.km.valor:''].concat(RS_COLS.map(function(c){ var x=L.it(c[0]); return x&&x.falta!==null?x.falta:''; })).concat(RS_COLS.map(function(c){ var x=L.it(c[0]); return x&&x.proxima!==null?x.proxima:''; })).concat([L.itens.join(', '),L.alerta6?'ALERTA':'',v.revisao&&v.revisao.data||'']));
+  });
+  var csv='﻿'+linhas.map(function(r){ return r.map(function(c){ c=String(c===null||c===undefined?'':c); return /[;"\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c; }).join(';'); }).join('\r\n');
+  var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download='Resumo_preventivas_'+hojeBR().replace(/\//g,'-')+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ a.remove(); },500);
+}
 
 // ── alertas ────────────────────────────────────────────────────────
 function kpi(rot,val,sub,cls,acao){ return '<div class="kpi '+cls+'" onclick="'+acao+'"><small>'+rot+'</small><b>'+val+'</b><i>'+sub+'</i></div>'; }
