@@ -124,6 +124,28 @@ table.rs{border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-si
 .rs tr.grp td{background:#DCE3EE !important;color:#1F3A5F;font-weight:800;text-align:left;letter-spacing:.5px;position:sticky;left:0}
 .rs-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin:0 0 8px}
 .rs-leg i{display:inline-block;width:14px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+
+/* ── Quadro de avisos no topo (direto ao ponto) ── */
+.av{border-radius:14px;border:1px solid #e3e6ec;background:#fff;margin-bottom:12px;overflow:hidden;font-family:'Barlow',sans-serif}
+.av-top{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;flex-wrap:wrap}
+.av-top b{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#1F3A5F}
+.av-top .pl{font-size:12px;font-weight:800;padding:3px 9px;border-radius:20px;color:#fff}
+.av-top .seta{margin-left:auto;color:#8a93a3;font-size:13px;font-weight:700}
+.av-g{border-top:1px solid #eef0f4;padding:8px 12px 10px}
+.av-g h5{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.av-l{display:flex;align-items:baseline;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13.5px;color:#1d2433;line-height:1.35}
+.av-l:hover{background:#f3f5f9}
+.av-l .fr{font-weight:800;min-width:66px;color:#111}
+.av-l .o{flex:1}
+.av-l .k{font-weight:800;white-space:nowrap}
+.av-mais{font-size:12px;font-weight:700;color:#3D63B8;cursor:pointer;padding:4px 8px;display:inline-block}
+.c-v{color:#D92D20}.b-v{background:#D92D20}
+.c-t{color:#E8590C}.b-t{background:#E8590C}
+.c-r{color:#B7791F}.b-r{background:#D69E2E}
+.av-ok{padding:10px 12px;font-size:13.5px;color:#0f7a4f;font-weight:700}
+html.twm-escuro .av{background:#1C2331;border-color:#2A3344}
+html.twm-escuro .av-l{color:#DDE3EC}html.twm-escuro .av-l .fr{color:#fff}html.twm-escuro .av-l:hover{background:#212A3B}
+html.twm-escuro .av-g{border-color:#2A3344}html.twm-escuro .av-top b{color:#C7D5F3}
 </style>
 <script src="twm-config.js"></script>
 <link rel="stylesheet" href="twm-visual.css">
@@ -142,6 +164,7 @@ table.rs{border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-si
       <button class="btn pri" id="b-lancar" style="display:none" onclick="lancar('')">＋ Lançar troca</button>
     </div>
   </div>
+  <div id="avisos" data-twm-cor="manter"></div>
   <div class="abas" id="abas" style="display:none">
     <button class="aba on" data-a="resumo" onclick="aba('resumo')">📋 Resumo</button>
     <button class="aba" data-a="alertas" onclick="aba('alertas')">⚠️ Alertas</button>
@@ -186,8 +209,55 @@ async function carregar(depois){
   try{ localStorage.setItem('twm_pv_contagem', JSON.stringify({ts:Date.now(), c:r.contagem})); }catch(e){}
   document.getElementById('abas').style.display=''; document.getElementById('b-lancar').style.display='';
   document.getElementById('sub').textContent=(r.veiculos||[]).length+' veículos no plano · calculado em '+(r.gerado_txt||'');
+  desenharAvisos();
   desenhar();
   if(typeof depois==='function') depois();
+}
+
+// ── Quadro de avisos: uma linha por caminhão, dizendo o que fazer ──
+var AV_ABERTO=(function(){ try{ return localStorage.getItem('twm_pv_avisos')!=='fechado'; }catch(e){ return true; } })(), AV_MAIS={};
+var NOME_AV={OLEO_MOTOR:'óleo do motor',FILTROS:'filtros',RETARDER:'óleo do retarder',CAIXA:'óleo da caixa',DIFERENCIAL:'óleo do diferencial',RADIADOR:'fluido do radiador',PREVENTIVA:'revisão preventiva'};
+function juntar(l){ return l.length<2?l.join(''):l.slice(0,-1).join(', ')+' e '+l[l.length-1]; }
+// "Trocar filtros e óleo do diferencial e fazer revisão preventiva"
+function frase(lista, verbo, soRevisao, maisRevisao){
+  var temRev=lista.some(function(i){ return i.cod==='PREVENTIVA'; });
+  var trocas=lista.filter(function(i){ return i.cod!=='PREVENTIVA'; }).map(function(i){ return NOME_AV[i.cod]||i.nome.toLowerCase(); });
+  if(!trocas.length) return soRevisao;
+  return verbo+juntar(trocas)+(temRev?maisRevisao:'');
+}
+function montarAvisos(){
+  var g={v:[],t:[],r:[]};
+  (D.veiculos||[]).filter(function(v){ return v.ativo; }).forEach(function(v){
+    var its=v.itens.filter(function(i){ return i.alerta!==false && i.falta!==null; });
+    var venc=its.filter(function(i){ return i.status==='vencido'; }).sort(function(a,b){ return a.falta-b.falta; });
+    var troc=its.filter(function(i){ return i.status==='trocar'; }).sort(function(a,b){ return a.falta-b.falta; });
+    if(venc.length) g.v.push({fr:v.frota, o:frase(venc,'Trocar ','Fazer revisão preventiva','; fazer revisão preventiva'), k:'venceu há '+km(-venc[0].falta)+' km', ord:venc[0].falta});
+    if(troc.length) g.t.push({fr:v.frota, o:frase(troc,'Programar troca de ','Programar revisão preventiva','; programar revisão preventiva'), k:'faltam '+km(troc[0].falta)+' km', ord:troc[0].falta});
+    if(v.revisao&&v.revisao.alerta) g.r.push({fr:v.frota, o:'Fazer revisão preventiva — última em '+v.revisao.data, k:v.revisao.dias+' dias', ord:-v.revisao.dias});
+    [v.garantia,v.contrato].forEach(function(x,ix){ if(x&&x.vigente&&x.vencendo) g.r.push({fr:v.frota, o:(ix?'Contrato de manutenção':'Garantia')+' acaba'+(x.ate?' em '+x.ate:'')+(x.km?' ou '+km(x.km)+' km':''), k:x.dias!==null&&x.dias!==undefined?'faltam '+x.dias+' dias':(x.km_rest!==null?'faltam '+km(x.km_rest)+' km':''), ord:(x.dias!==null&&x.dias!==undefined?x.dias:0)}); });
+  });
+  g.v.sort(function(a,b){ return a.ord-b.ord; }); g.t.sort(function(a,b){ return a.ord-b.ord; }); g.r.sort(function(a,b){ return a.ord-b.ord; });
+  return g;
+}
+function desenharAvisos(){
+  var el=document.getElementById('avisos'); if(!el||!D) return;
+  var g=montarAvisos(), tot=g.v.length+g.t.length+g.r.length;
+  var pl=function(n,c,t){ return n?'<span class="pl '+c+'">'+n+' '+t+'</span>':''; };
+  var h='<div class="av"><div class="av-top" onclick="AV_ABERTO=!AV_ABERTO;try{localStorage.setItem(\'twm_pv_avisos\',AV_ABERTO?\'aberto\':\'fechado\')}catch(e){};desenharAvisos()"><b>⚠️ Avisos</b>'
+    +(tot?pl(g.v.length,'b-v','vencidos')+pl(g.t.length,'b-t','trocar já')+pl(g.r.length,'b-r','revisão / garantia'):'')
+    +'<span class="seta">'+(AV_ABERTO?'esconder ▲':'mostrar ▼')+'</span></div>';
+  if(AV_ABERTO){
+    if(!tot) h+='<div class="av-ok">✓ Nenhuma troca vencida ou para fazer agora.</div>';
+    var grupo=function(chave,lista,tit,cls){
+      if(!lista.length) return '';
+      var lim=AV_MAIS[chave]?lista.length:5;
+      return '<div class="av-g"><h5 class="'+cls+'">'+tit+' ('+lista.length+')</h5>'
+        +lista.slice(0,lim).map(function(a){ return '<div class="av-l" onclick="ficha(\''+esc(a.fr)+'\')"><span class="fr">'+esc(a.fr)+'</span><span class="o">'+esc(a.o)+'</span><span class="k '+cls+'">'+esc(a.k)+'</span></div>'; }).join('')
+        +(lista.length>5?'<span class="av-mais" onclick="AV_MAIS[\''+chave+'\']=!AV_MAIS[\''+chave+'\'];desenharAvisos()">'+(AV_MAIS[chave]?'mostrar menos':'ver todos os '+lista.length)+'</span>':'')+'</div>';
+    };
+    h+=grupo('v',g.v,'🔴 Vencidos — trocar agora','c-v')+grupo('t',g.t,'🟠 Trocar já — faltam até '+km(D.config.ATENCAO_KM)+' km','c-t')+grupo('r',g.r,'🟡 Revisão e garantia','c-r');
+  }
+  el.innerHTML=h+'</div>';
 }
 function aba(a){ ABA=a; document.querySelectorAll('.aba').forEach(function(x){ x.classList.toggle('on',x.dataset.a===a); }); desenhar(); window.scrollTo(0,0); }
 function desenhar(){ if(!D) return; if(ABA==='resumo') desenharResumo(); else if(ABA==='veiculos') desenharVeiculos(); else if(ABA==='historico') desenharHist(); else desenharAlertas(); }
