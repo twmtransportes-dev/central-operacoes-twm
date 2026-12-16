@@ -219,6 +219,12 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxk-AcvGyjjDqNGeCcti
 // SUBSTITUA pela URL real depois de implantar AppsScript_Numeracao_Pneus.js
 const NUMERACAO_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwyBsGRJdF-1P1BHhJLUxIZnl_7UgvXQOWufmK6rvRSn52MI9Y5aLIYxsFGQyDKUKP7/exec';
 
+// Planilha nova TWM_Pneus (script "Check list frota", arquivo PneusTWM).
+// Se ele ainda não estiver instalado, o módulo continua na planilha antiga como antes.
+const PN_URL = String(window.TWM_CHECKLIST_URL || 'https://script.google.com/macros/s/AKfycbwAGLjEDNVAJk9nGujpVd6hTl3QY9Ss9Wl0Sm14TqCHBhdAFEPglhcXSzoN7ktSQjoa/exec');
+let PN_ATIVO = false;   // true = lendo e gravando na TWM_Pneus
+const PN_FILA = 'twm_pn_fila';   // trocas feitas sem internet, enviadas quando voltar
+
 // ── ESTADO ────────────────────────────────────────────────────
 let CAV = [], CAR = [];
 let statusTroca = ''; // status do pneu retirado
@@ -292,7 +298,7 @@ function mapCav(v) {
     f: v.f, tipo: 'cavalo',
     has_di2: v.has_di2 || Object.keys(v.t||{}).some(k => k==='DI2-E'||k==='DI2-D'),
     has_tr2: v.has_tr2 || Object.keys(v.t||{}).some(k => k.indexOf('TR2')===0),
-    t: v.t || {}, d: v.d || {}
+    t: v.t || {}, d: v.d || {}, s: v.s || {}, vd: v.vd || {}
   };
 }
 
@@ -302,7 +308,7 @@ function mapCar(v) {
     const m = k.match(/^E(\d+)-/);
     if (m && parseInt(m[1]) > maxN) maxN = parseInt(m[1]);
   });
-  return { f: v.f, tipo: 'carreta', n: v.n || maxN, t: v.t || {}, d: v.d || {} };
+  return { f: v.f, tipo: 'carreta', n: v.n || maxN, t: v.t || {}, d: v.d || {}, s: v.s || {}, vd: v.vd || {} };
 }
 
 function carregarFrota() {
@@ -311,6 +317,32 @@ function carregarFrota() {
     try { if (CAV.length) renderLista(CAV, 'lC', ''); if (CAR.length) renderLista(CAR, 'lR', ''); } catch (e) {}
   });
 
+  // 1º a planilha nova (TWM_Pneus); se o script novo não responder, a antiga como antes
+  fetch(PN_URL + '?action=pn_frota&_=' + Date.now())
+    .then(r => r.json())
+    .then(d => {
+      if (!(d && d.ok && d.cavalos && d.cavalos.length)) throw new Error('sem planilha nova');
+      PN_ATIVO = true;
+      CAV = d.cavalos.map(mapCav); CAR = (d.carretas || []).map(mapCar);
+      salvarLocal('twm_frota_cav', CAV); salvarLocal('twm_frota_car', CAR);
+      // a planilha manda: só fica por cima o que ainda está na fila sem internet
+      fogos = {}; (lerLocal(PN_FILA) || []).forEach(q => { (fogos[q.veiculo] = fogos[q.veiculo] || {})[q.posicao_id] = q.fogo_novo; });
+      salvarLocal('twm_pneus_fogos', fogos);
+      tires = {};
+      renderLista(CAV, 'lC', ''); renderLista(CAR, 'lR', '');
+      if (curV) { const v = [...CAV, ...CAR].find(x => x.f === curV.f); if (v) { curV = v; renderDetalhe(); } }
+      const pend = (lerLocal(PN_FILA) || []).length;
+      setSyncBar(pend ? '⏳ ' + pend + ' troca(s) esperando internet' : '✅ Sincronizado', pend ? 0 : 2000);
+      fetch(PN_URL + '?action=pn_historico&_=' + Date.now()).then(r => r.json()).then(h => {
+        if (h && h.ok && h.historico) { historico = h.historico; salvarLocal('twm_pneus_hist', historico.slice(0, 500)); if (curTab === 'h') renderHist(); }
+      }).catch(() => {});
+      enviarFila();
+    })
+    .catch(() => carregarFrotaAntiga());
+}
+
+function carregarFrotaAntiga() {
+  PN_ATIVO = false;
   // Tenta getCavalos — se falhar usa getFrota como fallback
   fetch(SCRIPT_URL + '?action=getCavalos')
     .then(r => r.json())
@@ -448,7 +480,7 @@ function renderHist() {
         <span class="hr-novo">${h.fogo_novo||''}</span>
         ${sulcoHtml}
       </div>
-      <div class="hr-meta">${h.data||''} · ${h.borracheiro||''}</div>
+      <div class="hr-meta">${h.data||''}${h.borracheiro ? ' · ' + h.borracheiro : ''}${h.destino_antigo ? ' · saiu para ' + h.destino_antigo : ''}${h.vida ? ' · ' + h.vida : ''}${h.data_errada ? ' · ⚠ data errada na planilha' : ''}</div>
     </div>`;
   }).join('');
 }
@@ -485,6 +517,7 @@ function buildCavPos(v) {
     p.push({id:'TR2-DI', name:'2a Tração Dir. Interno', grp:'Tração 2'});
     p.push({id:'TR2-DE', name:'2a Tração Dir. Externo', grp:'Tração 2'});
   }
+  if (v.t && v.t['EST'] !== undefined) p.push({id:'EST', name:'Estepe', grp:'Estepe'});
   return p;
 }
 
@@ -522,7 +555,7 @@ function getDatas(f) {
     const v = all.find(x => x.f === f);
     const dp = (v && v.d) ? v.d : {};
     const dl = lerLocal('twm_datas_' + f) || {};
-    const m = {...dp, ...dl};
+    const m = PN_ATIVO ? {...dl, ...dp} : {...dp, ...dl};   // planilha nova: o que está nela vale
     Object.keys(m).forEach(k => {
       if (!m[k]) { m[k] = ''; return; }
       if (/^\d{2}\/\d{2}\/\d{4}/.test(String(m[k]))) return;
@@ -560,14 +593,15 @@ function renderDetalhe() {
     grps[g].forEach(p => {
       const fire = trs[p.id] || '';
       const sel = curP === p.id;
-      const sulcoVal = lerLocal(v.f + '_' + p.id + '_sulco') || '';
+      const sulcoVal = (PN_ATIVO && v.s && v.s[p.id] !== undefined) ? v.s[p.id] : (lerLocal(v.f + '_' + p.id + '_sulco') || '');
+      const vidaVal = (v.vd && v.vd[p.id]) ? v.vd[p.id] : '';
       const sulcoHtml = sulcoVal ? `<div class="${sulcoCor(sulcoVal)}">🔵 ${sulcoVal}mm</div>` : '';
       const dataVal = datas[p.id] || '';
       const dataHtml = dataVal ? `<div class="data-mont">📅 Montado em ${dataVal}</div>` : '';
       html += `<div class="ti${sel?' sel':''}" onclick="selP('${p.id}')">
         <div>
           <div class="tn">${p.name}</div>
-          <div class="tc">${p.id}</div>
+          <div class="tc">${p.id}${vidaVal ? ' · ' + vidaVal : ''}</div>
           ${sulcoHtml}${dataHtml}
         </div>
         <div style="display:flex;align-items:center">
@@ -678,7 +712,22 @@ function sugerirVidaPorFogo(fogo) {
       return;
     }
 
-    // 2) Sem histórico local — consulta a planilha de Numeração
+    // 2) Sem histórico local — consulta a planilha (nova: TWM_Pneus; antiga: Numeração)
+    if (PN_ATIVO && navigator.onLine) {
+      fetch(PN_URL + '?action=pn_fogo&fogo=' + encodeURIComponent(fogo))
+        .then(r => r.json())
+        .then(d => {
+          if (!document.getElementById('modalOverlay').classList.contains('open')) return;   // já salvou ou fechou
+          if (document.getElementById('mN').value.trim() !== fogo || !d.ok || !d.encontrado) return;
+          if (d.proximaVida) aplicarSugestaoVida(d.proximaVida, false);
+          const av = [];
+          if (d.montado_em) av.push('está montado em ' + d.montado_em + ' (vai sair de lá)');
+          if (/^VENCIDO/.test(d.alerta_dot || '')) av.push('DOT ' + d.dot + ' VENCIDO (mais de 5 anos)');
+          if (d.status_fora && d.status_fora !== 'ESTOQUE') av.push('está como ' + d.status_fora);
+          if (av.length) setTimeout(() => showToast('⚠ Fogo ' + fogo + ' ' + av.join(' · ')), 1200);
+        }).catch(() => {});
+      return;
+    }
     if (!NUMERACAO_SCRIPT_URL || !navigator.onLine) return;
     fetch(NUMERACAO_SCRIPT_URL + '?action=getHistoricoFogo&fogo=' + encodeURIComponent(fogo))
       .then(r => r.json())
@@ -746,6 +795,58 @@ document.getElementById('modalOverlay').addEventListener('click', function(e) {
   }
 });
 
+// ── PLANILHA NOVA: envio da troca, fila sem internet ─────────────
+function desfazerLocal(q) {
+  // servidor recusou: volta o que foi mostrado na tela
+  if (fogos[q.veiculo]) { delete fogos[q.veiculo][q.posicao_id]; salvarLocal('twm_pneus_fogos', fogos); }
+  if (tires[q.veiculo]) tires[q.veiculo][q.posicao_id] = q.fogo_antigo || '';
+  historico = historico.filter(h => !(h.veiculo === q.veiculo && h.posicao_id === q.posicao_id && h.fogo_novo === q.fogo_novo && h.data === q.data));
+  salvarLocal('twm_pneus_hist', historico.slice(0, 500));
+  if (curV && curV.f === q.veiculo) renderDetalhe();
+}
+function enviarTroca(q, primeira) {
+  const fila = (lerLocal(PN_FILA) || []).filter(x => x.ts !== q.ts);
+  if (!navigator.onLine) {
+    fila.push(q); salvarLocal(PN_FILA, fila);
+    if (primeira) showToast('📵 Sem internet: a troca fica guardada e vai sozinha quando voltar');
+    setSyncBar('⏳ ' + fila.length + ' troca(s) esperando internet');
+    return Promise.resolve(false);
+  }
+  const params = new URLSearchParams(Object.assign({ action: 'pn_salvarTroca' }, q));
+  params.delete('ts');
+  return fetch(PN_URL + '?' + params.toString())
+    .then(r => r.json())
+    .then(d => {
+      const resto = (lerLocal(PN_FILA) || []).filter(x => x.ts !== q.ts); salvarLocal(PN_FILA, resto);
+      if (!d || !d.ok) {
+        desfazerLocal(q);
+        clearTimeout(_sugestaoVidaTimer);
+        showToast('❌ Troca NÃO gravada: ' + ((d && d.msg) || 'erro no servidor'));
+        setSyncBar('❌ Troca de ' + q.veiculo + ' ' + q.posicao_id + ' não gravada: ' + ((d && d.msg) || 'erro no servidor'), 10000);
+        return false;
+      }
+      showToast('✅ Troca gravada' + (d.fogo_saiu ? ' · fogo ' + d.fogo_saiu + ' → ' + d.destino : '') + ((d.avisos || []).length ? ' · ⚠ ' + d.avisos.join(' · ') : ''));
+      if (!resto.length) carregarFrota();
+      return true;
+    })
+    .catch(() => {
+      const f2 = (lerLocal(PN_FILA) || []).filter(x => x.ts !== q.ts); f2.push(q); salvarLocal(PN_FILA, f2);
+      if (primeira) showToast('📵 Sem conexão: a troca fica guardada e vai sozinha quando voltar');
+      setSyncBar('⏳ ' + f2.length + ' troca(s) esperando internet');
+      return false;
+    });
+}
+let _enviandoFila = false;
+async function enviarFila() {
+  if (_enviandoFila || !PN_ATIVO || !navigator.onLine) return;
+  const fila = lerLocal(PN_FILA) || []; if (!fila.length) return;
+  _enviandoFila = true;
+  for (const q of fila.sort((a, b) => a.ts - b.ts)) { await enviarTroca(q, false); }
+  _enviandoFila = false;
+  if (!(lerLocal(PN_FILA) || []).length) carregarFrota();
+}
+window.addEventListener('online', () => setTimeout(enviarFila, 1500));
+
 // ── SALVAR TROCA ──────────────────────────────────────────────
 function salvarTroca() {
   const nf      = document.getElementById('mN').value.trim().toUpperCase();
@@ -784,10 +885,22 @@ function salvarTroca() {
   const dl = lerLocal('twm_datas_' + curV.f) || {};
   dl[curP] = dataMont;
   salvarLocal('twm_datas_' + curV.f, dl);
-  historico.unshift({...registro});
+  historico.unshift({...registro, posicao_id: curP});
   salvarLocal('twm_pneus_fogos', fogos);
   salvarLocal('twm_pneus_hist', historico.slice(0, 500));
 
+  // Planilha nova: grava com resposta do servidor (sem internet, fica na fila e vai depois)
+  if (PN_ATIVO) {
+    clearTimeout(_sugestaoVidaTimer);
+    const u = lerLocal('twm_user_cache') || {};
+    const q = { veiculo: curV.f, posicao_id: curP, posicao_nome: pos.name, fogo_antigo: fogoAntigo, fogo_novo: nf,
+      sulco: sulco || '', borracheiro: who, data, km_entrada: kmEntra || '', vida: vidaTroca || '', status_pneu_retirado: statusTroca,
+      email: u.email || '', token: u.sessionToken || '', ts: Date.now() };
+    history.back();
+    setTimeout(() => { closeModal(); renderDetalhe(); }, 50);
+    enviarTroca(q, true);
+    return;
+  }
   // Envia ao servidor via GET
   if (navigator.onLine) {
     const params = new URLSearchParams({
