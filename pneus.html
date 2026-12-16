@@ -219,9 +219,18 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxk-AcvGyjjDqNGeCcti
 // SUBSTITUA pela URL real depois de implantar AppsScript_Numeracao_Pneus.js
 const NUMERACAO_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwyBsGRJdF-1P1BHhJLUxIZnl_7UgvXQOWufmK6rvRSn52MI9Y5aLIYxsFGQyDKUKP7/exec';
 
-// Planilha nova TWM_Pneus (script "Check list frota", arquivo PneusTWM).
-// Se ele ainda não estiver instalado, o módulo continua na planilha antiga como antes.
-const PN_URL = String(window.TWM_CHECKLIST_URL || 'https://script.google.com/macros/s/AKfycbwAGLjEDNVAJk9nGujpVd6hTl3QY9Ss9Wl0Sm14TqCHBhdAFEPglhcXSzoN7ktSQjoa/exec');
+// Planilha nova TWM_Pneus: fica no script do Pneus (mesmo endereço de sempre).
+// Enquanto o script do Pneus não estiver atualizado, usa o do Check List (arquivo PneusTWM);
+// se nenhum responder, o módulo continua na planilha antiga como antes.
+const PN_URLS = [SCRIPT_URL, String(window.TWM_CHECKLIST_URL || 'https://script.google.com/macros/s/AKfycbwAGLjEDNVAJk9nGujpVd6hTl3QY9Ss9Wl0Sm14TqCHBhdAFEPglhcXSzoN7ktSQjoa/exec')];
+let PN_URL = PN_URLS[0];
+function pnBuscarFrota(i) {
+  if (i >= PN_URLS.length) return Promise.reject(new Error('sem planilha nova'));
+  return fetch(PN_URLS[i] + '?action=pn_frota&_=' + Date.now())
+    .then(r => r.json())
+    .then(d => { if (!(d && d.ok && d.cavalos && d.cavalos.length)) throw new Error('sem pn'); PN_URL = PN_URLS[i]; return d; })
+    .catch(() => pnBuscarFrota(i + 1));
+}
 let PN_ATIVO = false;   // true = lendo e gravando na TWM_Pneus
 const PN_FILA = 'twm_pn_fila';   // trocas feitas sem internet, enviadas quando voltar
 
@@ -318,8 +327,7 @@ function carregarFrota() {
   });
 
   // 1º a planilha nova (TWM_Pneus); se o script novo não responder, a antiga como antes
-  fetch(PN_URL + '?action=pn_frota&_=' + Date.now())
-    .then(r => r.json())
+  pnBuscarFrota(0)
     .then(d => {
       if (!(d && d.ok && d.cavalos && d.cavalos.length)) throw new Error('sem planilha nova');
       PN_ATIVO = true;

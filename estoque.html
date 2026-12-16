@@ -244,6 +244,20 @@ let curTab = 'todos';
 let curFiltro = '';
 let pneuEditando = null;
 let statusSelecionado = '';
+let EST_NOVO = false;   // true = lendo e gravando na planilha nova TWM_Pneus (script do Pneus, rotas pn_)
+
+function estAuth() {
+  const u = lerLocal('twm_user_cache') || {};
+  return {email: u.email || '', token: u.sessionToken || ''};
+}
+// envia ao script do Pneus e espera a resposta (gravações na planilha nova)
+function estEnviar(params) {
+  const a = estAuth();
+  const q = new URLSearchParams(Object.assign({}, params, {email: a.email, token: a.token, _: Date.now()}));
+  return fetch(SCRIPT_URL + '?' + q.toString()).then(r => r.text()).then(t => {
+    try { return JSON.parse(t); } catch (e) { return {ok: false, msg: 'Resposta inválida do servidor.'}; }
+  });
+}
 
 const STATUS_LABELS = {
   disponivel: {label:'🟢 Disponível', cls:'st-disponivel'},
@@ -320,6 +334,30 @@ function init() {
 
 function sincronizar() {
   setSyncBar('⏳ Sincronizando...');
+  // 1º a planilha nova (TWM_Pneus); se o script ainda não tiver as rotas novas, a antiga como antes
+  fetch(SCRIPT_URL + '?action=pn_estoque&t=' + Date.now())
+    .then(r => r.json())
+    .then(d => {
+      if (!(d && d.ok && d.fonte === 'TWM_Pneus' && Array.isArray(d.estoque))) throw new Error('sem planilha nova');
+      EST_NOVO = true;
+      estoque = d.estoque.map(p => Object.assign({}, p, {status: normStatus(p.status)}));
+      salvarLocal('twm_estoque', estoque);
+      ajustarModoNovo();
+      render();
+      setSyncBar('✅ ' + estoque.length + ' pneus · planilha TWM_Pneus' + (d.baixados_antigos ? ' (sucata/vendidos com mais de 1 ano ficam só na planilha)' : ''), 4000);
+    })
+    .catch(() => sincronizarAntigo());
+}
+
+// No modo planilha nova: frota vem da planilha (só leitura) e o lixo vira "Descarte/Venda"
+function ajustarModoNovo() {
+  const fr = document.getElementById('m-frota');
+  if (fr) { fr.readOnly = EST_NOVO; fr.placeholder = EST_NOVO ? 'Preenchido pela troca no módulo Pneus' : 'Ex: VP-183'; }
+}
+
+function sincronizarAntigo() {
+  EST_NOVO = false;
+  ajustarModoNovo();
   var url = SCRIPT_URL + '?action=getEstoque&t=' + Date.now();
   fetch(url)
     .then(function(r) {
@@ -366,6 +404,15 @@ function sincronizar() {
 
 // ── SINCRONIZAR COMPLETO (cruza com CAVALOS/CARRETAS) ───────────
 function sincronizarCompleto() {
+  if (EST_NOVO) {
+    if (!navigator.onLine) { showToast('📵 Sem internet'); return; }
+    setSyncBar('⏳ Refazendo a lista da aba ESTOQUE...');
+    estEnviar({action: 'pn_estoqueRefazer'}).then(d => {
+      if (d.ok) { setSyncBar('✅ ' + (d.msg || 'Lista refeita'), 3000); sincronizar(); }
+      else setSyncBar('❌ ' + (d.msg || 'Erro'), 6000);
+    }).catch(err => setSyncBar('❌ ' + (err.message || 'Erro de conexão'), 5000));
+    return;
+  }
   if (!confirm('Sincronizar estoque com as abas CAVALOS e CARRETAS?\n\nIsso vai atualizar status, frota e posição de todos os pneus em uso.')) return;
   setSyncBar('⏳ Sincronizando com frotas...');
   fetch(SCRIPT_URL + '?action=sincronizarEstoque&t=' + Date.now())
@@ -536,6 +583,7 @@ function abrirDetalhe(fogo) {
 }
 
 function buscarHistorico(fogo) {
+  if (EST_NOVO) { buscarHistoricoNovo(fogo); return; }
   fetch(SCRIPT_URL + '?action=getHistoricoPneus')
     .then(r => r.json())
     .then(d => {
@@ -551,6 +599,31 @@ function buscarHistorico(fogo) {
           <strong>${h.data||'—'}</strong> · ${h.veiculo||''} ${h.posicao_nome||''}<br>
           ${h.fogo_antigo||'—'} → ${h.fogo_novo||'—'} · ${h.borracheiro||''}
         </div>`).join('');
+    }).catch(() => {
+      const el = document.querySelector('.det-hist');
+      if (el) el.innerHTML = '<div class="det-hist-title">📋 Histórico</div><div class="hist-row">📵 Offline</div>';
+    });
+}
+
+function buscarHistoricoNovo(fogo) {
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  fetch(SCRIPT_URL + '?action=pn_fogoHist&fogo=' + encodeURIComponent(fogo) + '&_=' + Date.now())
+    .then(r => r.json())
+    .then(d => {
+      const el = document.querySelector('.det-hist');
+      if (!el) return;
+      const ciclos = (d && d.ciclos) || [], movs = (d && d.movs) || [];
+      let h = '<div class="det-hist-title">📋 No veículo</div>';
+      h += ciclos.length ? ciclos.slice(0, 10).map(c => `<div class="hist-row">
+          <strong>${esc(c.montado || '—')}</strong> → ${esc(c.retirado || 'montado')} · ${esc(c.frota)} ${esc(c.posicao)}<br>
+          ${esc(c.vida)}${c.km_rodado ? ' · ' + Number(c.km_rodado).toLocaleString('pt-BR') + ' km' : ''}${c.destino ? ' · saiu para ' + esc(c.destino) : ''}
+        </div>`).join('') : '<div class="hist-row">Nenhuma montagem registrada.</div>';
+      h += '<div class="det-hist-title" style="margin-top:10px">🔁 Movimentação</div>';
+      h += movs.length ? movs.slice(0, 15).map(m => `<div class="hist-row">
+          <strong>${esc(m.data || '—')}</strong> · ${esc(m.mov)}<br>
+          ${esc(m.de || '—')} → ${esc(m.para || '—')}${m.sulco != null ? ' · ' + esc(m.sulco) + ' mm' : ''}${m.quem ? ' · ' + esc(m.quem) : ''}
+        </div>`).join('') : '<div class="hist-row">Sem movimentação registrada.</div>';
+      el.innerHTML = h;
     }).catch(() => {
       const el = document.querySelector('.det-hist');
       if (el) el.innerHTML = '<div class="det-hist-title">📋 Histórico</div><div class="hist-row">📵 Offline</div>';
@@ -631,6 +704,8 @@ function salvarPneu() {
     data_entrada: pneuEditando ? (estoque.find(p=>p.fogo===pneuEditando)||{}).data_entrada||data : data,
   };
 
+  if (EST_NOVO) { salvarPneuNovo(pneu); return; }
+
   // Atualiza local
   if (pneuEditando) {
     const idx = estoque.findIndex(p => p.fogo === pneuEditando);
@@ -658,8 +733,34 @@ function salvarPneu() {
   pneuEditando = null;
 }
 
+// planilha nova: grava e espera a resposta; se recusar, nada muda na tela
+function salvarPneuNovo(pneu) {
+  if (!navigator.onLine) { showToast('📵 Sem internet — tente de novo quando voltar'); return; }
+  if (!pneuEditando && estoque.find(p => p.fogo === pneu.fogo)) { showToast('⚠ Nº fogo já existe'); return; }
+  const btn = document.querySelector('#modalPneu .btn-salvar, #modalPneu button[onclick="salvarPneu()"]');
+  if (btn) btn.disabled = true;
+  setSyncBar('⏳ Gravando na planilha...');
+  estEnviar({action: 'pn_estoqueSalvar', novo: pneuEditando ? '' : '1', fogo: pneu.fogo, status: pneu.status,
+             medida: pneu.medida, vida: pneu.vida, observacao: pneu.observacao, sulco_mm: pneu.sulco_mm})
+    .then(d => {
+      if (btn) btn.disabled = false;
+      if (!d.ok) { setSyncBar('❌ ' + (d.msg || 'Não gravou'), 7000); showToast('❌ ' + (d.msg || 'Não gravou')); return; }
+      fecharModal();
+      pneuEditando = null;
+      showToast(d.mudou && !d.mudou.length ? 'Nada mudou' : '✅ Gravado na planilha');
+      if (d.avisos && d.avisos.length) setSyncBar('⚠ ' + d.avisos.join(' · '), 6000);
+      sincronizar();
+      if (document.getElementById('s-detalhe').classList.contains('on')) voltarLista();
+    })
+    .catch(err => {
+      if (btn) btn.disabled = false;
+      setSyncBar('❌ ' + (err.message || 'Erro de conexão'), 6000);
+    });
+}
+
 // ── EXCLUIR PNEU ────────────────────────────────────────────────
 function excluirPneu(fogo) {
+  if (EST_NOVO) { showToast('Na planilha nova o pneu não é apagado (o histórico fica). Use ✏️ Editar e marque Descarte ou Venda.'); return; }
   if (!confirm(`Excluir pneu ${fogo}?`)) return;
   estoque = estoque.filter(p => p.fogo !== fogo);
   salvarLocal('twm_estoque', estoque);
