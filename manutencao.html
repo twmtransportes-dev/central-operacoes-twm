@@ -1300,7 +1300,7 @@ function renderCardGrupo(g){
     '<div class="card-svs">' +
       oss.map(function(o){
         var svs=o.servicos||[];
-        return (porOS?'<div class="os-sep" onclick="abrirFC(\''+o.id+'\')" title="Abrir esta O.S.">'+esc(o.id)+' · '+esc(o.data_aber||'')+(o.origem==='checklist'?' · 📋':'')+(o.origem==='retorno'?' · 🏁':'')+'</div>':'') +
+        return (porOS?'<div class="os-sep" onclick="abrirFC(\''+o.id+'\')" title="Abrir esta O.S.">'+esc(o.id)+' · '+esc(o.data_aber||'')+(o.origem==='checklist'?' · 📋':'')+(o.origem==='retorno'?' · 🏁':'')+(o.origem==='preventiva'?' · 🛢':'')+'</div>':'') +
         svs.map(function(sv){
           var st=sv.status||'aberta';
           var extra='';
@@ -1525,7 +1525,8 @@ function abrirFC(osId){
     (os.ts?'<span style="font-size:10px;color:var(--tx3)">⏱ '+tempoDecorrido(os.ts)+'</span>':'')+
     (atrasado?'<span style="font-size:10px;font-weight:700;color:var(--red)">⚠️ Atrasada</span>':'')+
     (os.origem==='checklist'?'<span style="font-size:10px;color:var(--ac)">📋 Check List</span>':'')+
-    (os.origem==='retorno'?'<span style="font-size:10px;color:var(--ac)">🏁 Retorno à garagem (aceito pela logística)</span>':'');
+    (os.origem==='retorno'?'<span style="font-size:10px;color:var(--ac)">🏁 Retorno à garagem (aceito pela logística)</span>':'')+
+    (os.origem==='preventiva'?'<span style="font-size:10px;color:var(--ac)">🛢 Preventiva (enviada pela tela de Preventivas)</span>':'');
 
   // Body
   var html='';
