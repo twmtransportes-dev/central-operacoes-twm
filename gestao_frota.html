@@ -134,8 +134,13 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
 <div class="ov" id="ov" onclick="if(event.target===this)fechar()"><div class="md" id="md"></div></div>
 <div class="toast" id="toast"></div>
 <script>
-// Script "Check list frota" (arquivos Cadastro e GestaoFrota). Pode ser trocado em twm-config.js (TWM_CHECKLIST_URL).
-var GF_URL = String(window.TWM_CHECKLIST_URL || 'https://script.google.com/macros/s/AKfycbwAGLjEDNVAJk9nGujpVd6hTl3QY9Ss9Wl0Sm14TqCHBhdAFEPglhcXSzoN7ktSQjoa/exec');
+// Script próprio "Gestão de Frota" (principal). O do Check List fica de reserva:
+// só é usado se o principal não responder (sem internet no servidor, fora do ar etc.).
+var GF_URLS = [
+  'https://script.google.com/macros/s/AKfycbzNmFmQYmrCusMnL-fJgrwx9he836yLaS_oqPZF8QHMA9e-LbACC1QQYt9uSm_uS3CA/exec',
+  String(window.TWM_CHECKLIST_URL || 'https://script.google.com/macros/s/AKfycbwAGLjEDNVAJk9nGujpVd6hTl3QY9Ss9Wl0Sm14TqCHBhdAFEPglhcXSzoN7ktSQjoa/exec')
+];
+var GF_URL = GF_URLS[0];
 var D = null, ABA = 'geral', FIL = {q:'', tipo:'', status:'', prop:''};
 var ROT = {FROTA:'Frota', TIPO:'Tipo', PROPRIEDADE:'Propriedade', STATUS:'Status', DATA_STATUS:'Data do status', MOTIVO_STATUS:'Motivo do status',
   PLACA:'Placa', MARCA_MODELO:'Marca / modelo', ANO_FAB:'Ano fabricação', ANO_MOD:'Ano modelo', OPERACAO:'Operação', CARRETAS_ATRELADAS:'Carretas atreladas',
@@ -153,11 +158,15 @@ async function api(action, params){
   var u=user(), q=new URLSearchParams();
   q.set('action',action); q.set('email',u.email||''); q.set('token',u.sessionToken||''); q.set('_',Date.now());
   Object.keys(params||{}).forEach(function(k){ if(params[k]!==undefined && params[k]!==null) q.set(k,params[k]); });
-  try{
-    var r=await fetch(GF_URL+'?'+q.toString());
-    var j=await r.json();
-    return j && typeof j==='object' ? j : {ok:false,msg:'Resposta inesperada do servidor.'};
-  }catch(e){ return {ok:false,msg:'Sem conexão com o servidor. Verifique a internet e tente de novo.'}; }
+  var ordem=[GF_URL].concat(GF_URLS.filter(function(x){ return x!==GF_URL; }));
+  for(var i=0;i<ordem.length;i++){
+    try{
+      var r=await fetch(ordem[i]+'?'+q.toString());
+      var j=await r.json();
+      if(j && typeof j==='object'){ GF_URL=ordem[i]; return j; }
+    }catch(e){}
+  }
+  return {ok:false,msg:'Sem conexão com o servidor. Verifique a internet e tente de novo.'};
 }
 
 // ── classificação ──────────────────────────────────────────────────
