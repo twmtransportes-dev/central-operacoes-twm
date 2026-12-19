@@ -95,6 +95,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
 .li-data{font-size:11px;color:var(--muted);margin-left:auto}
 .li-loc{padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;text-transform:uppercase}
 .loc-int{background:rgba(16,185,129,.15);color:var(--green);border:1px solid rgba(16,185,129,.3)}
+.loc-man{background:rgba(59,130,246,.15);color:#3b82f6;border:1px solid rgba(59,130,246,.3)}
 .loc-ext{background:rgba(245,158,11,.15);color:var(--gold);border:1px solid rgba(245,158,11,.3)}
 
 /* Config */
@@ -409,6 +410,7 @@ function loadAll(){
   recalc();
   applyConfig();
   carregarFrotasCSV();setSyncBar('Carregando frotas...','');
+  lavCarregarServidor();
 }
 function saveC(){localStorage.setItem('twm_lav_cfg',JSON.stringify(cfg));}
 function saveR(){localStorage.setItem('twm_lav_reg',JSON.stringify(registros));}
@@ -566,6 +568,45 @@ function registrar(){
   appendSheet(r);
 }
 
+// ── Histórico do Indicador de lavagem (planilha "Indicador total de lavagem 2024- TWM") ──
+// Script novo: devolve "lista" e todos os aparelhos veem o mesmo histórico.
+// Script antigo (sem "lista"): fica como era — só o que está guardado neste aparelho.
+var LAV_SERVIDOR=false;
+function lavChave(r){return String(r.frota||'').toUpperCase()+'|'+(r.data||'')+'|'+String(r.lavajato||'').trim().toUpperCase();}
+function lavEhManut(r){return /LAVAGEM\s+E\s+MANUTEN/i.test(String(r&&r.lavajato||''));}
+function lavSelo(x){
+  if(lavEhManut(x))return '<div class="li-loc loc-man" title="'+String(x.lavajato).replace(/"/g,'')+'">🔧 Lav. e manut.</div>';
+  return '<div class="li-loc '+(x.local==='INTERNO'?'loc-int':'loc-ext')+'">'+x.local+'</div>';
+}
+function lavCarregarServidor(){
+  if(!navigator.onLine)return;
+  var xhr=new XMLHttpRequest();xhr.timeout=25000;
+  xhr.open('GET',SCRIPT_LAV+'?action=listarLavagens&_='+Date.now(),true);
+  xhr.onreadystatechange=function(){
+    if(xhr.readyState!==4)return;
+    var j=null;try{j=JSON.parse(xhr.responseText);}catch(e){return;}
+    if(!j||!j.ok||!Array.isArray(j.lista))return;   // script antigo: nada muda
+    LAV_SERVIDOR=true;
+    var vistos={},novos=[];
+    j.lista.forEach(function(a){
+      var r={tipo:a[0],frota:a[1],data:a[2],mes:+String(a[2]).split('-')[1],local:a[3],lavajato:a[4]||'',srv:1};
+      var k=lavChave(r);if(vistos[k])return;vistos[k]=1;novos.push(r);
+    });
+    // o que só existe neste aparelho (ainda não chegou à planilha) continua aparecendo
+    registros.forEach(function(r){var k=lavChave(r);if(!r.srv&&!vistos[k]){vistos[k]=1;novos.push(r);}});
+    novos.sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:(a.ts||0)-(b.ts||0);});
+    registros=novos;
+    try{saveR();}catch(e){}
+    recalc();
+    try{renderLogMini();renderStats(false);renderStats(true);updatePreview();
+      var sf=document.getElementById('scr-frotas');if(sf&&sf.classList.contains('on'))renderFrotas();
+      var sh=document.getElementById('scr-historico');if(sh&&sh.classList.contains('on'))renderHistorico();
+      if(typeof renderAlertas==='function')renderAlertas();
+    }catch(e){}
+  };
+  xhr.send();
+}
+
 function appendSheet(r){
   setSyncBar('⏳ Salvando...','');
   var p='action=registrarLavagem&tipo='+encodeURIComponent(r.tipo||'')+'&frota='+encodeURIComponent(r.frota||'')+'&data='+encodeURIComponent(r.data||'')+'&mes='+encodeURIComponent(r.mes||'')+'&local='+encodeURIComponent(r.local||'')+'&lavajato='+encodeURIComponent(r.lavajato||'');
@@ -573,7 +614,8 @@ function appendSheet(r){
   xhr.open('GET',SCRIPT_LAV+'?'+p,true);
   xhr.onreadystatechange=function(){
     if(xhr.readyState!==4)return;
-    try{var resp=JSON.parse(xhr.responseText);setSyncBar(resp.ok?'✅ Salvo!':'⚠️ '+(resp.msg||'Erro'),resp.ok?'ok':'err');}
+    try{var resp=JSON.parse(xhr.responseText);setSyncBar(resp.ok?'✅ Salvo!':'⚠️ '+(resp.msg||'Erro'),resp.ok?'ok':'err');
+      if(resp.ok&&LAV_SERVIDOR){r.srv=1;try{saveR();}catch(e){}}}
     catch(e){setSyncBar('✅ Enviado!','ok');}
   };
   xhr.onerror=function(){setSyncBar('📵 Sem conexão','');};
@@ -606,16 +648,17 @@ function renderLogMini(){
   var r=[...registros].reverse().slice(0,6);
   if(!r.length){el.innerHTML='<div class="empty">Nenhum registro ainda</div>';return;}
   el.innerHTML=r.map(function(x){
-    return '<div class="log-item"><div class="li-dot"></div><div><div class="li-nome">'+x.frota+'</div><div class="li-tipo">'+x.tipo+'</div></div><div class="li-data">'+fmtDate(x.data)+'</div><div class="li-loc '+(x.local==='INTERNO'?'loc-int':'loc-ext')+'">'+x.local+'</div></div>';
+    return '<div class="log-item"><div class="li-dot"></div><div><div class="li-nome">'+x.frota+'</div><div class="li-tipo">'+x.tipo+'</div></div><div class="li-data">'+fmtDate(x.data)+'</div>'+lavSelo(x)+'</div>';
   }).join('');
 }
 
 function renderHistorico(){
   var el=document.getElementById('log-full');
-  var r=[...registros].reverse();
+  var r=[...registros].reverse(), total=r.length;
   if(!r.length){el.innerHTML='<div class="empty">Nenhum registro ainda</div>';return;}
-  el.innerHTML=r.map(function(x){
-    return '<div class="log-item"><div class="li-dot"></div><div><div class="li-nome">'+x.frota+'</div><div class="li-tipo">'+x.tipo+' · Mês '+x.mes+'</div></div><div class="li-data">'+fmtDate(x.data)+'</div><div class="li-loc '+(x.local==='INTERNO'?'loc-int':'loc-ext')+'">'+x.local+'</div></div>';
+  r=r.slice(0,300);
+  el.innerHTML=(total>300?'<div class="empty" style="padding:6px 0 10px">Mostrando as 300 lavagens mais recentes de '+total+'. Para períodos antigos use o 📊 Relatório.</div>':'')+r.map(function(x){
+    return '<div class="log-item"><div class="li-dot"></div><div><div class="li-nome">'+x.frota+'</div><div class="li-tipo">'+x.tipo+' · Mês '+x.mes+'</div></div><div class="li-data">'+fmtDate(x.data)+'</div>'+lavSelo(x)+'</div>';
   }).join('');
 }
 
@@ -696,6 +739,66 @@ async function testarCfg(){
     if(res.ok){var d=await res.json();toast('✓ Conectado: '+d.properties.title,'ok');}
     else{var e=await res.json();toast('Erro: '+((e.error&&e.error.message)||res.status),'err');}
   }catch(e){toast('Erro de conexão','err');}
+}
+
+// ── RELATÓRIO (os botões já existiam na tela, mas as funções não) ──
+var _relLinhas=[],_relCols=[],_relTitulo='';
+var REL_NOMES={tipo:'Tipo',frota:'Frota',data:'Data',mes:'Mês',local:'Local',lavajato:'Lavajato / obs.'};
+function _relEsc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function _relValor(r,c){if(c==='data')return fmtDate(r.data);if(c==='mes')return r.mes||'';return r[c]||'';}
+function _relTabela(linhas,limite){
+  var h='<table style="width:100%;border-collapse:collapse"><thead><tr>'+_relCols.map(function(c){return '<th style="text-align:left;border-bottom:1.5px solid #1e3a8a;padding:3px 4px">'+REL_NOMES[c]+'</th>';}).join('')+'</tr></thead><tbody>';
+  (limite?linhas.slice(0,limite):linhas).forEach(function(r){h+='<tr>'+_relCols.map(function(c){return '<td style="border-bottom:1px solid #e5e7eb;padding:3px 4px">'+_relEsc(_relValor(r,c))+'</td>';}).join('')+'</tr>';});
+  h+='</tbody></table>';
+  if(limite&&linhas.length>limite)h+='<div style="margin-top:6px;color:#6b7280">… e mais '+(linhas.length-limite)+' linha(s) no relatório completo.</div>';
+  return h;
+}
+function gerarRelatorio(){
+  var de=document.getElementById('rel-de'),ate=document.getElementById('rel-ate');
+  if(!de.value||!ate.value){var h=new Date(),z=function(n){return String(n).padStart(2,'0');};
+    if(!de.value)de.value=h.getFullYear()+'-'+z(h.getMonth()+1)+'-01';
+    if(!ate.value)ate.value=h.getFullYear()+'-'+z(h.getMonth()+1)+'-'+z(h.getDate());}
+  var tipo=document.getElementById('rel-tipo').value,local=document.getElementById('rel-local').value;
+  var fr=(document.getElementById('rel-frota').value||'').trim().toUpperCase();
+  _relCols=[].map.call(document.querySelectorAll('#rel-colunas input:checked'),function(i){return i.value;});
+  if(!_relCols.length){toast('Marque pelo menos uma coluna','err');return;}
+  _relLinhas=registros.filter(function(r){
+    if(!r.data||r.data<de.value||r.data>ate.value)return false;
+    if(tipo!=='todos'&&String(r.tipo).toUpperCase()!==tipo)return false;
+    if(local!=='todos'&&String(r.local).toUpperCase()!==local)return false;
+    if(fr&&String(r.frota).toUpperCase().indexOf(fr)<0)return false;
+    return true;
+  }).sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:String(a.frota).localeCompare(String(b.frota));});
+  var frs={},nInt=0,nExt=0;
+  _relLinhas.forEach(function(r){frs[r.frota]=1;if(String(r.local).toUpperCase()==='EXTERNO')nExt++;else nInt++;});
+  document.getElementById('res-total').textContent=_relLinhas.length;
+  document.getElementById('res-int').textContent=nInt;
+  document.getElementById('res-ext').textContent=nExt;
+  document.getElementById('res-frotas').textContent=Object.keys(frs).length;
+  document.getElementById('resumo-nums').style.display='';
+  _relTitulo='Relatório de lavagens — '+fmtDate(de.value)+' a '+fmtDate(ate.value);
+  document.getElementById('preview-mini').innerHTML='<div style="font-weight:800;font-size:10px;margin-bottom:6px">'+_relEsc(_relTitulo)+'</div>'+(_relLinhas.length?_relTabela(_relLinhas,40):'<div>Nenhuma lavagem neste período com esses filtros.</div>');
+  document.getElementById('preview-box').classList.add('on');
+  if(!LAV_SERVIDOR)toast('Mostrando só as lavagens guardadas neste aparelho','');
+}
+function imprimirRelatorio(){
+  if(!_relLinhas.length){toast('Gere o relatório primeiro','err');return;}
+  var css='body{font-family:Arial,sans-serif;font-size:11px;color:#111;margin:18px}h2{font-size:15px;margin:0 0 4px}.r{color:#555;margin-bottom:10px}';
+  var nInt=document.getElementById('res-int').textContent,nExt=document.getElementById('res-ext').textContent,nF=document.getElementById('res-frotas').textContent;
+  var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+_relEsc(_relTitulo)+'</title><style>'+css+'</style></head><body>'
+    +'<h2>TWM Transportes — '+_relEsc(_relTitulo)+'</h2><div class="r">Total: '+_relLinhas.length+' · Internas: '+nInt+' · Externas: '+nExt+' · Frotas: '+nF+'</div>'
+    +_relTabela(_relLinhas,0)+'</body></html>';
+  var f=document.getElementById('rel-print-frame');
+  if(f)f.remove();
+  f=document.createElement('iframe');f.id='rel-print-frame';f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  var d=f.contentWindow.document;d.open();d.write(html);d.close();
+  setTimeout(function(){try{f.contentWindow.focus();f.contentWindow.print();}catch(e){toast('Não consegui abrir a impressão','err');}},300);
+}
+function salvarPDF(){
+  if(!_relLinhas.length){toast('Gere o relatório primeiro','err');return;}
+  toast('Na tela de impressão, escolha "Salvar como PDF"','');
+  imprimirRelatorio();
 }
 
 var _toastT=null;
