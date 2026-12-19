@@ -74,11 +74,13 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .pm-tab .nm{position:sticky;left:0;z-index:1;text-align:left;min-width:150px;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;border-right:1px solid var(--brd2)}
 .pm-tab th.nm{z-index:3}
 .pm-tab input{width:18px;height:18px}
-.pm-tab td.mud,.perm.mud{outline:2px solid var(--amber);outline-offset:-2px;background:rgba(245,158,11,.12)}
+.pm-tab td.mud,.perm.mud{outline:2px solid var(--amber);outline-offset:-2px;background:linear-gradient(rgba(245,158,11,.14),rgba(245,158,11,.14)),var(--bg2)}
 .pm-tab tr.off .nm{opacity:.55}
-.pm-tab .ac{background:rgba(16,185,129,.10);border-right:2px solid var(--brd2)}
+/* fundos sempre opacos (cor por cima do fundo do cartão): nada aparece por trás do cabeçalho fixo ao rolar */
+.pm-tab .ac{background:linear-gradient(rgba(16,185,129,.12),rgba(16,185,129,.12)),var(--bg2);border-right:2px solid var(--brd2)}
+.pm-tab th.ac{z-index:2}
 .pm-tab th.ac .vt{color:var(--green)}
-.pm-tab td.ac.blq{background:rgba(239,68,68,.16)}
+.pm-tab td.ac.blq{background:linear-gradient(rgba(239,68,68,.16),rgba(239,68,68,.16)),var(--bg2)}
 .pm-tab tr.blq .nm{color:var(--red)}
 .perm.ac-on{border-color:rgba(16,185,129,.5)}.perm.ac-off{border-color:rgba(239,68,68,.6);background:rgba(239,68,68,.08)}
 .pm-chave{display:inline-block;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;margin-left:4px;vertical-align:middle}
