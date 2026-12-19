@@ -66,12 +66,18 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 /* permissões */
 .pm-bar{position:sticky;bottom:0;background:var(--bg3);border:1px solid var(--brd2);border-radius:14px;padding:10px 12px;margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:5}
 .pm-bar span{flex:1;min-width:140px;font-size:13px;font-weight:600}
-.pm-wrap{overflow:auto;max-height:70vh;border:1px solid var(--brd2);border-radius:12px;background:var(--bg2)}
+.pm-topo{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.pm-topo .inp{padding:8px 10px;font-size:13px;width:auto}
+.pm-topo #pm-ver{flex:2 1 170px;min-width:0}.pm-topo #pm-busca{flex:2 1 140px;min-width:0}
+.pm-chk{display:flex;gap:6px;align-items:center;font-size:12px;font-weight:600;color:var(--mu);padding:7px 9px;border:1px solid var(--brd2);border-radius:9px;background:var(--bg2);white-space:nowrap;cursor:pointer}
+.pm-chk input{width:16px;height:16px}
+.pm-nova{margin:0!important;padding:8px 11px!important;font-size:12px!important;white-space:nowrap}
+.pm-wrap{overflow:auto;max-height:max(320px,calc(100vh - 190px));border:1px solid var(--brd2);border-radius:12px;background:var(--bg2)}
 .pm-tab{border-collapse:separate;border-spacing:0;font-size:12px}
 .pm-tab th,.pm-tab td{border-bottom:1px solid var(--brd);padding:6px 6px;text-align:center;background:var(--bg2)}
-.pm-tab th{position:sticky;top:0;z-index:2;vertical-align:bottom;height:120px}
+.pm-tab th{position:sticky;top:0;z-index:2;vertical-align:bottom;height:112px}
 .pm-tab th .vt{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-size:11px;font-weight:700;color:var(--mu);letter-spacing:.3px}
-.pm-tab .nm{position:sticky;left:0;z-index:1;text-align:left;min-width:150px;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;border-right:1px solid var(--brd2)}
+.pm-tab .nm{position:sticky;left:0;z-index:1;text-align:left;min-width:150px;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;border-right:1px solid var(--brd2)}
 .pm-tab th.nm{z-index:3}
 .pm-tab input{width:18px;height:18px}
 .pm-tab td.mud,.perm.mud{outline:2px solid var(--amber);outline-offset:-2px;background:linear-gradient(rgba(245,158,11,.14),rgba(245,158,11,.14)),var(--bg2)}
@@ -84,6 +90,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .pm-tab tr.blq .nm{color:var(--red)}
 .perm.ac-on{border-color:rgba(16,185,129,.5)}.perm.ac-off{border-color:rgba(239,68,68,.6);background:rgba(239,68,68,.08)}
 .pm-chave{display:inline-block;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;margin-left:4px;vertical-align:middle}
+@media(min-width:700px){.pm-tab .nm{min-width:200px;max-width:320px}}
 @media(min-width:700px){.overlay{align-items:center}.modal{border-radius:20px}.grid{grid-template-columns:repeat(3,1fr)}}
 </style>
 <link rel="stylesheet" href="twm-visual.css">
@@ -401,13 +408,14 @@ function pmLista(){
 function htmlPermissoes(){
   if(!S.permissoes.length) return '<div class="vazio">Nenhuma permissão encontrada na planilha.</div>';
   var lista=pmLista(), c=pmContar();
-  var h='<div class="box"><h3>Permissões</h3><p>Todas as pessoas cadastradas e todas as permissões da planilha de credenciais. Marque ou desmarque e toque em <b>Salvar</b>. Nada muda na planilha antes disso.</p>'
-    +'<div class="row"><select class="inp" id="pm-ver" style="flex:2;min-width:170px"><option value="">📋 Tabela completa</option>'
+  var h='<div class="pm-topo">'
+    +'<select class="inp" id="pm-ver" title="Ver a tabela completa ou uma permissão por vez"><option value="">📋 Tabela completa</option>'
     +'<option value="'+PM_ATIVO+'" '+(S.pmVer===PM_ATIVO?'selected':'')+'>🔓 ACESSO — liberado / bloqueado ('+S.usuarios.filter(function(u){ return u.email && !pmTem(u,PM_ATIVO); }).length+' bloqueados)</option>'
     +S.permissoes.map(function(p){ var n=S.usuarios.filter(function(u){ return u.ativo && pmTem(u,p); }).length; return '<option value="'+esc(p)+'" '+(S.pmVer===p?'selected':'')+'>'+esc(p)+' ('+n+')</option>'; }).join('')+'</select>'
-    +'<input class="inp" id="pm-busca" placeholder="Buscar pessoa…" value="'+esc(S.pmBusca)+'" style="flex:2;min-width:140px"></div>'
-    +'<p style="margin:2px 0 8px;font-size:12px">A coluna verde <b>🔓 ACESSO</b> não é permissão de módulo: desmarcada, a pessoa fica <b>bloqueada</b> e não entra no app.</p>'
-    +'<div class="row" style="margin:0"><label class="perm" style="flex:1"><input type="checkbox" id="pm-inat" '+(S.pmInativos?'checked':'')+'> Mostrar bloqueados</label><button class="btn gray" id="b-perm2" style="margin:0">+ Nova permissão</button></div></div>';
+    +'<input class="inp" id="pm-busca" placeholder="🔍 Buscar pessoa…" value="'+esc(S.pmBusca)+'">'
+    +'<label class="pm-chk" title="Mostrar também as pessoas bloqueadas (sem acesso ao app)"><input type="checkbox" id="pm-inat" '+(S.pmInativos?'checked':'')+'> Bloqueados</label>'
+    +'<button class="btn gray pm-nova" id="b-perm2" title="Criar uma coluna de permissão nova na planilha">+ Permissão</button>'
+    +'</div>';
   if(S.pmVer===PM_ATIVO){
     var bl=lista.filter(function(u){ return !pmTem(u,PM_ATIVO); }).length;
     h+='<div class="box" style="border-color:rgba(16,185,129,.5)"><h3>🔓 Acesso ao aplicativo</h3><p>Marcado = <b>liberado</b>. Desmarcado = <b>bloqueado</b>: a pessoa não entra no app e é desconectada na hora. Hoje: '+bl+' bloqueado(s) de '+lista.length+'.</p><div class="perms" style="grid-template-columns:1fr">'
@@ -422,7 +430,7 @@ function htmlPermissoes(){
       +lista.map(function(u){ return '<label class="perm'+(pmMudou(u,p)?' mud':'')+'"><input type="checkbox" data-pe="'+esc(u.email)+'" data-pp="'+esc(p)+'" '+(pmTem(u,p)?'checked':'')+'><span style="flex:1"><b>'+esc(u.nome||u.email)+'</b>'+(u.ativo?'':' <span class="chip r">Inativo</span>')+'<br><small style="color:var(--mu)">'+esc(u.email)+(u.cargo?' · '+esc(u.cargo):'')+'</small></span></label>'; }).join('')
       +'</div></div>';
   } else {
-    h+='<div class="pm-wrap"><table class="pm-tab"><thead><tr><th class="nm">Pessoa</th><th class="ac"><span class="vt">🔓 ACESSO (liberado)</span></th>'+S.permissoes.map(function(p){ return '<th><span class="vt">'+esc(p)+'</span></th>'; }).join('')+'</tr></thead><tbody>'
+    h+='<div class="pm-wrap"><table class="pm-tab"><thead><tr><th class="nm">Pessoa</th><th class="ac" title="Não é permissão de módulo: desmarcada, a pessoa fica BLOQUEADA e não entra no app"><span class="vt">🔓 ACESSO (liberado)</span></th>'+S.permissoes.map(function(p){ return '<th><span class="vt">'+esc(p)+'</span></th>'; }).join('')+'</tr></thead><tbody>'
       +lista.map(function(u){ var on=pmTem(u,PM_ATIVO), eu=pmEu(u);
         return '<tr class="'+(u.ativo?'':'off')+(on?'':' blq')+'"><td class="nm" title="'+esc(u.email)+'">'+(on?'':'🚫 ')+esc(u.nome||u.email)+(u.bloqueio?' <span class="pm-chave" style="background:rgba(245,158,11,.2);color:var(--amber)">senha</span>':'')+'</td>'
         +'<td class="ac'+(on?'':' blq')+(pmMudou(u,PM_ATIVO)?' mud':'')+'"><input type="checkbox" data-pe="'+esc(u.email)+'" data-pp="'+PM_ATIVO+'" '+(on?'checked':'')+(eu?' disabled title="Você não pode bloquear a si mesmo"':'')+' aria-label="'+esc((u.nome||u.email)+' – acesso liberado')+'"></td>'

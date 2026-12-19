@@ -190,3 +190,23 @@ html.twm-v .veiculo-card{ background:var(--twm-azul)!important; box-shadow:0 2px
 html.twm-v .status-ok{ background:var(--twm-azul-bg)!important; }
 html.twm-v .status-nao{ background:var(--twm-alerta-bg)!important; }
 html.twm-v.twm-desk #page-form, html.twm-v.twm-desk #page-hist{ max-width:920px; margin:0 auto; }
+
+/* ── Botão VOLTAR padrão (igual em todos os módulos): quadrado com a seta, no canto esquerdo do cabeçalho.
+      O twm-visual.js põe a classe twm-voltar no botão que cada tela já tinha (ele continua voltando para o mesmo lugar). */
+html.twm-v .twm-voltar{
+  display:inline-flex!important; align-items:center!important; justify-content:center!important;
+  flex:0 0 38px!important; width:38px!important; height:38px!important; min-width:38px!important; max-width:38px!important;
+  padding:0!important; margin:0 10px 0 0!important; position:static!important; order:-1!important;
+  border:1.5px solid var(--twm-borda2)!important; border-radius:11px!important;
+  background:var(--twm-cartao)!important; color:var(--twm-texto)!important; box-shadow:none!important;
+  font-size:0!important; line-height:1!important; letter-spacing:0!important; text-decoration:none!important; cursor:pointer;
+  -webkit-tap-highlight-color:transparent; transform:none!important;
+}
+html.twm-v .twm-voltar > *{ display:none!important; }
+html.twm-v .twm-voltar::before{ content:'←'; font-size:20px; font-weight:600; line-height:1; font-family:system-ui,-apple-system,'Segoe UI',sans-serif; }
+html.twm-v .twm-voltar::after{ content:none!important; display:none!important; }
+html.twm-v .twm-voltar:active{ background:var(--twm-azul-claro)!important; border-color:var(--twm-azul)!important; }
+/* o título vem logo depois da seta (e não do outro lado da tela); o resto do cabeçalho continua à direita */
+html.twm-v .twm-voltar + *{ margin-left:0!important; margin-right:auto!important; }
+/* setinha padrão: visível também no computador, igual em todos os módulos */
+html.twm-v.twm-desk .twm-voltar{ visibility:visible!important; }

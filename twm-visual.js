@@ -232,3 +232,40 @@
   try { new MutationObserver(function () { var e = html.classList.contains('twm-escuro'); if (e !== eraEscuro) { eraEscuro = e; aplicar(originais); try { inline(); } catch (x) {} } })
     .observe(html, {attributes: true, attributeFilter: ['class']}); } catch (e) {}
 })();
+
+// ── Botão VOLTAR padrão em todos os módulos ─────────────────────────────
+// Acha o botão de voltar que a tela já tem (cada módulo tinha um formato), põe a classe twm-voltar
+// (visual no twm-visual.css) e leva o botão para o canto esquerdo do cabeçalho.
+// O clique continua o mesmo de antes (mesmo link / mesma função). Só vale no visual novo.
+(function () {
+  try {
+    var html = document.documentElement;
+    var SEL = '.hd-back, .btn-back, a.back, .header-back, .ios-nav-back, button.voltar';
+    var CAB = '.app-header, .hd, .ios-nav, .topbar, .header, .topo-in, .df-header, header';
+    function texto(el) { return String(el.textContent || '').replace(/[←‹<]/g, '').replace(/\s+/g, ' ').trim(); }
+    function padronizar() {
+      if (!html.classList.contains('twm-v')) return;
+      var lista = document.querySelectorAll(SEL);
+      for (var i = 0; i < lista.length; i++) {
+        var el = lista[i];
+        if (el.getAttribute('data-twm-voltar')) continue;
+        var cab = el.closest(CAB);
+        if (!cab) continue;                                   // só o botão do cabeçalho
+        el.setAttribute('data-twm-voltar', '1');
+        var rot = texto(el);
+        if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', rot ? 'Voltar para ' + rot : 'Voltar');
+        if (!el.getAttribute('title')) el.setAttribute('title', rot ? 'Voltar para ' + rot : 'Voltar');
+        el.classList.add('twm-voltar');
+        // canto esquerdo: vira o 1º item do cabeçalho (se estava dentro de um grupo da direita, sai dele)
+        try {
+          var esq = cab.querySelector(':scope > .header-left, :scope > .hd-left');
+          var alvo = (esq && esq.contains(el)) ? esq : cab;
+          if (alvo.firstElementChild !== el) alvo.insertBefore(el, alvo.firstElementChild);
+        } catch (e) {}
+      }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', padronizar); else padronizar();
+    setTimeout(padronizar, 800); setTimeout(padronizar, 2500);   // telas que montam o cabeçalho depois
+  } catch (e) {}
+})();
+
