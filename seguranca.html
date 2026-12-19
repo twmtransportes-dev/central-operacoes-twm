@@ -76,6 +76,12 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .pm-tab input{width:18px;height:18px}
 .pm-tab td.mud,.perm.mud{outline:2px solid var(--amber);outline-offset:-2px;background:rgba(245,158,11,.12)}
 .pm-tab tr.off .nm{opacity:.55}
+.pm-tab .ac{background:rgba(16,185,129,.10);border-right:2px solid var(--brd2)}
+.pm-tab th.ac .vt{color:var(--green)}
+.pm-tab td.ac.blq{background:rgba(239,68,68,.16)}
+.pm-tab tr.blq .nm{color:var(--red)}
+.perm.ac-on{border-color:rgba(16,185,129,.5)}.perm.ac-off{border-color:rgba(239,68,68,.6);background:rgba(239,68,68,.08)}
+.pm-chave{display:inline-block;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;margin-left:4px;vertical-align:middle}
 @media(min-width:700px){.overlay{align-items:center}.modal{border-radius:20px}.grid{grid-template-columns:repeat(3,1fr)}}
 </style>
 <link rel="stylesheet" href="twm-visual.css">
@@ -368,12 +374,15 @@ function htmlOnline(){
 }
 
 // ── PERMISSÕES (todas as pessoas × todas as permissões) ────────
-function pmTem(u,p){ var e=u.email; if(S.pend[e] && S.pend[e][p]!==undefined) return S.pend[e][p]; return !!(u.perms&&u.perms[p]); }
+var PM_ATIVO='__ativo';   // coluna ATIVO da planilha: liberado (SIM) ou bloqueado (NAO)
+function pmOrig(u,p){ return p===PM_ATIVO ? !!u.ativo : !!(u.perms&&u.perms[p]); }
+function pmTem(u,p){ var e=u.email; if(S.pend[e] && S.pend[e][p]!==undefined) return S.pend[e][p]; return pmOrig(u,p); }
+function pmEu(u){ return u.email===String(user().email||'').toLowerCase(); }
 function pmMudou(u,p){ return !!(S.pend[u.email] && S.pend[u.email][p]!==undefined); }
 function pmContar(){ var n=0,pes=0; Object.keys(S.pend).forEach(function(e){ var k=Object.keys(S.pend[e]).length; if(k){ n+=k; pes++; } }); return {n:n,pes:pes}; }
 function pmMarcar(email,p,v){
   var u=S.usuarios.filter(function(x){ return x.email===email; })[0]; if(!u) return;
-  var orig=!!(u.perms&&u.perms[p]);
+  var orig=pmOrig(u,p);
   if(!S.pend[email]) S.pend[email]={};
   if(v===orig) delete S.pend[email][p]; else S.pend[email][p]=v;
   if(!Object.keys(S.pend[email]).length) delete S.pend[email];
@@ -382,7 +391,7 @@ function pmLista(){
   var q=S.pmBusca.trim().toLowerCase();
   return S.usuarios.filter(function(u){
     if(!u.email) return false;
-    if(!S.pmInativos && !u.ativo) return false;
+    if(!S.pmInativos && !u.ativo && !pmMudou(u,PM_ATIVO) && S.pmVer!==PM_ATIVO) return false;
     if(q && (u.nome+' '+u.email+' '+u.cargo).toLowerCase().indexOf(q)<0) return false;
     return true;
   }).sort(function(a,b){ return String(a.nome||a.email).localeCompare(String(b.nome||b.email),'pt-BR'); });
@@ -392,17 +401,29 @@ function htmlPermissoes(){
   var lista=pmLista(), c=pmContar();
   var h='<div class="box"><h3>Permissões</h3><p>Todas as pessoas cadastradas e todas as permissões da planilha de credenciais. Marque ou desmarque e toque em <b>Salvar</b>. Nada muda na planilha antes disso.</p>'
     +'<div class="row"><select class="inp" id="pm-ver" style="flex:2;min-width:170px"><option value="">📋 Tabela completa</option>'
+    +'<option value="'+PM_ATIVO+'" '+(S.pmVer===PM_ATIVO?'selected':'')+'>🔓 ACESSO — liberado / bloqueado ('+S.usuarios.filter(function(u){ return u.email && !pmTem(u,PM_ATIVO); }).length+' bloqueados)</option>'
     +S.permissoes.map(function(p){ var n=S.usuarios.filter(function(u){ return u.ativo && pmTem(u,p); }).length; return '<option value="'+esc(p)+'" '+(S.pmVer===p?'selected':'')+'>'+esc(p)+' ('+n+')</option>'; }).join('')+'</select>'
     +'<input class="inp" id="pm-busca" placeholder="Buscar pessoa…" value="'+esc(S.pmBusca)+'" style="flex:2;min-width:140px"></div>'
-    +'<div class="row" style="margin:0"><label class="perm" style="flex:1"><input type="checkbox" id="pm-inat" '+(S.pmInativos?'checked':'')+'> Mostrar inativos</label><button class="btn gray" id="b-perm2" style="margin:0">+ Nova permissão</button></div></div>';
-  if(S.pmVer){
+    +'<p style="margin:2px 0 8px;font-size:12px">A coluna verde <b>🔓 ACESSO</b> não é permissão de módulo: desmarcada, a pessoa fica <b>bloqueada</b> e não entra no app.</p>'
+    +'<div class="row" style="margin:0"><label class="perm" style="flex:1"><input type="checkbox" id="pm-inat" '+(S.pmInativos?'checked':'')+'> Mostrar bloqueados</label><button class="btn gray" id="b-perm2" style="margin:0">+ Nova permissão</button></div></div>';
+  if(S.pmVer===PM_ATIVO){
+    var bl=lista.filter(function(u){ return !pmTem(u,PM_ATIVO); }).length;
+    h+='<div class="box" style="border-color:rgba(16,185,129,.5)"><h3>🔓 Acesso ao aplicativo</h3><p>Marcado = <b>liberado</b>. Desmarcado = <b>bloqueado</b>: a pessoa não entra no app e é desconectada na hora. Hoje: '+bl+' bloqueado(s) de '+lista.length+'.</p><div class="perms" style="grid-template-columns:1fr">'
+      +lista.map(function(u){ var on=pmTem(u,PM_ATIVO), eu=pmEu(u);
+        return '<label class="perm '+(on?'ac-on':'ac-off')+(pmMudou(u,PM_ATIVO)?' mud':'')+'"><input type="checkbox" data-pe="'+esc(u.email)+'" data-pp="'+PM_ATIVO+'" '+(on?'checked':'')+(eu?' disabled':'')+'><span style="flex:1"><b>'+esc(u.nome||u.email)+'</b> '
+          +(on?'<span class="chip g">Liberado</span>':'<span class="chip r">Bloqueado</span>')+(u.bloqueio?'<span class="chip a">Senha errada: '+(u.bloqueio==='TRAVADO'?'travado':'bloqueio temporário')+'</span>':'')+(eu?'<span class="chip">Você</span>':'')
+          +'<br><small style="color:var(--mu)">'+esc(u.email)+(u.cargo?' · '+esc(u.cargo):'')+'</small></span></label>'; }).join('')
+      +'</div></div>';
+  } else if(S.pmVer){
     var p=S.pmVer;
     h+='<div class="box"><h3>'+esc(p)+'</h3><p>'+lista.filter(function(u){ return pmTem(u,p); }).length+' de '+lista.length+' marcados.</p><div class="perms" style="grid-template-columns:1fr">'
       +lista.map(function(u){ return '<label class="perm'+(pmMudou(u,p)?' mud':'')+'"><input type="checkbox" data-pe="'+esc(u.email)+'" data-pp="'+esc(p)+'" '+(pmTem(u,p)?'checked':'')+'><span style="flex:1"><b>'+esc(u.nome||u.email)+'</b>'+(u.ativo?'':' <span class="chip r">Inativo</span>')+'<br><small style="color:var(--mu)">'+esc(u.email)+(u.cargo?' · '+esc(u.cargo):'')+'</small></span></label>'; }).join('')
       +'</div></div>';
   } else {
-    h+='<div class="pm-wrap"><table class="pm-tab"><thead><tr><th class="nm">Pessoa</th>'+S.permissoes.map(function(p){ return '<th><span class="vt">'+esc(p)+'</span></th>'; }).join('')+'</tr></thead><tbody>'
-      +lista.map(function(u){ return '<tr class="'+(u.ativo?'':'off')+'"><td class="nm" title="'+esc(u.email)+'">'+esc(u.nome||u.email)+'</td>'
+    h+='<div class="pm-wrap"><table class="pm-tab"><thead><tr><th class="nm">Pessoa</th><th class="ac"><span class="vt">🔓 ACESSO (liberado)</span></th>'+S.permissoes.map(function(p){ return '<th><span class="vt">'+esc(p)+'</span></th>'; }).join('')+'</tr></thead><tbody>'
+      +lista.map(function(u){ var on=pmTem(u,PM_ATIVO), eu=pmEu(u);
+        return '<tr class="'+(u.ativo?'':'off')+(on?'':' blq')+'"><td class="nm" title="'+esc(u.email)+'">'+(on?'':'🚫 ')+esc(u.nome||u.email)+(u.bloqueio?' <span class="pm-chave" style="background:rgba(245,158,11,.2);color:var(--amber)">senha</span>':'')+'</td>'
+        +'<td class="ac'+(on?'':' blq')+(pmMudou(u,PM_ATIVO)?' mud':'')+'"><input type="checkbox" data-pe="'+esc(u.email)+'" data-pp="'+PM_ATIVO+'" '+(on?'checked':'')+(eu?' disabled title="Você não pode bloquear a si mesmo"':'')+' aria-label="'+esc((u.nome||u.email)+' – acesso liberado')+'"></td>'
         +S.permissoes.map(function(p){ return '<td class="'+(pmMudou(u,p)?'mud':'')+'"><input type="checkbox" data-pe="'+esc(u.email)+'" data-pp="'+esc(p)+'" '+(pmTem(u,p)?'checked':'')+' aria-label="'+esc((u.nome||u.email)+' – '+p)+'"></td>'; }).join('')+'</tr>'; }).join('')
       +'</tbody></table></div>';
     if(!lista.length) h+='<div class="vazio">Ninguém encontrado.</div>';
@@ -419,7 +440,7 @@ function ligarPermissoes(){
   Array.prototype.forEach.call(document.querySelectorAll('input[data-pe]'),function(cb){
     cb.onchange=function(){
       pmMarcar(cb.dataset.pe, cb.dataset.pp, cb.checked);
-      var cel=cb.closest('td')||cb.closest('label'); if(cel){ var u=S.usuarios.filter(function(x){ return x.email===cb.dataset.pe; })[0]; cel.classList.toggle('mud', !!(u&&pmMudou(u,cb.dataset.pp))); }
+      var cel=cb.closest('td')||cb.closest('label'); if(cel){ var u=S.usuarios.filter(function(x){ return x.email===cb.dataset.pe; })[0]; cel.classList.toggle('mud', !!(u&&pmMudou(u,cb.dataset.pp))); }   // o redesenho abaixo acerta as cores
       atualizarBarraPm();
     };
   });
@@ -434,14 +455,19 @@ function atualizarBarraPm(){
 async function salvarPermissoes(){
   var emails=Object.keys(S.pend); if(!emails.length) return;
   var c=pmContar();
-  if(!await confirmar('Salvar permissões', c.n+' alteração(ões) em '+c.pes+' pessoa(s). Vale na próxima vez que a pessoa entrar no app.','','Salvar')) return;
+  var vaoBloquear=emails.filter(function(e){ return S.pend[e] && S.pend[e][PM_ATIVO]===false; }).length;
+  var vaoLiberar=emails.filter(function(e){ return S.pend[e] && S.pend[e][PM_ATIVO]===true; }).length;
+  var txt=c.n+' alteração(ões) em '+c.pes+' pessoa(s). As permissões valem na próxima vez que a pessoa entrar no app.'
+    +(vaoBloquear?'<br><br><b style="color:var(--red)">🚫 '+vaoBloquear+' pessoa(s) serão BLOQUEADAS e desconectadas na hora.</b>':'')
+    +(vaoLiberar?'<br><b style="color:var(--green)">🔓 '+vaoLiberar+' pessoa(s) voltam a ter acesso.</b>':'');
+  if(!await confirmar('Salvar', txt,'',vaoBloquear?'Salvar e bloquear':'Salvar',vaoBloquear?'red':'')) return;
   S.salvando=true; desenhar();
   var erros=[], ok=0;
   for(var k=0;k<emails.length;k++){
     var u=S.usuarios.filter(function(x){ return x.email===emails[k]; })[0]; if(!u) continue;
     var marcadas=S.permissoes.filter(function(p){ return pmTem(u,p); });
     var r=await api('seg_usuario_salvar',{alvo:u.email,nome:u.nome,novo_email:u.email,cargo:u.cargo,telefone:u.telefone,veiculo:u.veiculo,
-      aviso_email:u.aviso_email,ativo:u.ativo?'SIM':'NAO',perms_def:'1',perms:marcadas.join('|')});
+      aviso_email:u.aviso_email,ativo:pmTem(u,PM_ATIVO)?'SIM':'NAO',perms_def:'1',perms:marcadas.join('|')});
     if(r && r.ok){ ok++; delete S.pend[u.email]; } else erros.push((u.nome||u.email)+': '+((r&&r.msg)||'erro'));
   }
   S.salvando=false;
