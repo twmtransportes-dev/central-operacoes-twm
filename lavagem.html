@@ -93,6 +93,23 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
 .li-nome{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;letter-spacing:.5px}
 .li-tipo{font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:600}
 .li-data{font-size:11px;color:var(--muted);margin-left:auto}
+.li-meio{flex:1;min-width:0}
+.li-obs{margin-top:4px;font-size:12px;line-height:1.35;color:var(--text);background:rgba(245,158,11,.08);border-left:3px solid var(--gold);border-radius:6px;padding:4px 8px;word-break:break-word}
+.li-obs.man{background:rgba(59,130,246,.08);border-left-color:#3b82f6}
+.hist-bar{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.hist-modos{display:flex;gap:6px}
+.hist-modos button{flex:1;padding:8px;border:1.5px solid var(--border2);border-radius:10px;background:var(--bg3);color:var(--muted);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.hist-modos button.on{border-color:var(--accent);color:var(--accent);background:rgba(6,182,212,.08)}
+.mes-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;margin:14px 0 8px;background:var(--bg2);border:1px solid var(--border2);border-left:4px solid var(--accent);border-radius:12px;cursor:pointer;user-select:none}
+.mes-hd:first-child{margin-top:0}
+.mes-nome{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:900;text-transform:uppercase;letter-spacing:.8px;color:var(--text)}
+.mes-info{font-size:11px;color:var(--muted);text-align:right;line-height:1.4}
+.mes-info b{color:var(--green)}
+.mes-seta{font-size:12px;color:var(--muted);transition:.2s;flex-shrink:0}
+.mes-hd.fechado .mes-seta{transform:rotate(-90deg)}
+.mes-corpo.fechado{display:none}
+.dia-hd{display:flex;justify-content:space-between;align-items:baseline;margin:12px 2px 6px;padding-bottom:4px;border-bottom:1px dashed var(--border2);font-size:12px;font-weight:800;color:var(--text);text-transform:capitalize}
+.dia-hd span{font-size:11px;font-weight:600;color:var(--muted);text-transform:none}
 .li-loc{padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;text-transform:uppercase}
 .loc-int{background:rgba(16,185,129,.15);color:var(--green);border:1px solid rgba(16,185,129,.3)}
 .loc-man{background:rgba(59,130,246,.15);color:#3b82f6;border:1px solid rgba(59,130,246,.3)}
@@ -254,6 +271,13 @@ body.light .app-header{box-shadow:0 1px 8px rgba(0,0,0,.08)}
 <!-- ── HISTÓRICO ── -->
 <div class="scr pad" id="scr-historico">
   <div style="font-size:10px;font-weight:700;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">Histórico de lavagens</div>
+  <div class="hist-bar">
+    <div class="srch-wrap" style="margin:0"><span class="srch-icon">🔍</span><input class="srch" id="hist-busca" placeholder="Buscar frota, lavajato, observação, O.S..." oninput="renderHistorico()"></div>
+    <div class="hist-modos">
+      <button id="hm-mes" class="on" onclick="setHistModo('mes')">📅 Por mês</button>
+      <button id="hm-dia" onclick="setHistModo('dia')">🗓️ Por dia</button>
+    </div>
+  </div>
   <div id="log-full"></div>
 </div>
 
@@ -648,18 +672,82 @@ function renderLogMini(){
   var r=[...registros].reverse().slice(0,6);
   if(!r.length){el.innerHTML='<div class="empty">Nenhum registro ainda</div>';return;}
   el.innerHTML=r.map(function(x){
-    return '<div class="log-item"><div class="li-dot"></div><div><div class="li-nome">'+x.frota+'</div><div class="li-tipo">'+x.tipo+'</div></div><div class="li-data">'+fmtDate(x.data)+'</div>'+lavSelo(x)+'</div>';
+    return '<div class="log-item"><div class="li-dot"></div><div class="li-meio"><div class="li-nome">'+x.frota+'</div><div class="li-tipo">'+x.tipo+'</div>'+lavObs(x)+'</div><div class="li-data">'+fmtDate(x.data)+'</div>'+lavSelo(x)+'</div>';
   }).join('');
 }
 
+// ── HISTÓRICO: separado por mês (igual aos Carros de apoio) ou por dia ──
+var _histModo='mes', _mesesAbertos={};
+var MESES_NOME=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+var DIAS_SEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function _hEsc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function _hNorm(t){return String(t==null?'':t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+// Observação: o texto escrito no registro (nome do lavajato / nota da Manutenção). Só aparece se tiver algo escrito.
+function lavObs(x){
+  var t=String(x&&x.lavajato||'').trim(); if(!t)return '';
+  if(lavEhManut(x)){var os=t.replace(/^LAVAGEM\s+E\s+MANUTEN[ÇC][ÃA]O\s*[·\-:]?\s*/i,'');
+    return '<div class="li-obs man">🔧 Aberta na Manutenção'+(os?' · '+_hEsc(os):'')+'</div>';}
+  return '<div class="li-obs">📝 '+_hEsc(t)+'</div>';
+}
+function _histLinha(x){
+  return '<div class="log-item"><div class="li-dot"></div><div class="li-meio"><div class="li-nome">'+_hEsc(x.frota)+'</div><div class="li-tipo">'+_hEsc(x.tipo)+'</div>'+lavObs(x)+'</div><div class="li-data">'+fmtDate(x.data)+'</div>'+lavSelo(x)+'</div>';
+}
+function _histCorpo(regs){
+  if(_histModo!=='dia')return regs.map(_histLinha).join('');
+  var h='',dia='';
+  regs.forEach(function(x,i){
+    if(x.data!==dia){
+      dia=x.data;
+      var n=0;for(var k=i;k<regs.length&&regs[k].data===dia;k++)n++;
+      var p=String(dia).split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);
+      h+='<div class="dia-hd">'+(isNaN(d)?'Sem data':DIAS_SEM[d.getDay()]+', '+p[2]+'/'+p[1])+'<span>'+n+' lavage'+(n>1?'ns':'m')+'</span></div>';
+    }
+    h+=_histLinha(x);
+  });
+  return h;
+}
+function setHistModo(m){
+  _histModo=m;
+  document.getElementById('hm-mes').classList.toggle('on',m==='mes');
+  document.getElementById('hm-dia').classList.toggle('on',m==='dia');
+  renderHistorico();
+}
+function toggleMesLav(hd,k){
+  var corpo=hd.nextElementSibling, fechar=!hd.classList.contains('fechado');
+  hd.classList.toggle('fechado',fechar); corpo.classList.toggle('fechado',fechar);
+  _mesesAbertos[k]=!fechar;
+  if(!fechar&&!corpo.getAttribute('data-ok')){corpo.innerHTML=_histCorpo(_histGrupos[k]||[]);corpo.setAttribute('data-ok','1');}
+}
+var _histGrupos={};
 function renderHistorico(){
   var el=document.getElementById('log-full');
-  var r=[...registros].reverse(), total=r.length;
-  if(!r.length){el.innerHTML='<div class="empty">Nenhum registro ainda</div>';return;}
-  r=r.slice(0,300);
-  el.innerHTML=(total>300?'<div class="empty" style="padding:6px 0 10px">Mostrando as 300 lavagens mais recentes de '+total+'. Para períodos antigos use o 📊 Relatório.</div>':'')+r.map(function(x){
-    return '<div class="log-item"><div class="li-dot"></div><div><div class="li-nome">'+x.frota+'</div><div class="li-tipo">'+x.tipo+' · Mês '+x.mes+'</div></div><div class="li-data">'+fmtDate(x.data)+'</div>'+lavSelo(x)+'</div>';
-  }).join('');
+  var q=_hNorm((document.getElementById('hist-busca')||{}).value||'').trim();
+  var toks=q?q.split(/\s+/):[];
+  var r=[...registros].reverse().filter(function(x){
+    if(!toks.length)return true;
+    var h=_hNorm([x.frota,x.tipo,x.local,x.lavajato,fmtDate(x.data),lavEhManut(x)?'manutencao':''].join(' '));
+    return toks.every(function(t){return h.indexOf(t)>=0;});
+  });
+  // mais recente primeiro (por data)
+  r.sort(function(a,b){return a.data<b.data?1:a.data>b.data?-1:(b.ts||0)-(a.ts||0);});
+  if(!r.length){el.innerHTML='<div class="empty">'+(toks.length?'Nada encontrado para essa busca':'Nenhum registro ainda')+'</div>';return;}
+  _histGrupos={};var ordem=[];
+  r.forEach(function(x){var k=String(x.data||'').slice(0,7)||'sem-data';if(!_histGrupos[k]){_histGrupos[k]=[];ordem.push(k);}_histGrupos[k].push(x);});
+  var html='';
+  ordem.forEach(function(k,idx){
+    var regs=_histGrupos[k];
+    var nInt=0,nExt=0,nMan=0,frs={};
+    regs.forEach(function(x){frs[x.frota]=1;if(lavEhManut(x))nMan++;if(String(x.local).toUpperCase()==='EXTERNO')nExt++;else nInt++;});
+    var aberto=(k in _mesesAbertos)?_mesesAbertos[k]:(toks.length?idx<6:idx===0);
+    var cls=aberto?'':' fechado';
+    var nome=k==='sem-data'?'Sem data':MESES_NOME[+k.slice(5,7)-1]+' '+k.slice(0,4);
+    html+='<div class="mes-hd'+cls+'" onclick="toggleMesLav(this,\''+k+'\')">'
+      +'<div class="mes-nome">📅 '+nome+'</div>'
+      +'<div style="display:flex;align-items:center;gap:10px"><div class="mes-info"><b>'+regs.length+'</b> lavage'+(regs.length>1?'ns':'m')+' · '+Object.keys(frs).length+' frota(s)'
+      +'<br>'+nInt+' interna(s) · '+nExt+' externa(s)'+(nMan?' · '+nMan+' na manut.':'')+'</div><span class="mes-seta">▼</span></div></div>'
+      +'<div class="mes-corpo'+cls+'"'+(aberto?' data-ok="1">'+_histCorpo(regs):'>')+'</div>';
+  });
+  el.innerHTML=html;
 }
 
 function setFiltro(f,el){
