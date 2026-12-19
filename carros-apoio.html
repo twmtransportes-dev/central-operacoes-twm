@@ -314,6 +314,28 @@ var _registroAtual  = null;
 var _fotoSaida      = '';
 var _fotoRetorno    = '';
 
+// ── ACESSO: quem registra e quem só consulta ────────────────────
+// null = script ainda sem o arquivo Acesso → tudo liberado como antes (nada trava).
+var APOIO_NIVEL = null;
+function apoioMaster(){ try{ return !!JSON.parse(localStorage.getItem('twm_permissoes')||'{}').admin_master; }catch(e){ return false; } }
+function podeRegistrar(){ return apoioMaster() || APOIO_NIVEL!=='CONSULTAR'; }
+function apoioAuth(){ try{ var u=JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; return {email:u.email||'', token:u.sessionToken||''}; }catch(e){ return {email:'',token:''}; } }
+function apoioChaveNivel(){ return 'twm_apoio_nivel_'+String(apoioAuth().email||'').toLowerCase(); }
+(function(){ try{ var c=localStorage.getItem(apoioChaveNivel()); if(c==='REGISTRAR'||c==='CONSULTAR') APOIO_NIVEL=c; }catch(e){} })();
+async function acessoCarregar(){
+  try{
+    var a=apoioAuth();
+    var res=await fetch(SCRIPT_URL+'?action=acesso_meu&email='+encodeURIComponent(a.email)+'&token='+encodeURIComponent(a.token)+'&_='+Date.now());
+    var j=await res.json();
+    if(j && j.ok && (j.nivel==='REGISTRAR'||j.nivel==='CONSULTAR')){ APOIO_NIVEL=j.nivel; try{ localStorage.setItem(apoioChaveNivel(),j.nivel); }catch(e){} }
+    else if(j && j.ok && !j.nivel){ APOIO_NIVEL=null; try{ localStorage.removeItem(apoioChaveNivel()); }catch(e){} }   // script antigo
+  }catch(e){ /* sem internet: fica o último nível conhecido */ }
+  try{ render(); }catch(e){}
+}
+function avisoConsulta(){
+  return podeRegistrar() ? '' : '<div class="alerta-box" style="border-color:rgba(59,130,246,.45)"><b>👁 Modo consulta</b><br>Você vê os carros e o histórico. Saída e retorno são registrados só por pessoas autorizadas.</div>';
+}
+
 // ── TOAST ─────────────────────────────────────────────────────
 var _toastT;
 function toast(msg, tipo){
@@ -390,8 +412,8 @@ function render(){
     var emUso=registrosServico.some(function(r){ return r.placa===c.placa && r.status==='EM USO'; });
     return !(info && info.ativo===false && !emUso);   // desativado some da lista (histórico fica)
   });
-  if(!visiveis.length){ div.innerHTML=caixaAlertas()+'<div class="empty">Nenhum carro ativo.</div>'; return; }
-  div.innerHTML=caixaAlertas()+visiveis.map(function(c){
+  if(!visiveis.length){ div.innerHTML=avisoConsulta()+caixaAlertas()+'<div class="empty">Nenhum carro ativo.</div>'; return; }
+  div.innerHTML=avisoConsulta()+caixaAlertas()+visiveis.map(function(c){
     var emUso=registrosServico.find(function(r){ return r.placa===c.placa && r.status==='EM USO'; });
     var cls=emUso?'em-uso':'disponivel';
     var statusHtml=emUso
@@ -401,7 +423,7 @@ function render(){
     if(emUso && limiteH>0){ var h=horasEmUso(emUso); if(h>limiteH) longo='<br><span style="color:var(--red);font-weight:700">⚠️ Em uso há '+Math.floor(h)+' h</span>'; }
     var detalhe=emUso
       ? '<div class="carro-detalhe">👤 '+emUso.motorista+' &nbsp;·&nbsp; 📍 '+emUso.local+'<br>🕐 Saída: '+emUso.data_saida+' &nbsp;·&nbsp; KM: '+emUso.km_saida+longo+'</div>'
-      : '<div class="carro-hint">Toque para registrar saída</div>';
+      : '<div class="carro-hint">'+(podeRegistrar()?'Toque para registrar saída':'Disponível')+'</div>';
     return '<div class="carro-card '+cls+'" data-placa="'+c.placa+'" onclick="abrirCarro(\''+c.placa+'\')">'+
       '<div class="carro-topo"><div class="carro-placa">🚗 '+c.placa+'</div>'+statusHtml+'</div>'+
       '<div class="carro-modelo">'+c.modelo+(c.cor?' · '+c.cor:'')+(c.ano?' · '+c.ano:'')+'</div>'+
@@ -461,6 +483,7 @@ async function kmHistCarregar(){
 
 // ── ABRIR CARRO ────────────────────────────────────────────────
 function abrirCarro(placa){
+  if(!podeRegistrar()){ toast('👁 Modo consulta: só pessoas autorizadas registram saída e retorno.'); return; }
   var carro=carrosServico.find(function(c){ return c.placa===placa; });
   var emUso=registrosServico.find(function(r){ return r.placa===placa && r.status==='EM USO'; });
   _carroAtual=carro;
@@ -514,7 +537,9 @@ async function confirmarSaida(){
     local:local,
     km_saida:km,
     data_saida:agora(),
-    status:'EM USO'
+    status:'EM USO',
+    email:apoioAuth().email,
+    token:apoioAuth().token
   });
 
   // Atualiza status local imediatamente (sem esperar o servidor)
@@ -541,7 +566,12 @@ async function confirmarSaida(){
       if(reg && json.id) reg.id = json.id;
       toast('✅ Saída registrada na planilha!','ok'); pubCarregar();
     } else {
-      toast('⚠️ Erro: '+(json.msg||'tente novamente'),'err');
+      toast('⚠️ '+(json.msg||'Erro: tente novamente'),'err');
+      if(json.codigo==='SO_CONSULTA'||json.codigo==='SESSAO_INVALIDA'){
+        if(json.codigo==='SO_CONSULTA'){ APOIO_NIVEL='CONSULTAR'; try{ localStorage.setItem(apoioChaveNivel(),'CONSULTAR'); }catch(e){} }
+        registrosServico=registrosServico.filter(function(r){ return r.id!==idGerado; });
+        carregar(); return;
+      }
     }
   }catch(e){ toast('⚠️ Salvo localmente — sem internet',''); }
   render();
@@ -572,7 +602,9 @@ async function confirmarRetorno(){
     registro_id:_registroAtual.id||'',
     km_retorno:km,
     data_retorno:agora(),
-    status:'DISPONÍVEL'
+    status:'DISPONÍVEL',
+    email:apoioAuth().email,
+    token:apoioAuth().token
   });
 
   // Atualiza status local imediatamente
@@ -588,7 +620,11 @@ async function confirmarRetorno(){
     if(jsonR.ok){
       toast('✅ Retorno registrado na planilha!','ok'); pubCarregar();
     } else {
-      toast('⚠️ Erro: '+(jsonR.msg||'tente novamente'),'err');
+      toast('⚠️ '+(jsonR.msg||'Erro: tente novamente'),'err');
+      if(jsonR.codigo==='SO_CONSULTA'||jsonR.codigo==='SESSAO_INVALIDA'){
+        if(jsonR.codigo==='SO_CONSULTA'){ APOIO_NIVEL='CONSULTAR'; try{ localStorage.setItem(apoioChaveNivel(),'CONSULTAR'); }catch(e){} }
+        carregar(); return;
+      }
     }
   }catch(e){ toast('⚠️ Salvo localmente — sem internet',''); }
   render();
@@ -951,7 +987,7 @@ async function motCadastrar(){
   var btn = document.getElementById('ms-cad-ok');
   _motCadastrando = true; btn.disabled = true; btn.textContent = '⏳';
   try{
-    var res  = await fetch(SCRIPT_URL+'?action=cadastrar_motorista&nome='+encodeURIComponent(nome)+'&_='+Date.now());
+    var res  = await fetch(SCRIPT_URL+'?action=cadastrar_motorista&nome='+encodeURIComponent(nome)+'&email='+encodeURIComponent(apoioAuth().email)+'&token='+encodeURIComponent(apoioAuth().token)+'&_='+Date.now());
     var data = await res.json();
     if(data.ok && data.nome){
       if(!_motoristas.some(function(m){ return motNorm(m.nome) === motNorm(data.nome); })){
@@ -1077,11 +1113,13 @@ async function cfgAbrirAba(){
 function cfgSub(nome){ CFG.aba=nome; cfgDesenhar(); }
 function cfgDesenhar(){
   var abas=[['carros','🚗 Carros'],['viagens','🧾 Viagens'],['regras','📏 Regras'],['log','🕘 Registro']];
+  if(apoioMaster()) abas.splice(3,0,['acesso','👥 Acesso']);
   var h='<div class="cfg-sub">'+abas.map(function(a){ return '<button class="'+(CFG.aba===a[0]?'on':'')+'" onclick="cfgSub(\''+a[0]+'\')">'+a[1]+'</button>'; }).join('')+'</div>';
   document.getElementById('cfg-corpo').innerHTML=h+'<div id="cfg-sec"></div>';
   if(CFG.aba==='carros') cfgDesenharCarros();
   else if(CFG.aba==='viagens') cfgCarregarViagens();
   else if(CFG.aba==='regras') cfgDesenharRegras();
+  else if(CFG.aba==='acesso') cfgCarregarAcesso();
   else cfgCarregarLog();
 }
 
@@ -1292,9 +1330,43 @@ async function cfgSalvarRegras(){
   _cfgBusy=false;
 }
 
+// ── ACESSO (só o administrador master) ─────────────────────────
+var ACESSO_LISTA=[];
+async function cfgCarregarAcesso(){
+  var sec=document.getElementById('cfg-sec'); sec.innerHTML='<div class="loading">⏳ Carregando...</div>';
+  try{
+    var j=await cfgCall('acesso_lista');
+    if(!j || !j.ok || !Array.isArray(j.pessoas)){
+      sec.innerHTML='<div class="empty">'+(j && j.ok ? '⚙️ O script do módulo ainda não tem o arquivo <b>Acesso</b>.<br>Instale o arquivo e faça a nova implantação.' : cfEsc(cfgMsgErro(j)))+'</div>'; return;
+    }
+    ACESSO_LISTA=j.pessoas;
+    var h='<div class="cfg-nota">Quem pode <b>registrar</b> saída e retorno e quem só <b>consulta</b>. Aparecem aqui as pessoas com o módulo liberado na lista de credenciais'+(j.coluna_modulo?' (coluna <b>'+cfEsc(j.coluna_modulo)+'</b>)':'')+'. Quem não for marcado fica só consultando. Administrador master sempre registra.</div>';
+    if(!j.pessoas.length) h+='<div class="empty">Ninguém com o módulo liberado ainda.</div>';
+    j.pessoas.forEach(function(p,i){
+      h+='<div class="cfg-card"><div class="cfg-top"><div><b>'+cfEsc(p.nome)+'</b><div class="cfg-lin">'+cfEsc(p.email)+'</div></div>'+
+        (p.master?'<span class="badge b-cz">🔒 Master · registra</span>':
+         '<select id="ac-'+i+'" style="padding:8px;border-radius:9px;font-size:14px"><option value="CONSULTAR"'+(p.nivel==='CONSULTAR'?' selected':'')+'>👁 Só consulta</option><option value="REGISTRAR"'+(p.nivel==='REGISTRAR'?' selected':'')+'>✍️ Registra</option></select>')+
+        '</div></div>';
+    });
+    if(j.pessoas.some(function(p){ return !p.master; })) h+='<button class="cfg-add" id="ac-salvar" onclick="cfgSalvarAcesso()">💾 Salvar acessos</button>';
+    sec.innerHTML=h;
+  }catch(e){ sec.innerHTML='<div class="empty">❌ Sem conexão.</div>'; }
+}
+async function cfgSalvarAcesso(){
+  var lista=[];
+  ACESSO_LISTA.forEach(function(p,i){ if(p.master) return; var el=document.getElementById('ac-'+i); if(el && el.value!==p.nivel) lista.push({email:p.email,nivel:el.value}); });
+  if(!lista.length){ toast('Nada foi alterado'); return; }
+  var b=document.getElementById('ac-salvar'); if(b){ b.disabled=true; b.textContent='⏳ Salvando...'; }
+  try{
+    var j=await cfgCall('acesso_salvar',{lista:JSON.stringify(lista)});
+    if(j && j.ok){ toast('✅ '+(j.msg||'Salvo'),'ok'); cfgCarregarAcesso(); }
+    else { toast('⚠️ '+cfgMsgErro(j),'err'); if(b){ b.disabled=false; b.textContent='💾 Salvar acessos'; } }
+  }catch(e){ toast('❌ Sem conexão','err'); if(b){ b.disabled=false; b.textContent='💾 Salvar acessos'; } }
+}
+
 // ── REGISTRO DE ALTERAÇÕES ─────────────────────────────────────
 var NOMES_ACAO={CARRO_CRIADO:'Carro adicionado',CARRO_EDITADO:'Carro editado',CARRO_PLACA_ALTERADA:'Placa alterada',CARRO_ATIVADO:'Carro reativado',CARRO_DESATIVADO:'Carro desativado',
-  REVISAO_FEITA:'Revisão feita',VIAGEM_EDITADA:'Viagem corrigida',VIAGEM_CANCELADA:'Viagem cancelada',REGRAS_ALTERADAS:'Regras alteradas',INSTALAR:'Instalação'};
+  REVISAO_FEITA:'Revisão feita',VIAGEM_EDITADA:'Viagem corrigida',VIAGEM_CANCELADA:'Viagem cancelada',REGRAS_ALTERADAS:'Regras alteradas',INSTALAR:'Instalação',ACESSO_ALTERADO:'Acesso alterado'};
 async function cfgCarregarLog(){
   var sec=document.getElementById('cfg-sec'); sec.innerHTML='<div class="loading">⏳ Carregando...</div>';
   try{
@@ -1311,6 +1383,7 @@ async function cfgCarregarLog(){
 }
 
 // ── INIT ───────────────────────────────────────────────────────
+acessoCarregar();
 carregar();
 motCarregarLista();
 cfgIniciar();
