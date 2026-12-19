@@ -58,6 +58,24 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .toast.on{transform:translateX(-50%) translateY(0)}
 .toast.ok{border-color:rgba(16,185,129,.5);color:var(--green)}.toast.err{border-color:rgba(239,68,68,.5);color:var(--red)}
 .vazio{text-align:center;color:var(--mu);padding:30px 10px;font-size:14px}
+/* online */
+.on-row{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--brd2);border-radius:12px;padding:10px 12px;margin-bottom:7px}
+.on-dot{width:11px;height:11px;border-radius:50%;flex:0 0 11px;background:var(--mu)}
+.on-dot.g{background:var(--green);box-shadow:0 0 0 4px rgba(16,185,129,.18)}.on-dot.a{background:var(--amber)}
+.on-row b{font-size:14px}.on-row small{display:block;color:var(--mu);font-size:12px}
+/* permissões */
+.pm-bar{position:sticky;bottom:0;background:var(--bg3);border:1px solid var(--brd2);border-radius:14px;padding:10px 12px;margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:5}
+.pm-bar span{flex:1;min-width:140px;font-size:13px;font-weight:600}
+.pm-wrap{overflow:auto;max-height:70vh;border:1px solid var(--brd2);border-radius:12px;background:var(--bg2)}
+.pm-tab{border-collapse:separate;border-spacing:0;font-size:12px}
+.pm-tab th,.pm-tab td{border-bottom:1px solid var(--brd);padding:6px 6px;text-align:center;background:var(--bg2)}
+.pm-tab th{position:sticky;top:0;z-index:2;vertical-align:bottom;height:120px}
+.pm-tab th .vt{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-size:11px;font-weight:700;color:var(--mu);letter-spacing:.3px}
+.pm-tab .nm{position:sticky;left:0;z-index:1;text-align:left;min-width:150px;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;border-right:1px solid var(--brd2)}
+.pm-tab th.nm{z-index:3}
+.pm-tab input{width:18px;height:18px}
+.pm-tab td.mud,.perm.mud{outline:2px solid var(--amber);outline-offset:-2px;background:rgba(245,158,11,.12)}
+.pm-tab tr.off .nm{opacity:.55}
 @media(min-width:700px){.overlay{align-items:center}.modal{border-radius:20px}.grid{grid-template-columns:repeat(3,1fr)}}
 </style>
 <link rel="stylesheet" href="twm-visual.css">
@@ -71,7 +89,8 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 
 <script>
 var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwAskGgXeNOKDB5sdt8VWdbpwPY6rYU1XVzPNzKgDvw9OF9XW92FJ_-wZMaYh5d6LzE/exec';
-var S = {aba:'painel', usuarios:[], permissoes:[], painel:null, cfg:null, log:[], busca:'', filtro:'todos'};
+var S = {aba:'painel', usuarios:[], permissoes:[], painel:null, cfg:null, log:[], busca:'', filtro:'todos',
+         online:null, onlineSem:false, pmVer:'', pmBusca:'', pmInativos:false, pend:{}, salvando:false};
 
 function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 function $(id){ return document.getElementById(id); }
@@ -124,7 +143,7 @@ function mostrarSenha(titulo, senha){
 // ── abas ───────────────────────────────────────────────────────
 function abaIr(a){ S.aba=a; render(); carregarAba(); }
 function render(){
-  var nomes=[['painel','Painel'],['usuarios','Usuários'],['regras','Regras'],['registro','Registro']];
+  var nomes=[['painel','Painel'],['online','Online'],['usuarios','Usuários'],['permissoes','Permissões'],['regras','Regras'],['registro','Registro']];
   var h='<div class="tabs">'+nomes.map(function(n){ return '<button class="tab '+(S.aba===n[0]?'on':'')+'" data-aba="'+n[0]+'">'+n[1]+'</button>'; }).join('')+'</div><div class="content" id="corpo"></div>';
   $('app').innerHTML=h;
   Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){ b.onclick=function(){ abaIr(b.dataset.aba); }; });
@@ -134,15 +153,24 @@ function desenhar(){
   var c=$('corpo'); if(!c) return;
   if(S.aba==='painel') c.innerHTML=htmlPainel();
   else if(S.aba==='usuarios') c.innerHTML=htmlUsuarios();
+  else if(S.aba==='online') c.innerHTML=htmlOnline();
+  else if(S.aba==='permissoes') c.innerHTML=htmlPermissoes();
   else if(S.aba==='regras') c.innerHTML=htmlRegras();
   else c.innerHTML=htmlRegistro();
   ligar();
 }
+async function carregarOnline(){
+  var r=await api('online_lista');
+  if(r && r.ok && r.online && typeof r.online==='object'){ S.online=r; S.onlineSem=false; }
+  else if(r && r.ok){ S.online=null; S.onlineSem=true; }      // Script login ainda sem o arquivo Online
+  return r;
+}
 async function carregarAba(){
-  var c=$('corpo'); if(c && !((S.aba==='painel'&&S.painel)||(S.aba==='usuarios'&&S.usuarios.length)||(S.aba==='regras'&&S.cfg))) c.innerHTML='<div class="vazio">Carregando…</div>';
+  var c=$('corpo'); if(c && !((S.aba==='painel'&&S.painel)||((S.aba==='usuarios'||S.aba==='permissoes')&&S.usuarios.length)||(S.aba==='online'&&S.usuarios.length&&(S.online||S.onlineSem))||(S.aba==='regras'&&S.cfg))) c.innerHTML='<div class="vazio">Carregando…</div>';
   var r;
-  if(S.aba==='painel'){ r=await api('seg_painel'); if(r.ok){ S.painel=r; S.cfg=r.cfg?{cfg:r.cfg}:S.cfg; } }
-  else if(S.aba==='usuarios'){ r=await api('seg_usuarios'); if(r.ok){ S.usuarios=r.usuarios; S.permissoes=r.permissoes; } }
+  if(S.aba==='painel'){ r=await api('seg_painel'); if(r.ok){ S.painel=r; S.cfg=r.cfg?{cfg:r.cfg}:S.cfg; } try{ await carregarOnline(); }catch(e){} }
+  else if(S.aba==='usuarios'||S.aba==='permissoes'){ r=await api('seg_usuarios'); if(r.ok){ S.usuarios=r.usuarios; S.permissoes=r.permissoes; } }
+  else if(S.aba==='online'){ r=await api('seg_usuarios'); if(r.ok){ S.usuarios=r.usuarios; S.permissoes=r.permissoes; } try{ await carregarOnline(); }catch(e){} }
   else if(S.aba==='regras'){ r=await api('seg_config_ver'); if(r.ok) S.cfg=r; }
   else { r=await api('seg_log',{q:S.busca,limite:80}); if(r.ok) S.log=r.itens; }
   if(r && !r.ok){ if(r.codigo) return; var cc=$('corpo'); if(cc) cc.innerHTML='<div class="msg err">'+esc(r.msg||'Erro')+'</div><button class="btn" onclick="carregarAba()">Tentar de novo</button>'; return; }
@@ -153,7 +181,8 @@ async function carregarAba(){
 function htmlPainel(){
   var p=S.painel; if(!p) return '';
   var n=p.contagem, h='<div class="grid">'
-   +'<div class="stat good" id="st-log" style="cursor:pointer"><b>'+n.logados+'</b><span>Logados (sessão ativa)</span></div>'
+   +(S.online?'<div class="stat good" id="st-on" style="cursor:pointer"><b>'+contarOnline()+'</b><span>🟢 Online agora</span></div>':'')
+   +'<div class="stat" id="st-log" style="cursor:pointer"><b>'+n.logados+'</b><span>Com sessão aberta</span></div>'
    +'<div class="stat"><b>'+n.ativos+'</b><span>Usuários ativos</span></div>'
    +'<div class="stat '+(n.senha_texto?'bad':'good')+'"><b>'+n.senha_texto+'</b><span>Senhas em texto</span></div>'
    +'<div class="stat good"><b>'+n.protegidas+'</b><span>Senhas protegidas</span></div>'
@@ -302,6 +331,137 @@ function novaPermissao(){
   };
 }
 
+// ── ONLINE ─────────────────────────────────────────────────────
+var NOMES_TELA={'index.html':'Início','check_list_motoristas.html':'Check List','manutencao.html':'Manutenção','manutencao_preventivas.html':'Preventivas',
+  'pneus.html':'Pneus','estoque.html':'Estoque de pneus','carros-apoio.html':'Carros de apoio','abastecimento.html':'Abastecimento','lavagem.html':'Lavagem',
+  'status_logistico.html':'Status logístico','relatorios.html':'Relatórios','seguranca.html':'Segurança','gestao_frota.html':'Gestão de Frota',
+  'painel_executivo.html':'Painel Executivo','checklist_lvt.html':'Check List LVT','checklist_seguranca_mensal.html':'Segurança mensal','mapa.html':'Mapa',
+  'documentos.html':'Documentos','compras.html':'Compras','jornada.html':'Jornada','mural.html':'Mural'};
+function infoOnline(email){ return S.online && S.online.online ? S.online.online[String(email||'').toLowerCase()] : null; }
+function minutosDesde(t){ var base=(S.online&&S.online.agora)||Date.now(); return Math.max(0,Math.round((base-t)/60000)); }
+function contarOnline(){ if(!S.online||!S.online.online) return 0; var lim=S.online.agora_min||5, n=0; Object.keys(S.online.online).forEach(function(e){ if(minutosDesde(S.online.online[e].t)<=lim) n++; }); return n; }
+function htmlOnline(){
+  var h='';
+  if(S.onlineSem){
+    h+='<div class="box"><h3>Online agora</h3><p>Para ver quem está usando o app neste momento, instale o arquivo <b>Online</b> no Script login e faça a nova implantação. Enquanto isso, a lista abaixo mostra quem tem sessão aberta e o último login.</p></div>';
+  }
+  var lim=(S.online&&S.online.agora_min)||5, agora=[], recentes=[], resto=[];
+  S.usuarios.forEach(function(u){
+    if(!u.ativo) return;
+    var o=infoOnline(u.email);
+    if(o){ var m=minutosDesde(o.t); (m<=lim?agora:recentes).push({u:u,o:o,m:m}); }
+    else if(u.sessao) resto.push({u:u});
+  });
+  agora.sort(function(a,b){ return a.m-b.m; }); recentes.sort(function(a,b){ return a.m-b.m; });
+  resto.sort(function(a,b){ return (b.u.ultimo_login_ms||0)-(a.u.ultimo_login_ms||0); });
+  var linha=function(x,cls,txt){ return '<div class="on-row"><span class="on-dot '+cls+'"></span><div style="flex:1;min-width:0"><b>'+esc(x.u.nome||x.u.email)+'</b><small>'+txt+'</small></div></div>'; };
+  var onde=function(o){ return o.pagina?(' · '+esc(NOMES_TELA[o.pagina]||o.pagina.replace(/\.html$/,''))):''; };
+  var tempo=function(m){ return m<1?'agora':(m<60?'há '+m+' min':'há '+Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':'')); };
+  if(!S.onlineSem){
+    h+='<div class="box"><h3>🟢 Online agora ('+agora.length+')</h3><p>Com o app aberto nos últimos '+lim+' minutos. Atualiza sozinho a cada minuto.</p>'
+      +(agora.length?agora.map(function(x){ return linha(x,'g',tempo(x.m)+onde(x.o)); }).join(''):'<div class="vazio" style="padding:14px">Ninguém neste momento.</div>')+'</div>';
+    if(recentes.length) h+='<div class="box"><h3>🟡 Vistos nas últimas horas ('+recentes.length+')</h3>'+recentes.map(function(x){ return linha(x,'a',tempo(x.m)+onde(x.o)); }).join('')+'</div>';
+  }
+  if(resto.length) h+='<div class="box"><h3>Sessão aberta'+(S.onlineSem?'':', sem sinal recente')+' ('+resto.length+')</h3><p>Entraram no app e não saíram, mas não usaram nas últimas horas (ou o celular ainda não atualizou o app).</p>'
+    +resto.map(function(x){ return linha(x,'',x.u.ultimo_login?'último login '+esc(x.u.ultimo_login):'sem registro de login'); }).join('')+'</div>';
+  return h||'<div class="vazio">Nenhum usuário.</div>';
+}
+
+// ── PERMISSÕES (todas as pessoas × todas as permissões) ────────
+function pmTem(u,p){ var e=u.email; if(S.pend[e] && S.pend[e][p]!==undefined) return S.pend[e][p]; return !!(u.perms&&u.perms[p]); }
+function pmMudou(u,p){ return !!(S.pend[u.email] && S.pend[u.email][p]!==undefined); }
+function pmContar(){ var n=0,pes=0; Object.keys(S.pend).forEach(function(e){ var k=Object.keys(S.pend[e]).length; if(k){ n+=k; pes++; } }); return {n:n,pes:pes}; }
+function pmMarcar(email,p,v){
+  var u=S.usuarios.filter(function(x){ return x.email===email; })[0]; if(!u) return;
+  var orig=!!(u.perms&&u.perms[p]);
+  if(!S.pend[email]) S.pend[email]={};
+  if(v===orig) delete S.pend[email][p]; else S.pend[email][p]=v;
+  if(!Object.keys(S.pend[email]).length) delete S.pend[email];
+}
+function pmLista(){
+  var q=S.pmBusca.trim().toLowerCase();
+  return S.usuarios.filter(function(u){
+    if(!u.email) return false;
+    if(!S.pmInativos && !u.ativo) return false;
+    if(q && (u.nome+' '+u.email+' '+u.cargo).toLowerCase().indexOf(q)<0) return false;
+    return true;
+  }).sort(function(a,b){ return String(a.nome||a.email).localeCompare(String(b.nome||b.email),'pt-BR'); });
+}
+function htmlPermissoes(){
+  if(!S.permissoes.length) return '<div class="vazio">Nenhuma permissão encontrada na planilha.</div>';
+  var lista=pmLista(), c=pmContar();
+  var h='<div class="box"><h3>Permissões</h3><p>Todas as pessoas cadastradas e todas as permissões da planilha de credenciais. Marque ou desmarque e toque em <b>Salvar</b>. Nada muda na planilha antes disso.</p>'
+    +'<div class="row"><select class="inp" id="pm-ver" style="flex:2;min-width:170px"><option value="">📋 Tabela completa</option>'
+    +S.permissoes.map(function(p){ var n=S.usuarios.filter(function(u){ return u.ativo && pmTem(u,p); }).length; return '<option value="'+esc(p)+'" '+(S.pmVer===p?'selected':'')+'>'+esc(p)+' ('+n+')</option>'; }).join('')+'</select>'
+    +'<input class="inp" id="pm-busca" placeholder="Buscar pessoa…" value="'+esc(S.pmBusca)+'" style="flex:2;min-width:140px"></div>'
+    +'<div class="row" style="margin:0"><label class="perm" style="flex:1"><input type="checkbox" id="pm-inat" '+(S.pmInativos?'checked':'')+'> Mostrar inativos</label><button class="btn gray" id="b-perm2" style="margin:0">+ Nova permissão</button></div></div>';
+  if(S.pmVer){
+    var p=S.pmVer;
+    h+='<div class="box"><h3>'+esc(p)+'</h3><p>'+lista.filter(function(u){ return pmTem(u,p); }).length+' de '+lista.length+' marcados.</p><div class="perms" style="grid-template-columns:1fr">'
+      +lista.map(function(u){ return '<label class="perm'+(pmMudou(u,p)?' mud':'')+'"><input type="checkbox" data-pe="'+esc(u.email)+'" data-pp="'+esc(p)+'" '+(pmTem(u,p)?'checked':'')+'><span style="flex:1"><b>'+esc(u.nome||u.email)+'</b>'+(u.ativo?'':' <span class="chip r">Inativo</span>')+'<br><small style="color:var(--mu)">'+esc(u.email)+(u.cargo?' · '+esc(u.cargo):'')+'</small></span></label>'; }).join('')
+      +'</div></div>';
+  } else {
+    h+='<div class="pm-wrap"><table class="pm-tab"><thead><tr><th class="nm">Pessoa</th>'+S.permissoes.map(function(p){ return '<th><span class="vt">'+esc(p)+'</span></th>'; }).join('')+'</tr></thead><tbody>'
+      +lista.map(function(u){ return '<tr class="'+(u.ativo?'':'off')+'"><td class="nm" title="'+esc(u.email)+'">'+esc(u.nome||u.email)+'</td>'
+        +S.permissoes.map(function(p){ return '<td class="'+(pmMudou(u,p)?'mud':'')+'"><input type="checkbox" data-pe="'+esc(u.email)+'" data-pp="'+esc(p)+'" '+(pmTem(u,p)?'checked':'')+' aria-label="'+esc((u.nome||u.email)+' – '+p)+'"></td>'; }).join('')+'</tr>'; }).join('')
+      +'</tbody></table></div>';
+    if(!lista.length) h+='<div class="vazio">Ninguém encontrado.</div>';
+  }
+  if(c.n) h+='<div class="pm-bar"><span>✏️ '+c.n+' alteração(ões) em '+c.pes+' pessoa(s)</span><button class="btn gray" id="pm-desfazer" style="margin:0">Desfazer</button><button class="btn green" id="pm-salvar" style="margin:0" '+(S.salvando?'disabled':'')+'>'+(S.salvando?'Salvando…':'Salvar')+'</button></div>';
+  return h;
+}
+function ligarPermissoes(){
+  var v=$('pm-ver'); if(!v) return;
+  v.onchange=function(){ S.pmVer=v.value; desenhar(); };
+  var q=$('pm-busca'); if(q) q.oninput=function(){ S.pmBusca=q.value; var pos=q.selectionStart; desenhar(); var n=$('pm-busca'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} } };
+  var ia=$('pm-inat'); if(ia) ia.onchange=function(){ S.pmInativos=ia.checked; desenhar(); };
+  var np=$('b-perm2'); if(np) np.onclick=novaPermissao;
+  Array.prototype.forEach.call(document.querySelectorAll('input[data-pe]'),function(cb){
+    cb.onchange=function(){
+      pmMarcar(cb.dataset.pe, cb.dataset.pp, cb.checked);
+      var cel=cb.closest('td')||cb.closest('label'); if(cel){ var u=S.usuarios.filter(function(x){ return x.email===cb.dataset.pe; })[0]; cel.classList.toggle('mud', !!(u&&pmMudou(u,cb.dataset.pp))); }
+      atualizarBarraPm();
+    };
+  });
+  var d=$('pm-desfazer'); if(d) d.onclick=function(){ S.pend={}; desenhar(); };
+  var sv=$('pm-salvar'); if(sv) sv.onclick=salvarPermissoes;
+}
+function atualizarBarraPm(){
+  var y=window.scrollY, w=document.querySelector('.pm-wrap'), sl=w?w.scrollLeft:0, st=w?w.scrollTop:0;
+  desenhar(); window.scrollTo(0,y);
+  var w2=document.querySelector('.pm-wrap'); if(w2){ w2.scrollLeft=sl; w2.scrollTop=st; }
+}
+async function salvarPermissoes(){
+  var emails=Object.keys(S.pend); if(!emails.length) return;
+  var c=pmContar();
+  if(!await confirmar('Salvar permissões', c.n+' alteração(ões) em '+c.pes+' pessoa(s). Vale na próxima vez que a pessoa entrar no app.','','Salvar')) return;
+  S.salvando=true; desenhar();
+  var erros=[], ok=0;
+  for(var k=0;k<emails.length;k++){
+    var u=S.usuarios.filter(function(x){ return x.email===emails[k]; })[0]; if(!u) continue;
+    var marcadas=S.permissoes.filter(function(p){ return pmTem(u,p); });
+    var r=await api('seg_usuario_salvar',{alvo:u.email,nome:u.nome,novo_email:u.email,cargo:u.cargo,telefone:u.telefone,veiculo:u.veiculo,
+      aviso_email:u.aviso_email,ativo:u.ativo?'SIM':'NAO',perms_def:'1',perms:marcadas.join('|')});
+    if(r && r.ok){ ok++; delete S.pend[u.email]; } else erros.push((u.nome||u.email)+': '+((r&&r.msg)||'erro'));
+  }
+  S.salvando=false;
+  var r2=await api('seg_usuarios'); if(r2.ok){ S.usuarios=r2.usuarios; S.permissoes=r2.permissoes; }
+  desenhar();
+  if(erros.length){ abrir('<h2>Algumas não salvaram<button onclick="fechar()">×</button></h2><div class="msg err">'+erros.map(esc).join('<br>')+'</div><p style="font-size:12px;color:var(--mu)">As outras ('+ok+') foram salvas. As que deram erro continuam marcadas em amarelo.</p>'); }
+  else toast('✅ Permissões salvas ('+ok+' pessoa(s))','ok');
+}
+
+// ── atualização automática (a cada 1 min, só com a tela aberta e sem nada sendo editado) ──
+setInterval(function(){
+  try{
+    if(document.hidden || !navigator.onLine || S.salvando) return;
+    if($('ov') && $('ov').classList.contains('on')) return;
+    var foco=document.activeElement; if(foco && (foco.tagName==='INPUT'||foco.tagName==='SELECT'||foco.tagName==='TEXTAREA')) return;
+    if(S.aba==='permissoes' && Object.keys(S.pend).length) return;
+    if(['painel','online','usuarios','permissoes'].indexOf(S.aba)>=0) carregarAba();
+  }catch(e){}
+},60000);
+
 // ── REGRAS ─────────────────────────────────────────────────────
 function htmlRegras(){
   var c=S.cfg&&S.cfg.cfg; if(!c) return '';
@@ -349,6 +509,8 @@ function ligar(){
     var r=await api('seg_exigir_troca',{todos:'1'}); toast(r.msg||'Erro',r.ok?'ok':'err'); carregarAba();
   });
   b('st-log',function(){ S.filtro='logados'; S.busca=''; abaIr('usuarios'); });
+  b('st-on',function(){ abaIr('online'); });
+  ligarPermissoes();
   b('b-novo',novoUsuario); b('b-perm',novaPermissao);
   var q=$('busca'); if(q) q.oninput=function(){ S.busca=q.value; var l=$('lista'); var pos=q.selectionStart; desenhar(); var n=$('busca'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} } };
   var f=$('filtro'); if(f) f.onchange=function(){ S.filtro=f.value; desenhar(); };

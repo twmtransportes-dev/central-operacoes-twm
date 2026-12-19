@@ -1,6 +1,16 @@
 /* TWM DataLink — visual padrão (3 cores) + menu lateral no computador.
-   Só muda a aparência: não chama servidor, não grava dados, não mexe na lógica dos módulos.
+   Só muda a aparência: não grava dados, não mexe na lógica dos módulos.
+   (A única chamada ao servidor é a do twm-online.js, carregado daqui: o sinal de "estou online".)
    Desligar (voltar ao visual antigo neste aparelho): localStorage.setItem('twm_visual','antigo') */
+// "estou online" (arquivo twm-online.js): carregado em todas as telas, mesmo com o visual antigo
+(function () {
+  try {
+    if (window.TWM_ONLINE || document.getElementById('twm-online')) return;
+    var so = document.createElement('script'); so.id = 'twm-online'; so.src = 'twm-online.js'; so.async = true;
+    (document.head || document.documentElement).appendChild(so);
+  } catch (e) {}
+})();
+
 (function () {
   try { if (localStorage.getItem('twm_visual') === 'antigo') return; } catch (e) {}
   var html = document.documentElement;
