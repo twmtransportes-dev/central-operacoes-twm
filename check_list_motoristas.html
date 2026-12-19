@@ -410,6 +410,32 @@ const CAMPOS = [
 // estiver instalada, vale o que está escrito aqui em cima (nada quebra).
 var CAMPOS_TODOS = CAMPOS.slice();
 var CL_ITENS_OFF = [];
+var CL_FOTO_OFF = false;          // selfie desativada na Config → não aparece e vai como N/A
+function reconstruirCampos() {
+  CAMPOS.length = 0;
+  CAMPOS_TODOS.forEach(function(c){
+    if (c.tipo === 'simnao' && CL_ITENS_OFF.indexOf(c.id) >= 0) return;
+    if (c.tipo === 'foto' && CL_FOTO_OFF) return;
+    CAMPOS.push(c);
+  });
+}
+// Campos que não são Sim/Não (hoje: a selfie). O KM é sempre manual e obrigatório (até entrar o rastreador).
+function aplicarConfigCampos(campos) {
+  try {
+    if (!campos || !campos.length) return;
+    campos.forEach(function(cp){
+      if (!cp || cp.id !== 'auto_avaliacao') return;
+      CAMPOS_TODOS.forEach(function(c){
+        if (c.tipo === 'foto' && c.id === 'auto_avaliacao') {
+          if (cp.texto) c.label = String(cp.texto);
+          c.required = cp.obrigatorio !== false;
+        }
+      });
+      CL_FOTO_OFF = cp.ativo === false;
+    });
+    reconstruirCampos();
+  } catch(e) {}
+}
 function aplicarConfigItens(itens) {
   try {
     if (!itens || !itens.length) return;
@@ -423,12 +449,12 @@ function aplicarConfigItens(itens) {
       if (it.ativo === false) off.push(c.id);
     });
     CL_ITENS_OFF = off;
-    CAMPOS.length = 0;
-    CAMPOS_TODOS.forEach(function(c){ if (!(c.tipo === 'simnao' && off.indexOf(c.id) >= 0)) CAMPOS.push(c); });
+    reconstruirCampos();
   } catch(e) {}
 }
 (function(){
   try { aplicarConfigItens(JSON.parse(localStorage.getItem('twm_cl_itens_cfg') || '[]')); } catch(e) {}
+  try { aplicarConfigCampos(JSON.parse(localStorage.getItem('twm_cl_campos_cfg') || '[]')); } catch(e) {}
   try {
     fetch(SCRIPT_URL + '?action=cfgchk_publico&_=' + Date.now())
       .then(function(r){ return r.json(); })
@@ -436,6 +462,10 @@ function aplicarConfigItens(itens) {
         if (j && j.ok && j.itens && j.itens.length) {
           try { localStorage.setItem('twm_cl_itens_cfg', JSON.stringify(j.itens)); } catch(e) {}
           aplicarConfigItens(j.itens);
+        }
+        if (j && j.ok && j.campos && j.campos.length) {
+          try { localStorage.setItem('twm_cl_campos_cfg', JSON.stringify(j.campos)); } catch(e) {}
+          aplicarConfigCampos(j.campos);
         }
       }).catch(function(){});
   } catch(e) {}
@@ -607,12 +637,12 @@ async function enviarParaPlanilha(registro) {
       carretas:             registro.carretas || '',
       id_app:               registro.id || '',   // o script usa CL-<este código>: mesmo ID na planilha e no Supabase
       respostas:            JSON.stringify(respostas),
-      auto_avaliacao:       fotoUrl ? 'Foto enviada' : '',
+      auto_avaliacao:       fotoUrl ? 'Foto enviada' : (CL_FOTO_OFF ? 'N/A' : ''),
       foto_url:             fotoUrl,
       assinatura_url:       assinaUrl,
     });
     // Cópia paralela no Supabase (teste de fogo) — nunca bloqueia nem quebra o envio normal
-    try { if (window.TWMSB) TWMSB.checklist({ id: 'CL-' + registro.id, veiculo: registro.veiculo||'', placa: registro.placa||'', motorista: registro.motorista||'', km_atual: registro.km_atual||'', data_hora: registro.data_hora||'', email: emailUser, carreta_reserva: registro.carreta_reserva||'', justificativa: registro.justificativa||'', solicitacao_manutencao: registro.solicitacao_manutencao||'', frota_manutencao: registro.frota_manutencao||registro.veiculo||'', carretas: registro.carretas||'', respostas: respostas, auto_avaliacao: fotoUrl?'Foto enviada':'', foto_url: fotoUrl, assinatura_url: assinaUrl }); } catch(e) {}
+    try { if (window.TWMSB) TWMSB.checklist({ id: 'CL-' + registro.id, veiculo: registro.veiculo||'', placa: registro.placa||'', motorista: registro.motorista||'', km_atual: registro.km_atual||'', data_hora: registro.data_hora||'', email: emailUser, carreta_reserva: registro.carreta_reserva||'', justificativa: registro.justificativa||'', solicitacao_manutencao: registro.solicitacao_manutencao||'', frota_manutencao: registro.frota_manutencao||registro.veiculo||'', carretas: registro.carretas||'', respostas: respostas, auto_avaliacao: fotoUrl?'Foto enviada':(CL_FOTO_OFF?'N/A':''), foto_url: fotoUrl, assinatura_url: assinaUrl }); } catch(e) {}
     const ctrlPlanilha = new AbortController();
     const timeoutPlanilha = setTimeout(() => ctrlPlanilha.abort(), 25000);
     const res = await fetch(SCRIPT_URL + '?' + params.toString(), { signal: ctrlPlanilha.signal });
@@ -1093,7 +1123,7 @@ function renderForm() {
       fotoWrap.innerHTML = '<div id="foto-preview-wrap">'
         + '<div class="foto-empty"><div class="foto-empty-icon">📷</div>'
         + '<div class="foto-empty-txt">Tirar selfie</div>'
-        + '<div class="foto-empty-sub">Toque para abrir a câmera</div></div></div>'
+        + '<div class="foto-empty-sub">' + (campo.required ? 'Toque para abrir a câmera' : 'Opcional · toque para abrir a câmera') + '</div></div></div>'
         + '<div class="foto-btn-wrap">'
         + '<button class="foto-btn" id="btn-cam">📷 Câmera</button>'
         + '<button class="foto-btn" id="btn-gal">🖼 Galeria</button>'
@@ -2253,15 +2283,45 @@ function htmlItens(){
   var h='<div class="box"><h3>Itens do checklist</h3><p>Mude o texto, desative ou deixe opcional. Desativado não aparece para o motorista e vai para a planilha como N/A. Os itens novos exigem mudança na planilha, por isso não se criam aqui. O ajuste chega ao celular do motorista na próxima vez que ele abrir o checklist com internet.</p>'
     +'<div class="irow" style="font-weight:700;font-size:11px;color:var(--mu)"><span>TEXTO</span><span style="text-align:center">ATIVO</span><span style="text-align:center">OBRIG.</span></div>';
   h+=d.itens.map(function(it,i){ return '<div class="irow"><input class="inp" data-it="'+i+'" data-k="texto" value="'+esc(it.texto)+'" style="padding:8px"><input type="checkbox" data-it="'+i+'" data-k="ativo"'+(it.ativo?' checked':'')+'><input type="checkbox" data-it="'+i+'" data-k="obrigatorio"'+(it.obrigatorio?' checked':'')+'></div>'; }).join('');
+  h+=htmlCamposExtras(d);
   return h+'<label class="lbl">Motivo (opcional)</label><input class="inp" id="it-motivo"><div style="margin-top:12px"><button class="btn green" id="it-salvar">Salvar itens</button></div></div>';
+}
+// Foto (selfie) e KM: não são itens Sim/Não, por isso ficam num bloco à parte
+function htmlCamposExtras(d){
+  var h='<div style="margin-top:18px;font-family:\'Barlow Condensed\',sans-serif;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.5px">📷 Foto e dados</div>'
+    +'<div class="irow" style="font-weight:700;font-size:11px;color:var(--mu)"><span>CAMPO</span><span style="text-align:center">ATIVO</span><span style="text-align:center">OBRIG.</span></div>';
+  if(!d.campos){
+    return h+'<p style="margin:8px 0 0">Para ligar ou desligar a foto aqui, atualize o arquivo <b>Config</b> do script do Check List.</p>';
+  }
+  d.campos.forEach(function(c,i){
+    if(c.travado){
+      h+='<div class="irow"><div class="inp" style="padding:8px;opacity:.85">🔒 '+esc(c.texto)+'<br><small style="color:var(--mu);font-size:11px">Digitado pelo motorista. Vai passar a vir do rastreador quando a API entrar.</small></div>'
+        +'<input type="checkbox" checked disabled><input type="checkbox" checked disabled></div>';
+    } else {
+      h+='<div class="irow"><input class="inp" data-cp="'+i+'" data-k="texto" value="'+esc(c.texto)+'" style="padding:8px">'
+        +'<input type="checkbox" data-cp="'+i+'" data-k="ativo"'+(c.ativo?' checked':'')+'>'
+        +'<input type="checkbox" data-cp="'+i+'" data-k="obrigatorio"'+(c.obrigatorio?' checked':'')+(c.ativo?'':' disabled')+'></div>';
+    }
+  });
+  return h+'<p style="margin:8px 0 0">Foto <b>desativada</b> não aparece para o motorista e vai para a planilha como N/A. <b>Ativa sem OBRIG.</b> aparece, mas o motorista pode enviar sem tirar.</p>';
 }
 function ligarItens(){
   var b=$('it-salvar'); if(!b) return;
+  Array.prototype.forEach.call(R.querySelectorAll('[data-cp][data-k="ativo"]'),function(a){
+    a.onchange=function(){ var o=R.querySelector('[data-cp="'+a.dataset.cp+'"][data-k="obrigatorio"]'); if(o){ o.disabled=!a.checked; if(!a.checked) o.checked=false; } };
+  });
   b.onclick=async function(){
     var itens=S.dados.itens.map(function(it){ return {id:it.id,texto:it.texto,ativo:it.ativo,obrigatorio:it.obrigatorio}; });
     Array.prototype.forEach.call(R.querySelectorAll('[data-it]'),function(el){
       var i=+el.dataset.it, k=el.dataset.k; itens[i][k]=el.type==='checkbox'?el.checked:el.value;
     });
+    if(S.dados.campos){
+      var campos=S.dados.campos.map(function(c){ return {id:c.id,texto:c.texto,ativo:c.ativo,obrigatorio:c.obrigatorio,travado:c.travado}; });
+      Array.prototype.forEach.call(R.querySelectorAll('[data-cp]'),function(el){
+        var i=+el.dataset.cp, k=el.dataset.k; campos[i][k]=el.type==='checkbox'?el.checked:el.value;
+      });
+      campos.forEach(function(c){ if(!c.travado){ if(!c.ativo) c.obrigatorio=false; itens.push({id:c.id,texto:c.texto,ativo:c.ativo,obrigatorio:c.obrigatorio}); } });
+    }
     var res=await api('cfgchk_itens_salvar',{itens:JSON.stringify(itens),motivo:$('it-motivo').value});
     toast(res.msg||'Erro',res.ok?'ok':'err'); if(res.ok) recarregarTudo();
   };
