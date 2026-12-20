@@ -2656,9 +2656,12 @@ function renderHistorico() {
   var elHoje  = document.getElementById('hs-hoje');  if(elHoje)  elHoje.textContent  = hoje;
   var elMes   = document.getElementById('hs-mes');   if(elMes)   elMes.textContent   = esteMes;
 
-  // Busca por frota
-  var busca = norm((document.getElementById('hist-busca')||{}).value || '');
-  var lista = busca ? todasConcl.filter(function(o){ return norm(o.frota||'').indexOf(busca) >= 0; }) : todasConcl;
+  // Busca em tudo: frota, serviço, solução, mecânico, datas, nº da O.S., oficina, motorista, comentários.
+  // Várias palavras = precisa ter todas (ex.: "pneu 183", "freio pastor", "12/2026").
+  var buscaTxt = ((document.getElementById('hist-busca')||{}).value || '').trim();
+  var busca = norm(buscaTxt);
+  var toks = histTokens(busca);
+  var lista = toks.length ? todasConcl.filter(function(o){ return histCasa(histTextoOS(o), toks); }) : todasConcl;
 
   // Mais recente primeiro
   lista = lista.slice().sort(function(a,b){ return (b.ts_concl||b.ts||0) - (a.ts_concl||a.ts||0); });
@@ -2667,7 +2670,7 @@ function renderHistorico() {
   if (!div) return;
 
   if (!lista.length) {
-    div.innerHTML = '<div class="pend-empty">'+(busca?'🔍 Nenhuma O.S. encontrada para "'+busca+'"':'📋 Nenhuma O.S. concluída ainda')+'</div>';
+    div.innerHTML = '<div class="pend-empty">'+(busca?'🔍 Nenhuma O.S. encontrada para "'+esc(buscaTxt)+'"':'📋 Nenhuma O.S. concluída ainda')+'</div>';
     return;
   }
 
@@ -2680,7 +2683,8 @@ function renderHistorico() {
         '<div class="pend-card-frota">🚛 '+os.frota+'</div>' +
         '<span class="pend-card-badge resolvida">✅ Concluída</span>' +
       '</div>' +
-      '<div class="pend-card-desc">'+svs.map(function(s){return s.descricao+(s.de_pendencia?' ↩':'');}).filter(Boolean).join(' · ')+'</div>' +
+      '<div class="pend-card-desc">'+svs.map(function(s){return esc(s.descricao||'')+(s.de_pendencia?' ↩':'');}).filter(Boolean).join(' · ')+'</div>' +
+      histAchados(os, toks) +
       '<div class="pend-card-meta">' +
         '<span style="color:var(--green)">✅ Concluída: '+dataConcl+'</span>' +
         (mecs.length?'<span>🔧 '+mecs.join(', ')+'</span>':'') +
@@ -2691,6 +2695,42 @@ function renderHistorico() {
       '</div>' +
     '</div>';
   }).join('');
+}
+
+// ── Busca do histórico ──
+function _histData(t){ if(!t) return ''; var d=new Date(t); return isNaN(d)?'':d.toLocaleDateString('pt-BR'); }
+function histTokens(q){ return String(q||'').split(/\s+/).filter(Boolean); }
+function histCasa(texto, toks){ return toks.every(function(t){ return texto.indexOf(t) >= 0; }); }
+function histTextoSV(os, s){
+  return norm([s.descricao, s.tipo, s.solucao, s.mecanico, s.tempo, s.pend_nota, s.oficina_nome, s.pend_origem,
+    s.data_concl, _histData(s.ts_concl), s.status==='concl'?'concluido concluida':''].join(' '));
+}
+function histTextoOS(o){
+  if(o._hb && o._hbTs === (o._ts_sync||o.ts_concl||o.ts)) return o._hb;
+  var partes=[o.frota, (o.frota||'').replace(/-/g,''), o.id, o.motorista, o.origem, o.data_aber, _histData(o.ts_concl), _histData(o.ts), o.fornecedor];
+  (o.comentarios||[]).forEach(function(c){ partes.push(c.autor, c.txt); });
+  var t = norm(partes.join(' ')) + ' ' + (o.servicos||[]).map(function(s){ return histTextoSV(o,s); }).join(' ');
+  try{ Object.defineProperty(o,'_hb',{value:t,writable:true,configurable:true,enumerable:false});
+       Object.defineProperty(o,'_hbTs',{value:(o._ts_sync||o.ts_concl||o.ts),writable:true,configurable:true,enumerable:false}); }catch(e){}
+  return t;
+}
+// Na busca, mostra os serviços que bateram: o que foi feito, quem fez e quando
+function histAchados(os, toks){
+  if(!toks.length) return '';
+  var cab = norm([os.frota,(os.frota||'').replace(/-/g,''),os.id].join(' '));
+  var achados = (os.servicos||[]).filter(function(s){
+    var t = histTextoSV(os,s) + ' ' + cab;
+    return histCasa(t, toks);
+  });
+  if(!achados.length) return '';
+  return '<div style="margin:2px 0 7px;display:flex;flex-direction:column;gap:4px">' + achados.map(function(s){
+    var quando = s.data_concl || _histData(s.ts_concl) || _histData(os.ts_concl);
+    return '<div style="font-size:12px;line-height:1.35;background:rgba(61,99,184,.07);border-left:3px solid #3D63B8;border-radius:6px;padding:5px 8px">'
+      + '<b>' + esc(s.descricao||'') + '</b>'
+      + (s.solucao ? '<br>✅ ' + esc(s.solucao) : '')
+      + '<br><span style="color:var(--tx3);font-size:11px">' + (s.mecanico ? '🔧 ' + esc(s.mecanico) + ' · ' : '') + (quando ? '📅 ' + esc(quando) : '') + (s.tempo ? ' · ⏱ ' + esc(s.tempo) : '') + '</span>'
+      + '</div>';
+  }).join('') + '</div>';
 }
 
 function histVerOS(btn) {
@@ -2914,7 +2954,7 @@ window.onload=function(){
       <div class="pend-list-title">O.S. Concluídas</div>
     </div>
     <div class="search-box" style="margin:0 14px 10px">
-      <input type="text" class="search-inp" id="hist-busca" placeholder="🔍 Buscar por frota..." oninput="renderHistorico()">
+      <input type="text" class="search-inp" id="hist-busca" placeholder="🔍 Buscar frota, serviço, peça, mecânico, data, O.S..." oninput="renderHistorico()">
     </div>
     <!-- Lista -->
     <div id="lista-historico"></div>
