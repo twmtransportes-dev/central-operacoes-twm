@@ -1036,7 +1036,7 @@ function lavDaOS(os,lista){
     if(!cods.length) return;
     sv.lav_reg=iso;
     cods.forEach(function(c){
-      c=_cad[c.replace(/^(VP|RB)L-/,'$1-')]||c;
+      c=_cad[c.replace(/^(VP|RB)L-/,'$1-')]||(window.TWMCod?TWMCod.real(c):c);
       if(vistos[c]) return; vistos[c]=1;
       regs.push({tipo:/^R[AB]/.test(c)?'CARRETA':'CAVALO',frota:c,data:iso,mes:+iso.slice(5,7),local:'INTERNO',
         lavajato:'LAVAGEM E MANUTENÇÃO · '+os.id,ts:Date.now()});
@@ -1438,7 +1438,7 @@ function aplicarFiltros(){
     var oss=ordens.filter(function(o){return ids.indexOf(o.id)>=0;});
     var svs=[]; oss.forEach(function(o){ (o.servicos||[]).forEach(function(x){ svs.push(x); }); });
     var txt = norm(oss.map(function(o){return o.frota+' '+(o.motorista||'')+' '+o.id;}).join(' ')+' '+svs.map(function(x){return x.descricao+' '+(x.mecanico||'');}).join(' '));
-    var matchQ = !q || txt.includes(q);
+    var matchQ = !q || txt.includes(q) || (window.TWMCod && TWMCod.casa(txt, _filtroBusca));
     var matchM = !mec || svs.some(function(x){return x.mecanico&&x.mecanico.toLowerCase().includes(mec);});
     // filtro de status é POR SERVIÇO
     var matchC = !_filtroCol || svs.some(function(x){return x.status===_filtroCol;});
@@ -1844,6 +1844,8 @@ function salvarNovaOS(){
   // equipamento indicado vira um serviço por equipamento: "[VP-183] ...", "[RB-175] ...", "[RB-176] ...".
   // Serviço que já começa com [EQUIPAMENTO] fica só naquele equipamento.
   var codsConj = lavCods(frota);
+  // nome real do cadastro (VP-462 digitado → VPL-462), quando o aparelho tem o cadastro
+  if(window.TWMCod) codsConj = codsConj.map(function(c){ return TWMCod.real(c); });
   if(codsConj.length) frota = frotaPadrao(codsConj);
   if(codsConj.length > 1){
     var separados = [];
@@ -2211,6 +2213,7 @@ function pcEnviar(comPedido){
   if(!comPedido){ pcMarcar(''); toast('🔵 Aguardando peça','' ); return; }
   var frota=String(document.getElementById('pc-frota').value||'').trim().toUpperCase();
   if(!frota){ toast('Informe o equipamento','err'); return; }
+  if(window.TWMCod && frota.split(/[\s,;]+/).filter(Boolean).every(function(t){ return /^[A-Za-z]{1,4}-?\d+(\/\d+)*$/.test(t); })) frota=TWMCod.realTexto(frota);   // nome do cadastro
   _pcEnviando=true;
   var btn=document.getElementById('pc-enviar'); btn.disabled=true; btn.textContent='⏳ Enviando fotos...';
   var os=(lerOS().find(function(o){return o.id===_ctxOS;}))||{};
@@ -2673,7 +2676,7 @@ function renderHistorico() {
   var buscaTxt = ((document.getElementById('busca')||{}).value || '').trim();
   var busca = norm(buscaTxt);
   var toks = histTokens(busca);
-  var lista = toks.length ? todasConcl.filter(function(o){ return histCasa(histTextoOS(o), toks); }) : todasConcl;
+  var lista = toks.length ? todasConcl.filter(function(o){ var t=histTextoOS(o); return histCasa(t, toks) || (window.TWMCod && TWMCod.casa(t, buscaTxt)); }) : todasConcl;
 
   // Mais recente primeiro
   lista = lista.slice().sort(function(a,b){ return (b.ts_concl||b.ts||0) - (a.ts_concl||a.ts||0); });
@@ -2732,7 +2735,7 @@ function histAchados(os, toks){
   var cab = norm([os.frota,(os.frota||'').replace(/-/g,''),os.id].join(' '));
   var achados = (os.servicos||[]).filter(function(s){
     var t = histTextoSV(os,s) + ' ' + cab;
-    return histCasa(t, toks);
+    return histCasa(t, toks) || (window.TWMCod && TWMCod.casa(t, toks.join(' ')));
   });
   if(!achados.length) return '';
   return '<div style="margin:2px 0 7px;display:flex;flex-direction:column;gap:4px">' + achados.map(function(s){

@@ -940,7 +940,7 @@ function buscarFrotaLocal(termo){
   // 1) procura no CADASTRO completo (VP/RB/placa/modelo/motorista)
   equipamentos.forEach(function(e){
     var alvo = normaliza(e.frota)+' '+normaliza(e.placa)+' '+normaliza(e.modelo)+' '+normaliza(e.motorista);
-    if(alvo.indexOf(t)<0) return;
+    if(alvo.indexOf(t)<0 && !(window.TWMCod && TWMCod.casa(e.frota, termo))) return;
     var k = chaveFrota(e.frota);
     if(vistos[k]) return; vistos[k]=1;
 
@@ -962,7 +962,7 @@ function buscarFrotaLocal(termo){
     var k = chaveFrota(p.frota);
     if(vistos[k]) return;
     var alvo = normaliza(p.nome)+' '+normaliza(p.frota)+' '+normaliza(p.placa);
-    if(alvo.indexOf(t)<0) return;
+    if(alvo.indexOf(t)<0 && !(window.TWMCod && TWMCod.casa(p.frota, termo))) return;
     vistos[k]=1;
     res.push({
       tipo:'frota',

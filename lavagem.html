@@ -728,7 +728,7 @@ function renderHistorico(){
   var r=[...registros].reverse().filter(function(x){
     if(!toks.length)return true;
     var h=_hNorm([x.frota,x.tipo,x.local,x.lavajato,fmtDate(x.data),lavEhManut(x)?'manutencao':''].join(' '));
-    return toks.every(function(t){return h.indexOf(t)>=0;});
+    return toks.every(function(t){return h.indexOf(t)>=0;}) || !!(window.TWMCod&&TWMCod.casa(h,q));
   });
   // mais recente primeiro (por data)
   r.sort(function(a,b){return a.data<b.data?1:a.data>b.data?-1:(b.ts||0)-(a.ts||0);});
@@ -856,7 +856,7 @@ function gerarRelatorio(){
     if(!r.data||r.data<de.value||r.data>ate.value)return false;
     if(tipo!=='todos'&&String(r.tipo).toUpperCase()!==tipo)return false;
     if(local!=='todos'&&String(r.local).toUpperCase()!==local)return false;
-    if(fr&&String(r.frota).toUpperCase().indexOf(fr)<0)return false;
+    if(fr&&String(r.frota).toUpperCase().indexOf(fr)<0&&!(window.TWMCod&&TWMCod.igual(r.frota,fr)))return false;
     return true;
   }).sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:String(a.frota).localeCompare(String(b.frota));});
   var frs={},nInt=0,nExt=0;

@@ -492,7 +492,7 @@ function renderLista() {
     if (chipAtivo !== 'todos' && normSt(p.status) !== chipAtivo) return false;
     if (srchTxt) {
       var txt = ((p.id||'')+(p.frota||'')+(p.itens||[]).map(function(i){return i.prod;}).join(' ')).toLowerCase();
-      if (txt.indexOf(srchTxt) < 0) return false;
+      if (txt.indexOf(srchTxt) < 0 && !(window.TWMCod&&TWMCod.casa((p.frota||'')+' '+txt, srchTxt))) return false;
     }
     return true;
   });
@@ -825,6 +825,8 @@ function adicionarFoto(input) {
 
 function enviarNovoPedido() {
   var frota   = document.getElementById('n-frota').value.trim();
+  // código de equipamento vai com o nome do cadastro (vp462 → VPL-462); "Oficina" e outros textos ficam como estão
+  if (window.TWMCod && frota && frota.split(/[\s,;]+/).filter(Boolean).every(function(t){ return /^[A-Za-z]{1,4}-?\d+(\/\d+)*$/.test(t); })) frota = TWMCod.realTexto(frota);
   var desc    = document.getElementById('n-desc').value.trim();
   var urgencia= document.getElementById('n-urgencia').value;
   var obs     = document.getElementById('n-obs').value.trim();

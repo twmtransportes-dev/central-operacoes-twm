@@ -474,7 +474,7 @@ function getLista() {
     lista = lista.filter(p =>
       (p.fogo||'').toLowerCase().includes(curFiltro) ||
       (p.medida||'').toLowerCase().includes(curFiltro) ||
-      (p.frota||'').toLowerCase().includes(curFiltro) ||
+      (p.frota||'').toLowerCase().includes(curFiltro) || !!(window.TWMCod&&TWMCod.casa(p.frota||'', curFiltro)) ||
       (p.status||'').toLowerCase().includes(curFiltro)
     );
   }
@@ -698,7 +698,7 @@ function salvarPneu() {
     medida:      document.getElementById('m-medida').value.trim(),
     vida:        document.getElementById('m-vida').value,
     status:      statusSelecionado,
-    frota:       document.getElementById('m-frota').value.trim().toUpperCase(),
+    frota:       (function(v){ return (window.TWMCod && TWMCod.ehCodigo(v)) ? TWMCod.real(v) : v; })(document.getElementById('m-frota').value.trim().toUpperCase()),
     sulco_mm:    document.getElementById('m-sulco').value,
     observacao:  document.getElementById('m-obs').value.trim(),
     data_entrada: pneuEditando ? (estoque.find(p=>p.fogo===pneuEditando)||{}).data_entrada||data : data,

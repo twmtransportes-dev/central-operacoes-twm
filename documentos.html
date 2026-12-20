@@ -293,6 +293,18 @@ var ICONE_TIPO = {CRLV:'🚚',CIV:'📋',CIPP:'📋',CNH:'🪪',CTE:'📄',NOTA_
 // ═══════════════════════════════════════════════
 //  BUSCAR
 // ═══════════════════════════════════════════════
+// Variações do mesmo equipamento para a busca (VP-462 / VPL-462 / vp462): documentos antigos podem estar com qualquer uma
+function _docVariacoes(frota) {
+  var v = [frota];
+  if (window.TWMCod && TWMCod.ehCodigo(frota)) {
+    var f = TWMCod.formatar(frota), r = TWMCod.real(frota);
+    v.push(f, r);
+    var m = f.match(/^(VP|RB)(L?)-(\d+)$/);
+    if (m) v.push(m[1] + (m[2] ? '' : 'L') + '-' + m[3]);
+  }
+  var vistos = {};
+  return v.filter(function (x) { x = String(x || '').trim().toUpperCase(); if (!x || vistos[x]) return false; vistos[x] = 1; return true; });
+}
 function buscarDocumentos() {
   var frota     = document.getElementById('bs-frota').value.trim();
   var motorista = document.getElementById('bs-motorista').value.trim();
@@ -301,22 +313,38 @@ function buscarDocumentos() {
   if (!frota && !motorista) { toast('⚠️ Informe frota ou motorista', 'err'); return; }
 
   el.innerHTML = '<div class="empty">Buscando...</div>';
-  var params = 'action=getDocumentos';
-  if (frota)     params += '&frota=' + encodeURIComponent(frota);
-  if (motorista) params += '&motorista=' + encodeURIComponent(motorista);
-
-  var xhr = new XMLHttpRequest();
-  xhr.timeout = 45000;
-  xhr.open('GET', SCRIPT_URL + '?' + params + '&_=' + Date.now(), true);
-  xhr.onreadystatechange = function() {
-    if (xhr.readyState !== 4) return;
-    try {
-      var resp = JSON.parse(xhr.responseText);
-      renderLista(el, (resp.ok && resp.documentos) ? resp.documentos : [], false);
-    } catch(e) { el.innerHTML = '<div class="empty">Erro ao buscar documentos.</div>'; }
-  };
-  xhr.onerror = xhr.ontimeout = function() { el.innerHTML = '<div class="empty">📵 Sem conexão.</div>'; };
-  xhr.send();
+  var variacoes = frota ? _docVariacoes(frota) : [''];
+  var pendentes = variacoes.length, docs = [], vistos = {}, algumOk = false, erro = '';
+  variacoes.forEach(function (fr) {
+    var params = 'action=getDocumentos';
+    if (fr)        params += '&frota=' + encodeURIComponent(fr);
+    if (motorista) params += '&motorista=' + encodeURIComponent(motorista);
+    var xhr = new XMLHttpRequest();
+    xhr.timeout = 45000;
+    xhr.open('GET', SCRIPT_URL + '?' + params + '&_=' + Date.now(), true);
+    var feito = false;
+    var fim = function () {
+      if (feito) return; feito = true;
+      if (--pendentes > 0) return;
+      if (!algumOk && erro) { el.innerHTML = '<div class="empty">' + erro + '</div>'; return; }
+      renderLista(el, docs, false);
+    };
+    xhr.onreadystatechange = function() {
+      if (xhr.readyState !== 4 || feito) return;
+      if (!xhr.status) return;   // sem conexão: quem responde é o onerror/ontimeout
+      try {
+        var resp = JSON.parse(xhr.responseText);
+        algumOk = true;
+        ((resp.ok && resp.documentos) ? resp.documentos : []).forEach(function (d) {
+          var k = d.id || d.fileId || d.url || JSON.stringify(d);
+          if (!vistos[k]) { vistos[k] = 1; docs.push(d); }
+        });
+      } catch(e) { erro = erro || 'Erro ao buscar documentos.'; }
+      fim();
+    };
+    xhr.onerror = xhr.ontimeout = function() { erro = erro || '📵 Sem conexão.'; fim(); };
+    xhr.send();
+  });
 }
 
 function classeValidade(validade) {
@@ -622,6 +650,7 @@ function _txtEconomia() {
 function cadastrarDocumento() {
   var tipo     = document.getElementById('cad-tipo').value;
   var valor    = document.getElementById('cad-valor').value.trim();
+  if (vinculoTipoAtual === 'FROTA' && window.TWMCod && TWMCod.ehCodigo(valor)) valor = TWMCod.real(valor);   // vp462 → VPL-462
   var validade = document.getElementById('cad-validade').value;
   var fileInput = document.getElementById('cad-arquivo');
   var file = fileInput.files[0];
@@ -810,7 +839,7 @@ async function loteEnviar(){
       var b64 = await _loteLer(arq);
       resp = await _lotePost({
         action: 'uploadDocumento', substituir: true,
-        tipo: it.a.tipo, vinculoTipo: it.g.tipoVinc, vinculoValor: it.g.valor,
+        tipo: it.a.tipo, vinculoTipo: it.g.tipoVinc, vinculoValor: (it.g.tipoVinc === 'FROTA' && window.TWMCod && TWMCod.ehCodigo(it.g.valor)) ? TWMCod.real(it.g.valor) : it.g.valor,
         validade: it.a.validade, nomeArquivo: it.a.file.name,
         mimeType: _mimeDoArquivo(it.a.file), base64: b64
       });

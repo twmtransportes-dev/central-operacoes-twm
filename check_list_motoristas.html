@@ -977,7 +977,7 @@ function renderLista() {
     if(_filtroLista==='carretas' && !isCarreta) return false;
     if(_srchLista) {
       var txt = (f.vp+' '+f.placa+' '+(f.marca||'')+(f.modelo||'')).toLowerCase();
-      if(!txt.includes(_srchLista)) return false;
+      if(!txt.includes(_srchLista) && !(window.TWMCod&&TWMCod.casa(f.vp,_srchLista))) return false;
     }
     return true;
   });
@@ -1886,7 +1886,7 @@ function htmlPainel(){
 function htmlFrota(){
   var d=S.dados; if(!d) return '<div class="vazio">Sem dados.</div>';
   var b=S.frotaBusca.toUpperCase();
-  var lista=d.frota.map(function(v,i){ return {v:v,i:i}; }).filter(function(x){ return !b||(x.v.vp+' '+x.v.placa+' '+x.v.carreta+' '+x.v.modelo).toUpperCase().indexOf(b)>=0; });
+  var lista=d.frota.map(function(v,i){ return {v:v,i:i}; }).filter(function(x){ return !b||(x.v.vp+' '+x.v.placa+' '+x.v.carreta+' '+x.v.modelo).toUpperCase().indexOf(b)>=0||(window.TWMCod&&TWMCod.casa(x.v.vp+' '+x.v.carreta,S.frotaBusca)); });
   var h=htmlUltAtt()+'<input class="inp" id="busca-f" placeholder="Buscar frota, placa ou carreta" value="'+esc(S.frotaBusca)+'" style="margin-bottom:8px"><button class="btn green" id="nova-f">+ Nova frota</button><button class="btn" id="imp-f">📥 Importar do Excel</button>';
   if(!lista.length) return h+'<div class="vazio">Nada encontrado.</div>';
   return h+lista.map(function(x){ var v=x.v;

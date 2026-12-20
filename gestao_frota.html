@@ -416,7 +416,7 @@ function desenharFrota(){
 }
 function passa(x){
   var q=norm(FIL.q);
-  if(q){ var txt=norm([x.FROTA,x.PLACA,x.MARCA_MODELO,x.CARRETAS_ATRELADAS,x._atrelada_a,x.OPERACAO,x.EMPRESA_AGREGADO,x.CHASSI].join(' ')); if(txt.indexOf(q)<0) return false; }
+  if(q){ var txt=norm([x.FROTA,x.PLACA,x.MARCA_MODELO,x.CARRETAS_ATRELADAS,x._atrelada_a,x.OPERACAO,x.EMPRESA_AGREGADO,x.CHASSI].join(' ')); if(txt.indexOf(q)<0 && !(window.TWMCod&&TWMCod.casa([x.FROTA,x.CARRETAS_ATRELADAS,x._atrelada_a].join(' '),FIL.q))) return false; }
   if(FIL.tipo){ if(FIL.tipo==='CAVALO'){ if(!ehCavalo(x)) return false; } else if(norm(x.TIPO)!==norm(FIL.tipo)) return false; }
   if(FIL.prop && norm(x.PROPRIEDADE)!==norm(FIL.prop)) return false;
   var s=FIL.status;

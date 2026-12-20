@@ -238,6 +238,7 @@ function sync(msg, ok) {
 
 function iniciarViagemClick() {
   var frota = document.getElementById('inp-frota').value.trim().toUpperCase();
+  if (window.TWMCod && TWMCod.ehCodigo(frota)) frota = TWMCod.real(frota);   // vp462 → VPL-462 (nome do cadastro)
   var motorista = document.getElementById('inp-motorista').value.trim();
   var kmIni = parseFloat(document.getElementById('inp-km-ini').value || 0);
   var rota = document.getElementById('inp-rota').value.trim();

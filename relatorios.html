@@ -770,49 +770,7 @@ function imprimir(html){
     '</style></head><body>'+
     html+
     '<script>window.onload=function(){setTimeout(function(){window.print();setTimeout(function(){window.close();},500);},300);}<\/script>'+
-    '<script>
-// ══ SERVICE WORKER + AUTO-ATUALIZAÇÃO SILENCIOSA ══
-// Garante que o usuário SEMPRE tenha a versão mais recente,
-// sem precisar limpar cache ou fechar o app.
-if ('serviceWorker' in navigator) {
-  var _swReloaded = false;
-
-  // Quando um novo SW assume o controle, recarrega 1x automaticamente
-  navigator.serviceWorker.addEventListener('controllerchange', function() {
-    if (_swReloaded) return;
-    _swReloaded = true;
-    window.location.reload();
-  });
-
-  window.addEventListener('load', function() {
-    navigator.serviceWorker.register('service-worker.js').then(function(reg) {
-      // Força verificação de atualização toda vez que abre
-      reg.update();
-
-      // Se já existe um SW esperando, ativa na hora
-      if (reg.waiting) reg.waiting.postMessage('SKIP_WAITING');
-
-      // Detecta quando uma nova versão termina de baixar
-      reg.addEventListener('updatefound', function() {
-        var nw = reg.installing;
-        if (!nw) return;
-        nw.addEventListener('statechange', function() {
-          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-            nw.postMessage('SKIP_WAITING'); // ativa → dispara controllerchange → reload
-          }
-        });
-      });
-
-      // Verifica atualização também quando o app volta ao foco
-      document.addEventListener('visibilitychange', function() {
-        if (!document.hidden) reg.update();
-      });
-    }).catch(function(){});
-  });
-}
-</script>
-
-</body></html>');
+    '</body></html>');
   win.document.close();
 }
 
@@ -890,10 +848,12 @@ function carregarDashboard(){
 
   // Frotas lavadas com prazo vencido
   var lavFrotas = {};
-  lav.forEach(function(r){if(!lavFrotas[r.frota]||r.data>lavFrotas[r.frota])lavFrotas[r.frota]=r.data;});
+  // VP-462 e VPL-462 são o mesmo caminhão: junta pela chave e guarda o nome com L (prazo quinzenal)
+  var lavNome = {};
+  lav.forEach(function(r){var k=window.TWMCod?TWMCod.chave(r.frota):r.frota;if(!lavFrotas[k]||r.data>lavFrotas[k])lavFrotas[k]=r.data;if(!lavNome[k]||/^VPL/i.test(r.frota))lavNome[k]=String(r.frota||'').toUpperCase();});
   var hoje = new Date();
-  var vencidas = Object.keys(lavFrotas).filter(function(f){
-    var d = new Date(lavFrotas[f]);
+  var vencidas = Object.keys(lavFrotas).filter(function(k){
+    var d = new Date(lavFrotas[k]), f = lavNome[k]||k;
     var prazo = f.startsWith('VPL')||f.startsWith('RB-7')||f.startsWith('RB-8')||f.startsWith('RB-9')?15:30;
     return Math.ceil((new Date(d.getTime()+prazo*86400000)-hoje)/86400000) < 0;
   }).length;
@@ -978,7 +938,7 @@ function gerarRelLav(){
     if(de&&r.data<de)return false;if(ate&&r.data>ate)return false;
     if(tipo!=='todos'&&r.tipo!==tipo)return false;
     if(local!=='todos'&&r.local!==local)return false;
-    if(frota&&r.frota.indexOf(frota)<0)return false;
+    if(frota&&r.frota.indexOf(frota)<0&&!(window.TWMCod&&TWMCod.casa(r.frota,frota)))return false;
     return true;
   });
   if(!_rlDados.length){toast('Nenhum registro encontrado','err');return;}
@@ -1032,7 +992,7 @@ function gerarRelAbast(){
     if(de&&r.isoDate<de)return false;if(ate&&r.isoDate>ate)return false;
     if(comb==='diesel'&&!(r.diesel>0))return false;
     if(comb==='arla'&&!(r.arla>0))return false;
-    if(frota&&r.frota.indexOf(frota)<0)return false;
+    if(frota&&r.frota.indexOf(frota)<0&&!(window.TWMCod&&TWMCod.casa(r.frota,frota)))return false;
     return true;
   });
   if(!_raDados.length){toast('Nenhum registro encontrado','err');return;}
@@ -1056,7 +1016,7 @@ function gerarRelAbast(){
   var pm=document.getElementById('ra-mini');if(pm)pm.innerHTML=html;
   var pb=document.getElementById('ra-preview');if(pb)pb.classList.add('on');
   var cb=document.getElementById('ra-chartbox');if(cb)cb.style.display='block';
-  var porFr={};_raDados.forEach(function(r){porFr[r.frota]=(porFr[r.frota]||0)+(r.diesel||0);});
+  var porFr={};_raDados.forEach(function(r){var k=window.TWMCod?TWMCod.real(r.frota):r.frota;porFr[k]=(porFr[k]||0)+(r.diesel||0);});
   var topFr=Object.keys(porFr).map(function(f){return{f:f,v:porFr[f]};}).sort(function(a,b){return b.v-a.v;}).slice(0,10);
   renderChart('chart-ra','bar',topFr.map(function(x){return x.f;}),[{label:'Diesel (L)',data:topFr.map(function(x){return x.v.toFixed(0);}),backgroundColor:'#3B82F6',borderRadius:5}]);
   toast('✅ '+_raDados.length+' registros','ok');
@@ -1098,7 +1058,7 @@ function gerarRelPneus(){
       _rpDados=todos.filter(function(r){
         if(tipo!=='todos'&&r.tipo!==tipo)return false;
         if(vida!=='todos'&&String(r.vida)!==vida)return false;
-        if(frota&&r.veiculo.indexOf(frota)<0)return false;
+        if(frota&&r.veiculo.indexOf(frota)<0&&!(window.TWMCod&&TWMCod.casa(r.veiculo,frota)))return false;
         return true;
       });
       if(!_rpDados.length){toast('Nenhum dado encontrado','err');return;}
@@ -1263,7 +1223,7 @@ function gerarRelCompras(){
       if(de&&d&&d<de)return false; if(ate&&d&&d>ate)return false;
       if(status!=='todos'&&(r.status||'sol')!==status)return false;
       if(nivel!=='todos'&&(r.nivel||'NORMAL')!==nivel)return false;
-      if(frota&&String(r.frota||'').toUpperCase().indexOf(frota)<0)return false;
+      if(frota&&String(r.frota||'').toUpperCase().indexOf(frota)<0&&!(window.TWMCod&&TWMCod.casa(r.frota,frota)))return false;
       if(solicitante&&String(r.solicitante||'').toLowerCase().indexOf(solicitante)<0)return false;
       if(item){
         var txt=(itensTxt(r)+' '+(r.fornecedor||'')).toLowerCase();
@@ -1362,7 +1322,7 @@ function gerarRelManut(){
       var st=statusManutNorm(r);
       if(status!=='todos'&&st!==status)return false;
       var fr=String(campo(r,['frota','veiculo'],'')).toUpperCase();
-      if(frota&&fr.indexOf(frota)<0)return false;
+      if(frota&&fr.indexOf(frota)<0&&!(window.TWMCod&&TWMCod.casa(fr,frota)))return false;
       var mec=String(campo(r,['mecanico','responsavel'],'')).toLowerCase();
       if(mecanico&&mec.indexOf(mecanico)<0)return false;
       return true;
@@ -1546,7 +1506,7 @@ function buscarChecklists(){
           _rsRegistros = local.filter(function(r){
             if(de && r.data < de) return false;
             if(ate && r.data > ate) return false;
-            if(frota && (r.frota||'').indexOf(frota)<0) return false;
+            if(frota && (r.frota||'').indexOf(frota)<0 && !(window.TWMCod&&TWMCod.casa(r.frota,frota))) return false;
             if(motorista && (r.motorista||'').toLowerCase().indexOf(motorista)<0) return false;
             if(aprovado !== 'todos' && r.aprovado !== aprovado) return false;
             return true;
@@ -1867,7 +1827,7 @@ window.onload=function(){
     item.addEventListener('change',function(){item.classList.toggle('on',item.querySelector('input').checked);});
   });
   carregarDashboard();
-  carregarContadorSeg();
+  if(typeof carregarContadorSeg==='function') carregarContadorSeg();   // função que não existe mais no arquivo: não deixa dar erro
 };
 
 
@@ -1895,7 +1855,7 @@ function gerarRelChecklist() {
         var d = r.data_hora||r.data||'';
         if(de  && d.substring(0,10) < de)  return false;
         if(ate && d.substring(0,10) > ate) return false;
-        if(frota && !(r.veiculo||'').toUpperCase().includes(frota)) return false;
+        if(frota && !(r.veiculo||'').toUpperCase().includes(frota) && !(window.TWMCod&&TWMCod.casa(r.veiculo,frota))) return false;
         if(motor && !(r.motorista||'').toLowerCase().includes(motor)) return false;
         var temN = r.temNao; var temM = !!(r.solicitacao_manutencao);
         if(res==='ok'    && (temN||temM)) return false;
@@ -1932,9 +1892,7 @@ function gerarRelChecklist() {
 function impCL(){ imprimir(cabRel('Relatório Check List Frota','')+document.getElementById('cl-tabela').innerHTML+rodapeRel(_clDados.length)); }
 function csvCL(){
   var rows=_clDados.map(function(r){return [(r.data_hora||''),(r.veiculo||''),(r.motorista||''),(r.km||''),(r.temNao?'Com Reprovações':'OK'),(r.solicitacao_manutencao||'')].join(';');});
-  dlCSV('Data;Frota;Motorista;KM;Resultado;Manutenção
-'+rows.join('
-'),'checklist_frota.csv');
+  dlCSV('Data;Frota;Motorista;KM;Resultado;Manutenção\n'+rows.join('\n'),'checklist_frota.csv');
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -1956,8 +1914,7 @@ function gerarRelFrota() {
         .then(function(r){return r.text();})
         .then(function(txt){
           _frStatus = {};
-          var lines=txt.split('
-');
+          var lines=txt.split('\n');
           for(var i=1;i<lines.length;i++){
             var cols=lines[i].split(',');
             var st=(cols[0]||'').replace(/"/g,'').trim();
@@ -2046,9 +2003,7 @@ function renderRelFrota(frotas) {
 function impFrota(){ imprimir(cabRel('Relatório Completo da Frota','')+document.getElementById('fr-tabela').innerHTML+rodapeRel(_frDados.length)); }
 function csvFrota(){
   var rows=_frDados.map(function(f){return [f.vp,f.placa,f.carreta,f.marca,f.ano,f.modelo].join(';');});
-  dlCSV('Nº Frota;Placa;Carreta;Marca;Ano;Modelo
-'+rows.join('
-'),'frota_completa.csv');
+  dlCSV('Nº Frota;Placa;Carreta;Marca;Ano;Modelo\n'+rows.join('\n'),'frota_completa.csv');
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -2103,9 +2058,7 @@ function gerarRelLVT(){
 function impLVT(){imprimir(cabRel('Relatório LVT — Lista de Verificação Técnica','')+document.getElementById('lvt-tabela').innerHTML+rodapeRel(_lvtDados.length));}
 function csvLVT(){
   var rows=_lvtDados.map(function(r){return [r.data||'',r.hora||'',r.frota||'',r.motorista||'',r.produto||'',r.placa_cav||'',r.placa_car||'',r.liberado||''].join(';');});
-  dlCSV('Data;Hora;Frota;Motorista;Produto;Placa Cav.;Placa Car.;Liberado
-'+rows.join('
-'),'lvt.csv');
+  dlCSV('Data;Hora;Frota;Motorista;Produto;Placa Cav.;Placa Car.;Liberado\n'+rows.join('\n'),'lvt.csv');
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -2163,9 +2116,7 @@ function csvCarros(){
   if(!_caDados.length)return;
   var keys=Object.keys(_caDados[0]).filter(function(k){return !/foto/i.test(k);});
   var rows=_caDados.map(function(r){return keys.map(function(k){return r[k]||'';}).join(';');});
-  dlCSV(keys.join(';')+'
-'+rows.join('
-'),'carros_apoio.csv');
+  dlCSV(keys.join(';')+'\n'+rows.join('\n'),'carros_apoio.csv');
 }
 
 function dlCSV(csv,nome){
@@ -2360,5 +2311,46 @@ function dlCSV(csv,nome){
   </div>
 </div>
 
+<script>
+// ══ SERVICE WORKER + AUTO-ATUALIZAÇÃO SILENCIOSA ══
+// Garante que o usuário SEMPRE tenha a versão mais recente,
+// sem precisar limpar cache ou fechar o app.
+if ('serviceWorker' in navigator) {
+  var _swReloaded = false;
+
+  // Quando um novo SW assume o controle, recarrega 1x automaticamente
+  navigator.serviceWorker.addEventListener('controllerchange', function() {
+    if (_swReloaded) return;
+    _swReloaded = true;
+    window.location.reload();
+  });
+
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('service-worker.js').then(function(reg) {
+      // Força verificação de atualização toda vez que abre
+      reg.update();
+
+      // Se já existe um SW esperando, ativa na hora
+      if (reg.waiting) reg.waiting.postMessage('SKIP_WAITING');
+
+      // Detecta quando uma nova versão termina de baixar
+      reg.addEventListener('updatefound', function() {
+        var nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', function() {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            nw.postMessage('SKIP_WAITING'); // ativa → dispara controllerchange → reload
+          }
+        });
+      });
+
+      // Verifica atualização também quando o app volta ao foco
+      document.addEventListener('visibilitychange', function() {
+        if (!document.hidden) reg.update();
+      });
+    }).catch(function(){});
+  });
+}
+</script>
 </body>
 </html>

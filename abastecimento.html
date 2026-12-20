@@ -501,7 +501,7 @@ function onFrotaChange() {
   if (!frota) return;
   // Sugere motorista do último registro dessa frota
   for (var i = 0; i < registros.length; i++) {
-    if (registros[i].frota === frota && registros[i].motorista) {
+    if ((registros[i].frota === frota || (window.TWMCod && TWMCod.igual(registros[i].frota, frota))) && registros[i].motorista) {
       document.getElementById('reg-motorista').value = registros[i].motorista;
       break;
     }
@@ -793,7 +793,7 @@ function gerarRelAbast(){
     if(ate && r.isoDate > ate) return false;
     if(comb==='diesel' && !(r.diesel>0)) return false;
     if(comb==='arla'   && !(r.arla>0))   return false;
-    if(frota && r.frota.toUpperCase().indexOf(frota)<0) return false;
+    if(frota && r.frota.toUpperCase().indexOf(frota)<0 && !(window.TWMCod&&TWMCod.casa(r.frota,frota))) return false;
     return true;
   });
 

@@ -390,7 +390,7 @@ function tabResumo(){
   var q=norm(RS.q), vm=vermelhoKm(), at=D.config.ATENCAO_KM, n=0, grupoAnt=null;
   var nomeGrp={'PRÓPRIA':'TWM','AGREGADO':'AGREGADOS (VIASEG)','APOIO':'CARROS'};
   var head='<tr><th class="fr">Veículo</th><th>KM atual</th>'+RS_COLS.map(function(c){ return '<th>'+c[1]+(RS.modo==='em'?' em':'')+'</th>'; }).join('')+'<th style="min-width:150px">Itens</th><th>Alerta de 6 meses da última preventiva</th><th>Data da última revisão</th></tr>';
-  var linhas=(D.veiculos||[]).filter(function(v){ return v.ativo && (!q || norm(v.frota+' '+v.placa).indexOf(q)>=0); }).map(function(v){
+  var linhas=(D.veiculos||[]).filter(function(v){ return v.ativo && (!q || norm(v.frota+' '+v.placa).indexOf(q)>=0 || (window.TWMCod&&TWMCod.casa(v.frota,q))); }).map(function(v){
     var L=rsLinha(v); n++;
     var g=String(v.grupo||'').toUpperCase(), sep='';
     if(g!==grupoAnt){ grupoAnt=g; sep='<tr class="grp"><td colspan="'+(RS_COLS.length+5)+'">'+esc(nomeGrp[g]||g||'—')+'</td></tr>'; }
@@ -475,7 +475,7 @@ function desenharVeiculos(){
   tabela();
 }
 function passa(v){
-  var q=norm(F.q); if(q && norm([v.frota,v.placa,v.marca,v.modelo].join(' ')).indexOf(q)<0) return false;
+  var q=norm(F.q); if(q && norm([v.frota,v.placa,v.marca,v.modelo].join(' ')).indexOf(q)<0 && !(window.TWMCod&&TWMCod.casa(v.frota,F.q))) return false;
   if(F.grupo && norm(v.grupo)!==norm(F.grupo)) return false;
   if(F.st==='_INATIVO') return !v.ativo;
   if(!v.ativo) return false;
@@ -512,7 +512,7 @@ function linhasHist(l){
     +(l.length?l.map(function(h){ return '<tr><td>'+esc(h.data||'—')+'</td><td><b>'+esc(h.frota)+'</b></td><td>'+km(h.km)+'</td><td class="wr">'+esc(nomesItens(h.itens))+'</td><td>'+esc(h.local)+'</td><td>'+esc(h.os)+'</td><td>'+esc(h.responsavel)+'</td><td>'+(h.valor?'R$ '+Number(h.valor).toLocaleString('pt-BR',{minimumFractionDigits:2}):'')+'</td><td class="wr">'+esc(h.obs)+(h.registrado_por?'<br><span class="page-sub">'+esc(h.registrado_por)+'</span>':'')+'</td></tr>'; }).join(''):'<tr><td colspan="9" class="vazio">Nada encontrado.</td></tr>');
 }
 function tabHist(){
-  var q=norm(FH.q), l=(D.historico||[]).filter(function(h){ return !q || norm([h.frota,h.itens,nomesItens(h.itens),h.responsavel,h.os,h.local,h.obs].join(' ')).indexOf(q)>=0; });
+  var q=norm(FH.q), l=(D.historico||[]).filter(function(h){ return !q || norm([h.frota,h.itens,nomesItens(h.itens),h.responsavel,h.os,h.local,h.obs].join(' ')).indexOf(q)>=0 || (window.TWMCod&&TWMCod.casa([h.frota,nomesItens(h.itens),h.responsavel,h.os,h.local,h.obs].join(' '),FH.q)); });
   document.getElementById('h-n').textContent=l.length+' registros'+(l.length>300?' (mostrando 300)':'');
   document.getElementById('th').innerHTML=linhasHist(l.slice(0,300));
 }

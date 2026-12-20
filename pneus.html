@@ -286,8 +286,9 @@ function init() {
   const frotaUrl = new URLSearchParams(window.location.search).get('frota');
   if (frotaUrl) {
     const tentarAbrir = () => {
-      const existe = [...CAV, ...CAR].some(v => v.f === frotaUrl);
-      if (existe) { abrirVeiculo(frotaUrl); return true; }
+      // VP-462 no link acha o VPL-462 da lista (e vice-versa)
+      const achado = [...CAV, ...CAR].find(v => v.f === frotaUrl) || (window.TWMCod ? [...CAV, ...CAR].find(v => TWMCod.igual(v.f, frotaUrl)) : null);
+      if (achado) { abrirVeiculo(achado.f); return true; }
       return false;
     };
     if (!tentarAbrir()) {
@@ -435,7 +436,7 @@ function renderLista(items, elId, filtro) {
   // cadastro único da frota: esconde vendidos, devolvidos etc. (sem cadastro, mostra tudo como antes)
   if (window.TWMFrota) items = TWMFrota.filtrar(items, 'PNEUS', v => v.f);
   const f = (filtro || '').toLowerCase();
-  const fil = f ? items.filter(v => v.f.toLowerCase().includes(f)) : items;
+  const fil = f ? items.filter(v => v.f.toLowerCase().includes(f) || (window.TWMCod&&TWMCod.casa(v.f, f))) : items;
   const el = document.getElementById(elId);
   if (!fil.length) {
     el.innerHTML = f
@@ -496,7 +497,7 @@ function renderHist() {
 // ── ABRIR VEÍCULO ─────────────────────────────────────────────
 function abrirVeiculo(frota) {
   const all = [...CAV, ...CAR];
-  curV = all.find(v => v.f === frota);
+  curV = all.find(v => v.f === frota) || (window.TWMCod ? all.find(v => TWMCod.igual(v.f, frota)) : null);
   if (!curV) return;
   history.pushState({tela:'detalhe', frota}, '');
   document.querySelectorAll('.scr').forEach(s => s.classList.remove('on'));

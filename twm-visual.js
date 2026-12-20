@@ -11,6 +11,15 @@
   } catch (e) {}
 })();
 
+// códigos de equipamento à prova de erro (arquivo twm-codigos.js: VP-462 = VPL-462 = vp462): todas as telas, mesmo com o visual antigo
+(function () {
+  try {
+    if (window.TWMCod || document.getElementById('twm-codigos')) return;
+    if (document.readyState === 'loading') document.write('<script id="twm-codigos" src="twm-codigos.js"><\/script>');
+    else { var sc = document.createElement('script'); sc.id = 'twm-codigos'; sc.src = 'twm-codigos.js'; (document.head || document.documentElement).appendChild(sc); }
+  } catch (e) {}
+})();
+
 (function () {
   try { if (localStorage.getItem('twm_visual') === 'antigo') return; } catch (e) {}
   var html = document.documentElement;

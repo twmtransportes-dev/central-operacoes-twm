@@ -1422,7 +1422,7 @@ function renderDashboard() {
     if (filtroStatus) return false;          // filtro de status de viagem não se aplica a quem não tem viagem
     if (busca) {
       var alvo2 = [rotuloCav(it.v), it.v.cavalo, it.alertas.alvos.map(function(a){ return a.label; }).join(' ')].join(' ').toLowerCase();
-      if (alvo2.indexOf(busca) < 0) return false;
+      if (alvo2.indexOf(busca) < 0 && !(window.TWMCod && TWMCod.casa(alvo2, busca))) return false;
     }
     return true;
   });
@@ -1435,7 +1435,7 @@ function renderDashboard() {
         it.v.rota, it.v.cliente, it.v.material, it.v.carreta1, it.v.carreta2,
         it.alertas.alvos.map(function(a){ return a.label; }).join(' ')
       ].join(' ').toLowerCase();
-      if (alvo.indexOf(busca) < 0) return false;
+      if (alvo.indexOf(busca) < 0 && !(window.TWMCod && TWMCod.casa(alvo, busca))) return false;
     }
     return true;
   });

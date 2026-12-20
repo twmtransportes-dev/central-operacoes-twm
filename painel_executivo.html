@@ -204,6 +204,13 @@ function colunas(serie, campos, cores){
 }
 
 function desenhar(){
+  // mesmo caminhão escrito de dois jeitos (VP-462 / VPL-462) vira uma barra só, com o nome do cadastro
+  function pnlJuntarEquip(l){
+    if(!window.TWMCod||!Array.isArray(l)) return l||[];
+    var m={},ord=[];
+    l.forEach(function(e){ var k=TWMCod.chave(e.frota); if(!m[k]){ m[k]={frota:TWMCod.real(e.frota),n:0}; ord.push(k); } m[k].n+=(+e.n||0); });
+    return ord.map(function(k){ return m[k]; }).sort(function(a,b){ return b.n-a.n; });
+  }
   var r=D, f=r.frota, os=r.os, ck=r.checklist, h='';
   var disp=f.disponibilidade, cDisp=disp===null?'':(disp>=85?'ok':(disp>=70?'at':'ru'));
   h+='<div class="kpis">'
@@ -260,7 +267,7 @@ function desenhar(){
 
   // grupos e equipamentos
   h+='<div class="card"><h3>🧩 OS em aberto por grupo de serviço</h3>'+barras(os.por_grupo.map(function(g){ return {nome:g.grupo, n:g.n}; }))+'</div>';
-  h+='<div class="card"><h3>🚛 Equipamentos com mais OS <span>30 dias</span></h3>'+barras(os.top_equip.map(function(e){ return {nome:e.frota, n:e.n, cor:'#8B5CF6'}; }))+'</div>';
+  h+='<div class="card"><h3>🚛 Equipamentos com mais OS <span>30 dias</span></h3>'+barras(pnlJuntarEquip(os.top_equip).map(function(e){ return {nome:e.frota, n:e.n, cor:'#8B5CF6'}; }))+'</div>';
 
   // sem checklist
   h+='<div class="card larga"><h3>🕓 Cavalos sem checklist há '+r.regras.dias_sem_checklist+'+ dias <span>'+num(ck.sem_total)+'</span></h3>';

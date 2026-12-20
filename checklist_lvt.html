@@ -650,7 +650,7 @@ function renderFrotas(filtro) {
   const f = (filtro||'').toLowerCase();
   // cadastro único da frota: esconde vendidos, devolvidos etc. (sem cadastro, mostra tudo como antes)
   const base = window.TWMFrota ? TWMFrota.filtrar(todasFrotas, 'LVT', v => v.f) : todasFrotas;
-  const fil = f ? base.filter(v => v.f.toLowerCase().includes(f)) : base;
+  const fil = f ? base.filter(v => v.f.toLowerCase().includes(f) || (window.TWMCod&&TWMCod.casa(v.f, f))) : base;
   const el = document.getElementById('listaFrotas');
   if (!fil.length) { el.innerHTML = '<div class="empty">Nenhum resultado.</div>'; return; }
   el.innerHTML = fil.map(v => {
