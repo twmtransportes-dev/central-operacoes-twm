@@ -156,6 +156,12 @@ async function carregar(){
 }
 function desenhar(){
   var s=D.status, u=s.uso||{}, h='<div class="grade">';
+  // 0) Qual agente usar
+  var md=modoAtual();
+  h+='<div class="card larga"><h3>🤖 Agentes <span>a escolha vale neste aparelho; dá para trocar também no botão do topo da conversa</span></h3>'
+    +'<label class="sw" style="justify-content:flex-start;gap:10px"><input type="radio" name="ag" value="local"'+(md==='local'?' checked':'')+' onchange="mudarModo(this.value)"><span><b>⚡ Mini agente local</b> — grátis, sem chave. Responde com os dados do DataLink (manutenção, atrasos, previsões, itens que mais aparecem, equipamentos, preventivas, lavagem, checklists, documentos), mostra gráficos e <b>abre O.S.</b> na Manutenção quando você pede (só para quem tem acesso à Manutenção).</span></label>'
+    +'<label class="sw" style="justify-content:flex-start;gap:10px"><input type="radio" name="ag" value="claude"'+(md==='claude'?' checked':'')+(s.configurado&&s.ativo?'':' disabled')+' onchange="mudarModo(this.value)"><span><b>✨ Claude</b> — IA da Anthropic, entende qualquer pergunta (só lê os dados). '+(s.configurado?(s.ativo?'Pronto para usar.':'Está desligado no card Funcionamento.'):'Precisa da chave (card Funcionamento).')+'</span></label>'
+    +'<div class="vazio">🔊 A voz e a velocidade se ajustam no ⚙ dentro da conversa do TWM IA (botão do caminhão-tanque). A voz mais natural no computador é a do navegador Microsoft Edge ("Francisca Online (Natural)").</div></div>';
   // 1) Liga/chave/modelo
   var mod=''; Object.keys(s.modelos||{}).forEach(function(k){ mod+='<option value="'+esc(k)+'"'+(k===s.modelo?' selected':'')+'>'+esc(s.modelos[k])+'</option>'; });
   h+='<div class="card"><h3>⚙️ Funcionamento</h3>'
@@ -185,6 +191,8 @@ function desenhar(){
   document.getElementById('corpo').innerHTML=h;
   desenharLista();
 }
+function modoAtual(){ try{ return JSON.parse(localStorage.getItem('twm_ia_modo')||'"local"')||'local'; }catch(e){ return 'local'; } }
+function mudarModo(v){ try{ localStorage.setItem('twm_ia_modo', JSON.stringify(v)); }catch(e){} toast(v==='claude'?'✨ Agente Claude neste aparelho':'⚡ Mini agente local neste aparelho'); }
 function nomeDe(email){ var p=(D.usuarios||[]).filter(function(x){ return x.email.toLowerCase()===String(email).toLowerCase(); })[0]; return p?p.nome:email; }
 function desenharLista(){
   var el=document.getElementById('c-lista'); if(!el) return;
