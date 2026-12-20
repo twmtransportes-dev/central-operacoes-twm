@@ -898,7 +898,7 @@ var _filtroBusca='', _filtroMec='', _filtroCol='', _filtroAtrasado=false;
 // ════════════════════════════════════════
 //  UTILS
 // ════════════════════════════════════════
-function lerOS(){ try{return JSON.parse(localStorage.getItem(OS_KEY)||'[]');}catch(e){return[];} }
+function lerOS(){ try{ var l=JSON.parse(localStorage.getItem(OS_KEY)||'[]'); if(!Array.isArray(l)) return []; return l.filter(function(o){ if(!o||typeof o!=='object'||!o.id) return false; if(!Array.isArray(o.servicos)) o.servicos=[]; if(!Array.isArray(o.historico)) o.historico=[]; if(!Array.isArray(o.comentarios)) o.comentarios=[]; return true; }); }catch(e){return[];} }   // cache estragado/antigo não trava
 function salvarOS(){ _pmCache = null; localStorage.setItem(OS_KEY,JSON.stringify(ordens)); }
 function uid(){ return Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase(); }
 function hoje(){
@@ -3335,12 +3335,32 @@ function esc(s){
 if ('serviceWorker' in navigator) {
   var _swReloaded = false;
 
-  // Quando um novo SW assume o controle, recarrega 1x automaticamente
+  // Quando um novo SW assume o controle, recarrega 1x — mas NUNCA no meio de um formulário:
+  // se tem alguém digitando ou texto não salvo num campo, espera a tela ficar livre (ou a volta ao app).
+  var _swPend = false;
+  function _swSujo() {
+    try {
+      var a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button' && a.type !== 'submit') return true;
+      var cs = document.querySelectorAll('input,textarea');
+      for (var i = 0; i < cs.length; i++) {
+        var e = cs[i]; if (!e.offsetParent || e.type === 'hidden' || e.type === 'button' || e.type === 'search' || e.readOnly) continue;
+        if (e.id && /busca|search|srch|filtro/i.test(e.id)) continue;
+        if ((e.type === 'checkbox' || e.type === 'radio') ? e.checked !== e.defaultChecked : (e.value !== e.defaultValue && String(e.value).trim() !== '')) return true;
+      }
+    } catch (x) {}
+    return false;
+  }
+  function _swTentar() {
+    if (!_swPend || _swReloaded) return;
+    if (_swSujo()) { setTimeout(_swTentar, 30000); return; }
+    _swReloaded = true; window.location.reload();
+  }
   navigator.serviceWorker.addEventListener('controllerchange', function() {
-    if (_swReloaded) return;
-    _swReloaded = true;
-    window.location.reload();
+    if (_swReloaded || _swPend) return;
+    _swPend = true; _swTentar();
   });
+  document.addEventListener('visibilitychange', function() { if (!document.hidden) _swTentar(); });
 
   window.addEventListener('load', function() {
     navigator.serviceWorker.register('service-worker.js').then(function(reg) {

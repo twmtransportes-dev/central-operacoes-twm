@@ -6,7 +6,7 @@
 // ══════════════════════════════════════════════════════════════════
 
 // ⚠️ IMPORTANTE: mude este número a cada deploy para forçar atualização
-const VERSION = 'v20261219-110';
+const VERSION = 'v20261219-111';
 const CACHE_HTML   = 'twm-html-'   + VERSION;
 const CACHE_ASSETS = 'twm-assets-' + VERSION;
 
@@ -78,7 +78,9 @@ self.addEventListener('fetch', function(event) {
         .catch(function() {
           // Offline → usa cache como fallback
           return caches.match(event.request).then(function(cached) {
-            return cached || caches.match('./index.html');
+            return cached || caches.match('./index.html').then(function(idx) {
+              return idx || new Response('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;padding:24px;text-align:center"><h2>Sem internet</h2><p>Esta tela ainda não foi aberta neste aparelho com internet. Conecte e tente de novo.</p><button onclick="location.reload()" style="padding:10px 18px;font-size:16px">Tentar de novo</button></body>', {headers: {'Content-Type': 'text/html; charset=utf-8'}});
+            });
           });
         })
     );

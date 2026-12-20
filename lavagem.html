@@ -434,6 +434,8 @@ function loadAll(){
   if(tabRel) tabRel.style.display = isM ? '' : 'none';
   try{var s=localStorage.getItem('twm_lav_cfg');if(s)Object.assign(cfg,JSON.parse(s));}catch(e){}
   try{var r=localStorage.getItem('twm_lav_reg');if(r)registros=JSON.parse(r);}catch(e){}
+  if(!Array.isArray(registros))registros=[];   // cache do aparelho estragado/antigo: começa vazio (o histórico volta do Indicador)
+  registros=registros.filter(function(x){return x&&typeof x==='object'&&x.frota&&x.data;});
   recalc();
   applyConfig();
   carregarFrotasCSV();setSyncBar('Carregando frotas...','');
@@ -921,12 +923,32 @@ document.getElementById('reg-data').value=new Date().toISOString().split('T')[0]
 if ('serviceWorker' in navigator) {
   var _swReloaded = false;
 
-  // Quando um novo SW assume o controle, recarrega 1x automaticamente
+  // Quando um novo SW assume o controle, recarrega 1x — mas NUNCA no meio de um formulário:
+  // se tem alguém digitando ou texto não salvo num campo, espera a tela ficar livre (ou a volta ao app).
+  var _swPend = false;
+  function _swSujo() {
+    try {
+      var a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button' && a.type !== 'submit') return true;
+      var cs = document.querySelectorAll('input,textarea');
+      for (var i = 0; i < cs.length; i++) {
+        var e = cs[i]; if (!e.offsetParent || e.type === 'hidden' || e.type === 'button' || e.type === 'search' || e.readOnly) continue;
+        if (e.id && /busca|search|srch|filtro/i.test(e.id)) continue;
+        if ((e.type === 'checkbox' || e.type === 'radio') ? e.checked !== e.defaultChecked : (e.value !== e.defaultValue && String(e.value).trim() !== '')) return true;
+      }
+    } catch (x) {}
+    return false;
+  }
+  function _swTentar() {
+    if (!_swPend || _swReloaded) return;
+    if (_swSujo()) { setTimeout(_swTentar, 30000); return; }
+    _swReloaded = true; window.location.reload();
+  }
   navigator.serviceWorker.addEventListener('controllerchange', function() {
-    if (_swReloaded) return;
-    _swReloaded = true;
-    window.location.reload();
+    if (_swReloaded || _swPend) return;
+    _swPend = true; _swTentar();
   });
+  document.addEventListener('visibilitychange', function() { if (!document.hidden) _swTentar(); });
 
   window.addEventListener('load', function() {
     navigator.serviceWorker.register('service-worker.js').then(function(reg) {

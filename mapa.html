@@ -6,12 +6,15 @@
 <title>TWM • Mapa</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>/* unpkg fora do ar/bloqueado: usa a cópia do jsDelivr */ if(!window.L){document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"><\/script>');}</script>
 <!-- plugin de rotação do mapa (gesto de dois dedos) -->
 <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
+<script>if(window.L&&!(L.Map&&L.Map.prototype.setBearing)){document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"><\/script>');}</script>
 <!-- agrupamento de marcadores próximos (evita ficarem um sobre o outro) -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>if(window.L&&!L.markerClusterGroup){document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/><script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"><\/script>');}</script>
 <style>
   :root{
     --bg:#F2F2F7; --card:#FFFFFF; --ink:#1C1C1E; --muted:#8E8E93;
@@ -352,6 +355,10 @@ var TILE_ATTR = '© OpenStreetMap © CARTO';
 var CENTRO_PADRAO = [-19.9668, -44.1985]; // Betim/MG (ajuste se quiser)
 
 function initMapaFrota(){
+  if(!window.L){   // nenhuma fonte da biblioteca do mapa respondeu (internet/firewall): avisa em vez de travar
+    var mm=document.getElementById('map'); if(mm) mm.innerHTML='<div style="padding:40px 20px;text-align:center;color:#888;font-family:sans-serif">🗺️ Não consegui carregar o mapa agora (sem acesso ao servidor do mapa).<br><br><button onclick="location.reload()" style="padding:10px 16px;border-radius:10px;border:1px solid #888;background:transparent;color:inherit">Tentar de novo</button></div>';
+    return;
+  }
   if(map) return;
   map = L.map('map', {
     zoomControl:false,
@@ -361,7 +368,18 @@ function initMapaFrota(){
     rotateControl:false       // sem botão de bússola (só o gesto)
   }).setView(CENTRO_PADRAO, 12);
   L.control.attribution({prefix:false, position:'bottomright'}).addTo(map);
-  L.tileLayer(TILE_URL, {attribution:TILE_ATTR, maxZoom:20, subdomains:'abcd'}).addTo(map);
+  // Fundo do mapa: CARTO (visual mais limpo). Se a rede bloquear o CARTO (firewall da empresa) e nenhum
+  // pedaço carregar, troca sozinho para o OpenStreetMap — o mapa nunca fica em branco.
+  var _fundo = L.tileLayer(TILE_URL, {attribution:TILE_ATTR, maxZoom:20, subdomains:'abcd'}).addTo(map);
+  var _fundoOk = 0, _fundoErro = 0, _fundoTrocado = false;
+  _fundo.on('tileload', function(){ _fundoOk++; });
+  _fundo.on('tileerror', function(){
+    _fundoErro++;
+    if (_fundoTrocado || _fundoOk > 0 || _fundoErro < 4) return;
+    _fundoTrocado = true;
+    try { map.removeLayer(_fundo); } catch (e) {}
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap', maxZoom:19}).addTo(map);
+  });
 
   // Agrupa marcadores próximos para não ficarem um sobre o outro.
   // Ao aproximar o zoom, eles se separam sozinhos.
@@ -398,6 +416,7 @@ function centralizarNoUsuario(){
   if(!navigator.geolocation) return;
 
   function mostrar(pos, aproximada){
+    if(!map) return;
     var lat = pos.coords.latitude, lng = pos.coords.longitude;
     var acc = pos.coords.accuracy || 0;
     // zoom menor quando a posição é aproximada (torre/Wi-Fi)
@@ -489,7 +508,7 @@ function iniciarCompartilhamento(){
       if(!meMarker) meMarker = L.marker(ll0, {icon: iconeMeuPonto(null, frotaLabel(_frotaUsuario()))}).addTo(map);
       else meMarker.setLatLng(ll0);
       // só centraliza na PRIMEIRA posição; depois respeita onde o usuário está
-      if(!jaCentralizou){ map.setView(ll0, 15, {animate:true}); jaCentralizou = true; }
+      if(map && !jaCentralizou){ map.setView(ll0, 15, {animate:true}); jaCentralizou = true; }
     }
     enviarMinhaPos();
   }, function(err){
@@ -1004,7 +1023,7 @@ function abrirDestino(it){
 }
 function fecharDestino(){
   document.getElementById('destCard').classList.add('hidden');
-  if(destMarker){ map.removeLayer(destMarker); destMarker=null; }
+  if(destMarker && map){ map.removeLayer(destMarker); destMarker=null; }
   destAtual = null;
   document.getElementById('recenterBtn').style.display = 'flex';
   var ft = document.getElementById('fleetToggle');
@@ -1080,7 +1099,8 @@ function onBusca(){
    ============================================================ */
 function abrirMapa(){
   initMapaFrota();
-  setTimeout(function(){ map.invalidateSize(); }, 200);
+  if(!map) return;   // biblioteca do mapa não carregou: já mostrou o aviso
+  setTimeout(function(){ map && map.invalidateSize(); }, 200);
   if(_isAdmin()) carregarFrota();
 }
 
