@@ -987,6 +987,16 @@ function lavCods(txt){   // "VP-183 RB-175/176" → ["VP-183","RB-175","RB-176"]
   });
   return out;
 }
+// ["VP-183","RB-175","RB-176"] → "VP-183 RB-175/176" (mesmo formato do Check List)
+function frotaPadrao(cods){
+  var partes=[], atual=null;
+  cods.forEach(function(c){
+    var m=c.match(/^([A-Z]+)-(\d+)$/); if(!m){ partes.push(c); atual=null; return; }
+    if(atual && atual.pre===m[1]){ atual.nums.push(m[2]); }
+    else { atual={pre:m[1],nums:[m[2]]}; partes.push(atual); }
+  });
+  return partes.map(function(p){ return typeof p==='string'?p:p.pre+'-'+p.nums.join('/'); }).join(' ');
+}
 function lavIsoHoje(){ var d=new Date(),z=function(n){return String(n).padStart(2,'0');}; return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
 function lavFila(){ try{ return JSON.parse(localStorage.getItem('twm_lav_fila_manut')||'[]'); }catch(e){ return []; } }
 function lavEnviar(r){
@@ -1818,6 +1828,21 @@ function salvarNovaOS(){
   var itensFinal = _novaOSItens.slice();
   if(descAtual) itensFinal.push({prio:prioAtual, tipo:tipoAtual, desc:descAtual});
   if(itensFinal.length === 0){ toast('Descreva pelo menos um defeito','err'); return; }
+
+  // Conjunto escrito no título (ex.: "VP183 RB175/176"): separa os equipamentos como o Check List faz.
+  // Frota fica no padrão "VP-183 RB-175/176" (cai no mesmo card do conjunto) e cada serviço sem
+  // equipamento indicado vira um serviço por equipamento: "[VP-183] ...", "[RB-175] ...", "[RB-176] ...".
+  // Serviço que já começa com [EQUIPAMENTO] fica só naquele equipamento.
+  var codsConj = lavCods(frota);
+  if(codsConj.length) frota = frotaPadrao(codsConj);
+  if(codsConj.length > 1){
+    var separados = [];
+    itensFinal.forEach(function(item){
+      if(_svUnid(item.desc)){ separados.push(item); return; }
+      codsConj.forEach(function(c){ separados.push({prio:item.prio, tipo:item.tipo, desc:'['+c+'] '+item.desc}); });
+    });
+    itensFinal = separados;
+  }
 
   ordens = lerOS();
   // Usa a prioridade mais alta entre os itens como prioridade geral da OS
