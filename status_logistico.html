@@ -511,6 +511,7 @@
 </style>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-prioridade.js"></script>
 </head>
 <body>
 <script>
@@ -1518,6 +1519,20 @@ function renderDashboard() {
       }
       if (alertas.pends.length) {
         alertHtml += '<span class="alert-badge alert-pend alert-badge-click" onclick="event.stopPropagation();abrirAlertaPend(' + _idx + ')" style="cursor:pointer">⚠️ ' + alertas.pends.length + ' Pend.</span>';
+      }
+
+      // bloqueia carregamento? (item de segurança: freio, quinta roda, pneu, iluminação) — para a logística programar
+      if (alertas.os.length || alertas.pends.length) {
+        var segs = [];
+        if (window.TWMPrio) {
+          alertas.os.forEach(function(o){ (o.servicos || []).forEach(function(sv){
+            var st = String(sv.status || '').toLowerCase(); if (/^concl|^cancel/.test(st)) return;
+            var x = TWMPrio.seguranca(sv.descricao, sv.tipo); if (x && segs.indexOf(x) < 0) segs.push(x); }); });
+          alertas.pends.forEach(function(pd){ var x = TWMPrio.seguranca(pd.descricao, pd.tipo); if (x && segs.indexOf(x) < 0) segs.push(x); });
+          alertHtml += segs.length
+            ? '<span class="alert-badge alert-badge-click" onclick="event.stopPropagation();abrirAlertaOS(' + _idx + ')" style="cursor:pointer;background:rgba(220,38,38,.15);color:#DC2626;border:1px solid rgba(220,38,38,.5);font-weight:800" title="Item de segurança: a vistoria do carregamento pode barrar">⛔ Bloqueia carga · ' + esc(segs.join(', ')) + '</span>'
+            : '<span class="alert-badge" style="background:rgba(46,158,107,.12);color:#2E9E6B;border:1px solid rgba(46,158,107,.4)" title="Nenhum item de segurança em aberto">✓ Não bloqueia carga</span>';
+        }
       }
 
       // previsão de manutenção no retorno (itens críticos / pneus / pendências)
