@@ -1450,6 +1450,8 @@ function buscar(q){
   var bx=document.getElementById('busca');
   bx.style.borderColor=q?'var(--ac)':'';
   aplicarFiltros();
+  var ph=document.getElementById('tab-historico');
+  if(ph && ph.classList.contains('on')) renderHistorico();
 }
 
 
@@ -2423,6 +2425,8 @@ function showTab(tab) {
     carregarPendenciasServidor().then(renderPendList);  // e atualiza com o servidor
   }
   if (tab === 'historico') renderHistorico();
+  var bx=document.getElementById('busca');
+  if(bx) bx.placeholder = tab==='historico' ? 'Buscar no histórico: frota, serviço, peça, mecânico, data, O.S...' : 'Buscar frota, mecânico, serviço...';
 }
 
 // ── HISTÓRICO DE PENDÊNCIAS ───────────────────────
@@ -2658,7 +2662,7 @@ function renderHistorico() {
 
   // Busca em tudo: frota, serviço, solução, mecânico, datas, nº da O.S., oficina, motorista, comentários.
   // Várias palavras = precisa ter todas (ex.: "pneu 183", "freio pastor", "12/2026").
-  var buscaTxt = ((document.getElementById('hist-busca')||{}).value || '').trim();
+  var buscaTxt = ((document.getElementById('busca')||{}).value || '').trim();
   var busca = norm(buscaTxt);
   var toks = histTokens(busca);
   var lista = toks.length ? todasConcl.filter(function(o){ return histCasa(histTextoOS(o), toks); }) : todasConcl;
@@ -2953,7 +2957,7 @@ window.onload=function(){
     <div class="pend-list-header">
       <div class="pend-list-title">O.S. Concluídas</div>
     </div>
-    <div class="search-box" style="margin:0 14px 10px">
+    <div class="search-box" style="display:none">
       <input type="text" class="search-inp" id="hist-busca" placeholder="🔍 Buscar frota, serviço, peça, mecânico, data, O.S..." oninput="renderHistorico()">
     </div>
     <!-- Lista -->
