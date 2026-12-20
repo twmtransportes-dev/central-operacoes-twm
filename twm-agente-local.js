@@ -497,6 +497,13 @@
       return {texto: 'Não consegui abrir a O.S. agora (sem resposta do servidor). Nada foi gravado. Tente de novo ou abra pela tela da Manutenção.', fala: 'Não consegui abrir a O.S. agora.', erro: true};
     });
   }
+  // lavagem registrada por O.S. aberta aqui (para o Desfazer apagar junto)
+  var lavDaOSRegistrada = {};
+  function apagarLavagemDaOS(id) {
+    var ir = function () { try { if (global.TWMLavSync) global.TWMLavSync.apagarOS(id, null); } catch (e) {} };
+    if (global.TWMLavSync) return ir();
+    var sc = document.createElement('script'); sc.src = 'twm-lavagem-sync.js'; sc.onload = ir; (document.head || document.documentElement).appendChild(sc);
+  }
   function registrarLavagem(os) {
     var regs = [], vistos = {};
     os.servicos.forEach(function (s) {
@@ -506,6 +513,7 @@
       s.lav_reg = hojeISO();
     });
     if (!regs.length) return 0;
+    lavDaOSRegistrada[os.id] = 1;
     // mesma fila que a Manutenção usa (sobe sozinha quando o script da Lavagem novo estiver no ar)
     try { var f = JSON.parse(localStorage.getItem('twm_lav_fila_manut') || '[]'); regs.forEach(function (r) { f.push(r); }); localStorage.setItem('twm_lav_fila_manut', JSON.stringify(f)); } catch (e) {}
     fetch(URL_LAV + '?action=ping&_=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
@@ -525,7 +533,9 @@
       if (!j || j.ok === false) throw new Error('x');
       try { var l = JSON.parse(localStorage.getItem('twm_manutencao_os') || '[]').filter(function (o) { return o.id !== id; }); localStorage.setItem('twm_manutencao_os', JSON.stringify(l)); } catch (e) {}
       cache.os = null;
-      return {texto: '↩️ Desfeito: a O.S. ' + id + ' foi apagada da Manutenção.', fala: 'Pronto, desfeito.'};
+      var lavTambem = !!lavDaOSRegistrada[id];
+      apagarLavagemDaOS(id);   // sempre: se a O.S. tinha lavagem, ela sai do Indicador (se não tinha, não apaga nada)
+      return {texto: '↩️ Desfeito: a O.S. ' + id + ' foi apagada da Manutenção' + (lavTambem ? ' e a lavagem saiu do módulo Lavagem.' : '.'), fala: 'Pronto, desfeito.'};
     }).catch(function () { return {texto: 'Não consegui desfazer agora. Apague a O.S. ' + id + ' pela tela da Manutenção.', erro: true}; });
   }
 

@@ -552,6 +552,7 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
 </style>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-lavagem-sync.js"></script>
 <script src="twm-supabase.js"></script>
 </head>
 <body>
@@ -1057,6 +1058,12 @@ function lavDaOS(os,lista){
 }
 window.addEventListener('online',lavDescarregarFila);
 setTimeout(lavDescarregarFila,4000);
+
+// Lavagem não feita: O.S. / serviço de lavagem apagado → sai do módulo Lavagem e do Indicador
+function lavUnidSV(os, sv){ var un=_svUnid(sv&&sv.descricao); return un ? [un] : lavCods(os&&os.frota); }
+function lavTemLavagem(sv){ return !!sv && (!!sv.lav_reg || LAV_RX.test(String(sv.tipo||'')+' '+String(sv.descricao||''))); }
+function lavApagar(osId, frotas){ try{ if(window.TWMLavSync) return TWMLavSync.apagarOS(osId, frotas||null); }catch(e){} return 0; }
+setTimeout(function(){ try{ if(window.TWMLavSync) TWMLavSync.descarregar(); }catch(e){} }, 4500);
 
 // Preventivas: contador de alertas (vencidos + trocar já + revisão/garantia) no botão da aba.
 // Mostra o último valor guardado na hora e atualiza pelo servidor; se falhar, só esconde o número.
@@ -2368,8 +2375,12 @@ function confirmarAddSV(){
   // Verifica se é edição ou adição
   var svExist=os.servicos&&os.servicos.find(function(s){return s.id===_ctxSV;});
   if(svExist){
+    var eraLav = lavTemLavagem(svExist), unidAntes = lavUnidSV(os, svExist);
     svExist.tipo=tipo;svExist.descricao=desc;if(mec)svExist.mecanico=mec;
     addHistorico(os,'Serviço editado: '+desc.slice(0,40));
+    var ehLav = LAV_RX.test(String(tipo||'')+' '+String(desc||''));
+    if(eraLav && !ehLav){ delete svExist.lav_reg; lavApagar(os.id, unidAntes); addHistorico(os,'Lavagem retirada do módulo Lavagem'); }
+    else if(!eraLav && ehLav && !svExist.lav_reg){ try{ if(lavDaOS(os,[svExist])) addHistorico(os,'Lavagem registrada no módulo Lavagem'); }catch(e){} }
   } else {
     os.servicos=os.servicos||[];
     var svNovo={id:'SV-'+uid(),tipo:tipo,descricao:desc,mecanico:mec,
@@ -2400,8 +2411,10 @@ function confirmarApagar(){
   if(SCRIPT_URL&&navigator.onLine)
     fetch(SCRIPT_URL+'?'+new URLSearchParams({action:'apagarManutencao',id_os:idA}).toString()).then(avisarOutrasTelas).catch(function(){});
   try{ if(window.TWMSB&&os) TWMSB.os('apagar',os); }catch(e){}
+  var lavOS = os && (os.servicos||[]).some(lavTemLavagem);
+  if(lavOS) lavApagar(idA, null);
   fM('m-conf');fecharFC();render();
-  toast('O.S. '+(os?os.frota:'')+ ' apagada','err');
+  toast('O.S. '+(os?os.frota:'')+ ' apagada'+(lavOS?' · a lavagem também saiu do módulo Lavagem':''),'err');
   _ctxOS=null;
 }
 
@@ -2782,8 +2795,10 @@ function apagarPendencia(pid) {
     ordens = lerOS();
     var os = ordens.find(function(o){ return o.id === p.os_id; });
     if (os) {
+      var svApag = (os.servicos||[]).find(function(s){ return s.id === p.sv_id; });
       os.servicos = (os.servicos||[]).filter(function(s){ return s.id !== p.sv_id; });
       addHistorico(os, 'Pendência apagada: ' + txt.slice(0,40));
+      if (lavTemLavagem(svApag)) lavApagar(os.id, os.servicos.length ? lavUnidSV(os, svApag) : null);
       if (!os.servicos.length) {
         // O.S. ficou sem serviço: apaga a O.S. inteira (igual ao botão Apagar O.S.)
         ordens = ordens.filter(function(o){ return o.id !== os.id; });

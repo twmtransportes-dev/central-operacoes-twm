@@ -175,6 +175,7 @@ body.light .app-header{box-shadow:0 1px 8px rgba(0,0,0,.08)}
 </script>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-lavagem-sync.js"></script>
 <script src="twm-frota.js"></script>
 </head>
 <body>
@@ -436,6 +437,7 @@ function loadAll(){
   recalc();
   applyConfig();
   carregarFrotasCSV();setSyncBar('Carregando frotas...','');
+  try{if(window.TWMLavSync)TWMLavSync.descarregar();}catch(e){}
   lavCarregarServidor();
 }
 function saveC(){localStorage.setItem('twm_lav_cfg',JSON.stringify(cfg));}
@@ -618,8 +620,11 @@ function lavCarregarServidor(){
       var r={tipo:a[0],frota:a[1],data:a[2],mes:+String(a[2]).split('-')[1],local:a[3],lavajato:a[4]||'',srv:1};
       var k=lavChave(r);if(vistos[k])return;vistos[k]=1;novos.push(r);
     });
-    // o que só existe neste aparelho (ainda não chegou à planilha) continua aparecendo
-    registros.forEach(function(r){var k=lavChave(r);if(!r.srv&&!vistos[k]){vistos[k]=1;novos.push(r);}});
+    // o que só existe neste aparelho (ainda não chegou à planilha) continua aparecendo,
+    // menos lavagem da Manutenção que não está na planilha nem na fila de envio: a O.S. foi apagada (lavagem não feita)
+    registros.forEach(function(r){var k=lavChave(r);if(r.srv||vistos[k])return;
+      if(lavEhManut(r)&&!(window.TWMLavSync&&TWMLavSync.pendenteDeEnvio(r)))return;
+      vistos[k]=1;novos.push(r);});
     novos.sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:(a.ts||0)-(b.ts||0);});
     registros=novos;
     try{saveR();}catch(e){}
