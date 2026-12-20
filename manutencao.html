@@ -1264,7 +1264,12 @@ function render(){
     if(gp(x)!==gp(y)) return gp(x)-gp(y);
     return go(x)-go(y);
   });
-  document.getElementById('cnt-all').textContent=grupos.length;
+  // Conta EQUIPAMENTOS (cavalo e cada carreta), não cards: "VP-183 RB-175/176" = 3.
+  // O mesmo equipamento em dois cards conta uma vez só.
+  var _eqVistos={};
+  lista.forEach(function(o){ unidadesDaFrota(o.frota).forEach(function(u){ if(u) _eqVistos[u.toUpperCase()]=1; }); });
+  var _nEq=Object.keys(_eqVistos).length;
+  document.getElementById('cnt-all').textContent=_nEq||grupos.length;
   board.innerHTML = grupos.length ? grupos.map(renderCardGrupo).join('') :
     '<div class="board-vazio">Nenhuma O.S. em andamento. Toque em “＋ Nova O.S.” para abrir uma.</div>';
 
