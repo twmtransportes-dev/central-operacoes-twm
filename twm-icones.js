@@ -14,7 +14,7 @@ window.TWM_ICONES={"✅":"2705.png","⚠":"26a0.png","⏳":"23f3.png","❌":"274
   var PULA = {SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, OPTION: 1, SELECT: 1, TITLE: 1, NOSCRIPT: 1, CODE: 1, PRE: 1};
   var css = document.createElement('style');
   css.setAttribute('data-twm-cor', 'manter');
-  css.textContent = '.twm-ic{display:inline-flex;align-items:center;justify-content:center;width:1.22em;height:1.22em;vertical-align:-.26em;line-height:1;flex:none}'
+  css.textContent = '.twm-ic{position:relative;display:inline-flex;align-items:center;justify-content:center;width:1.22em;height:1.22em;vertical-align:-.26em;line-height:1;flex:none}'
     + '.twm-ic img{width:100%;height:100%;display:block;object-fit:contain;-webkit-user-drag:none}'
     + 'html.twm-v .ios-app-icon{background:transparent!important}.ios-app-icon .twm-ic{width:1.6em;height:1.6em;filter:drop-shadow(0 3px 5px rgba(0,0,0,.18))}'
     + '.twm-ic-t{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;margin:-1px!important;padding:0!important;border:0!important}'
