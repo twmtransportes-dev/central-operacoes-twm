@@ -688,6 +688,18 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
 <!-- ═══ MODAIS SIMPLES ═══ -->
 
 <!-- Nova OS -->
+<div class="overlay" id="m-seg"><div class="modal">
+  <div class="modal-title">🛡 Itens de segurança <button class="modal-x" onclick="fM('m-seg')">✕</button></div>
+  <div style="font-size:12px;opacity:.8;line-height:1.45;margin-bottom:8px">Serviço ou pendência com uma destas palavras <b>bloqueia o carregamento</b>: sobe na fila da Manutenção e aparece como ⛔ no Status Logístico. Uma linha por item: <b>Nome: palavra, palavra</b>. Vale para todos os aparelhos.</div>
+  <textarea class="txa" id="seg-txt" rows="8" oninput="this.dataset.mexeu='1';segTestar()" style="min-height:150px;font-size:13px;line-height:1.4"></textarea>
+  <div id="seg-info" style="font-size:11px;opacity:.75;margin:4px 0 10px"></div>
+  <div class="fld"><label class="lbl">Testar uma descrição</label><input class="inp" id="seg-teste" oninput="segTestar()" placeholder="ex.: lanterna traseira queimada"></div>
+  <div id="seg-res" style="font-size:12px;margin:2px 0 4px;min-height:16px"></div>
+  <div id="seg-msg" style="font-size:12px;color:#DC2626;min-height:16px;margin-bottom:6px"></div>
+  <div class="mopt" id="seg-salvar" onclick="if(!this.dataset.ocupado)segSalvar()" style="border-color:rgba(46,158,107,.4);color:#2E9E6B">💾 Salvar</div>
+  <div class="mopt" onclick="segPadrao()">↺ Restaurar padrão</div>
+  <div class="mopt cancel" onclick="fM('m-seg')">Cancelar</div>
+</div></div>
 <div class="overlay" id="m-nova"><div class="modal">
   <div class="modal-title">Nova Ordem de Serviço <button class="modal-x" onclick="fM('m-nova')">✕</button></div>
 
@@ -837,6 +849,7 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
 //  CONFIG
 // ════════════════════════════════════════
 var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwAGLjEDNVAJk9nGujpVd6hTl3QY9Ss9Wl0Sm14TqCHBhdAFEPglhcXSzoN7ktSQjoa/exec';
+var CL_CFG_URL = SCRIPT_URL; // script do Check List (regras de configuração)
 
 /* ══════════════════════════════════════════════════════════
    GPS: distância da garagem e sentido do caminhão
@@ -1100,13 +1113,59 @@ function prioBarra(grupos){
   var el=document.getElementById('prio-bar'); if(!el) return;
   var c={1:0,2:0,3:0};
   grupos.forEach(function(g){ if(g.oss.every(function(o){return o.status==='concl';})) return; var n=prioGrupo(g).nivel; if(c[n]!==undefined) c[n]++; });
-  if(!c[1]&&!c[2]&&!c[3]){ el.style.display='none'; _filtroPrio=false; return; }
+  var mst=isAdminMaster();
+  var nomes=(window.TWMPrio&&TWMPrio.nomes)?TWMPrio.nomes().join(', ').toLowerCase():'freio, quinta roda, pneu, iluminação';
+  var cfgBt=mst?'<button onclick="segAbrir()" title="Escolher quais itens bloqueiam o carregamento (só administrador master)">🛡 Itens de segurança</button>':'';
+  if(!c[1]&&!c[2]&&!c[3]){ _filtroPrio=false; if(!cfgBt){ el.style.display='none'; return; } el.style.display='flex'; el.innerHTML=cfgBt+'<small>· segurança = '+esc(nomes)+'</small>'; return; }
   el.style.display='flex';
   el.innerHTML='<button class="'+(_filtroPrio?'on':'')+'" onclick="_filtroPrio=!_filtroPrio;render()" title="Mostrar só o que tem item de segurança">⚡ Só prioridades</button>'
     +(c[1]?'<span>🔴 <b>'+c[1]+'</b> urgente'+(c[1]>1?'s':'')+'</span>':'')
     +(c[2]?'<span>🟠 <b>'+c[2]+'</b> segurança</span>':'')
     +(c[3]?'<span>🟡 <b>'+c[3]+'</b> programado / na base</span>':'')
-    +'<small>· segurança = freio, quinta roda, pneu, iluminação</small>';
+    +'<small>· segurança = '+esc(nomes)+'</small>'+cfgBt;
+}
+
+// ── Itens de segurança (lista editável · só administrador master) ──
+// Fica no script do Check List (regra "seguranca_itens"). Com o script antigo vale a lista padrão e o salvar avisa.
+function segAbrir(){
+  if(!isAdminMaster()){ toast('Só o administrador master','err'); return; }
+  var ta=document.getElementById('seg-txt'); ta.value=(window.TWMPrio?TWMPrio.lista():'');
+  document.getElementById('seg-msg').textContent=''; document.getElementById('seg-teste').value=''; segTestar();
+  oM('m-seg');
+  if(window.TWMPrio&&TWMPrio.carregarLista) TWMPrio.carregarLista().then(function(t){ if(t&&document.activeElement!==ta&&ta.value!==t&&!ta.dataset.mexeu) ta.value=t; segTestar(); });
+}
+function segRegrasDoTexto(t){
+  var out=[]; String(t||'').split('\n').forEach(function(l){ var i=l.indexOf(':'); if(i<=0) return; var nome=l.slice(0,i).trim(); var w=l.slice(i+1).split(',').map(function(x){return x.trim();}).filter(Boolean); if(nome&&w.length) out.push(nome+' ('+w.length+')'); });
+  return out;
+}
+function segTestar(){
+  var ta=document.getElementById('seg-txt'), r=segRegrasDoTexto(ta.value), info=document.getElementById('seg-info');
+  info.textContent=r.length?('Itens: '+r.join(' · ')):'⚠ Nenhum item válido — escreva "Nome: palavra, palavra"';
+  var d=document.getElementById('seg-teste').value.trim(), out=document.getElementById('seg-res');
+  if(!d||!window.TWMPrio){ out.textContent=''; return; }
+  var ant=TWMPrio.lista(), ok=TWMPrio.definir(ta.value), x=ok?TWMPrio.seguranca(d,''):null; TWMPrio.definir(ant);
+  out.innerHTML=x?'🛡 <b>'+esc(x)+'</b> — bloqueia carregamento':'Não é item de segurança';
+}
+function segPadrao(){ if(!window.TWMPrio) return; var ta=document.getElementById('seg-txt'); ta.value=TWMPrio.padrao; ta.dataset.mexeu='1'; segTestar(); }
+function segSalvar(){
+  var ta=document.getElementById('seg-txt'), msg=document.getElementById('seg-msg'), bt=document.getElementById('seg-salvar');
+  if(!segRegrasDoTexto(ta.value).length){ msg.textContent='Escreva pelo menos um item no formato "Nome: palavra, palavra".'; return; }
+  var u={}; try{ u=JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){}
+  if(!u.email||!u.sessionToken){ msg.textContent='Entre no aplicativo de novo para salvar.'; return; }
+  if(!navigator.onLine){ msg.textContent='Sem internet. Tente de novo quando a conexão voltar.'; return; }
+  bt.dataset.ocupado='1'; msg.textContent='Salvando…';
+  var q=new URLSearchParams({action:'cfgchk_regras_salvar',email:u.email,token:u.sessionToken,regras:JSON.stringify({seguranca_itens:ta.value}),motivo:'Itens de segurança (Manutenção)',_:Date.now()});
+  fetch(CL_CFG_URL+'?'+q.toString()).then(function(r){ return r.json(); }).then(function(j){
+    delete bt.dataset.ocupado;
+    if(j&&j.ok){
+      if(window.TWMPrio){ TWMPrio.definir(ta.value); try{ localStorage.setItem('twm_seg_itens',JSON.stringify({ts:Date.now(),texto:TWMPrio.lista()})); }catch(e){} }
+      delete ta.dataset.mexeu; msg.textContent=''; fM('m-seg'); render(); toast('Itens de segurança salvos · valem para todos os aparelhos','ok'); return;
+    }
+    var m=String((j&&j.msg)||'');
+    if(/desconhecida/i.test(m)) msg.textContent='O script do Check List ainda não tem esta opção. Implante o arquivo Config.gs novo (Nova versão) e salve de novo. Enquanto isso, vale a lista padrão.';
+    else if(/nada foi alterado/i.test(m)) { fM('m-seg'); toast('Nada mudou','ok'); }
+    else msg.textContent=m||'Não foi possível salvar.';
+  }).catch(function(){ delete bt.dataset.ocupado; msg.textContent='Sem conexão com o servidor. Tente de novo.'; });
 }
 setTimeout(function(){ try{ if(window.TWMPrio) TWMPrio.carregar().then(function(){ render(); }); }catch(e){} }, 300);
 setInterval(function(){ if(document.hidden||!window.TWMPrio) return; TWMPrio.carregar().then(function(){ render(); }); }, 180000);
@@ -3150,7 +3209,7 @@ function renderRelatorioBody(manterSelecao){
   var _n12 = pend.filter(function(o){ return _relNivel[o.id].nivel<=2; }).length;
 
   var html = '<div class="rel-intro">Marque os serviços que <b>serão realizados hoje</b>. Só os selecionados vão para a folha da diretoria.</div>';
-  html += '<div class="rel-guia"><b>Ordem de atendimento:</b> 🔴 <b>Urgente</b> (item de segurança e caminhão carregado ou programado) → 🟠 <b>Segurança</b> (freio, quinta roda, pneu, iluminação) → 🟡 <b>Programado / na base</b> → demais. A lista já está nessa ordem; os serviços com 🛡 bloqueiam o carregamento.</div>';
+  html += '<div class="rel-guia"><b>Ordem de atendimento:</b> 🔴 <b>Urgente</b> (item de segurança e caminhão carregado ou programado) → 🟠 <b>Segurança</b> ('+esc((window.TWMPrio&&TWMPrio.nomes)?TWMPrio.nomes().join(', ').toLowerCase():'freio, quinta roda, pneu, iluminação')+') → 🟡 <b>Programado / na base</b> → demais. A lista já está nessa ordem; os serviços com 🛡 bloqueiam o carregamento.</div>';
   html += '<div class="rel-tools">' +
             (_n12 ? '<button class="rel-tool-btn" style="border-color:#DC2626;color:#DC2626;font-weight:800" onclick="relMarcarPrioridades()">⚡ Marcar prioridades</button>' : '') +
             '<button class="rel-tool-btn" onclick="relMarcarTodos(true)">☑ Marcar todos</button>' +

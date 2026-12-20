@@ -512,6 +512,7 @@
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
 <script src="twm-prioridade.js"></script>
+<script src="twm-frota.js"></script>
 </head>
 <body>
 <script>
@@ -1375,7 +1376,7 @@ function atualizarAvisoSemFrota() {
 }
 
 function renderDashboard() {
-  _alertasCache = [];
+  _alertasCache = []; _trocaCache = [];
 
   var busca = ((document.getElementById('busca') || {}).value || '')
                 .trim().toLowerCase();
@@ -1388,6 +1389,7 @@ function renderDashboard() {
   });
 
   atualizarAvisoSemFrota();
+  try { _trocaCtx = trocaContexto(itens); } catch (e) { _trocaCtx = { oc: {}, base: {} }; }
 
   // v1.3: caminhões com manutenção/pendência SEM viagem programada também entram no quadro
   var programados = {}, cobertos = {};
@@ -1521,7 +1523,7 @@ function renderDashboard() {
         alertHtml += '<span class="alert-badge alert-pend alert-badge-click" onclick="event.stopPropagation();abrirAlertaPend(' + _idx + ')" style="cursor:pointer">⚠️ ' + alertas.pends.length + ' Pend.</span>';
       }
 
-      // bloqueia carregamento? (item de segurança: freio, quinta roda, pneu, iluminação) — para a logística programar
+      // bloqueia carregamento? (itens de segurança da lista da Manutenção ⚙: freio, quinta roda, pneu, iluminação…) — para a logística programar
       if (alertas.os.length || alertas.pends.length) {
         var segs = [];
         if (window.TWMPrio) {
@@ -1532,6 +1534,17 @@ function renderDashboard() {
           alertHtml += segs.length
             ? '<span class="alert-badge alert-badge-click" onclick="event.stopPropagation();abrirAlertaOS(' + _idx + ')" style="cursor:pointer;background:rgba(220,38,38,.15);color:#DC2626;border:1px solid rgba(220,38,38,.5);font-weight:800" title="Item de segurança: a vistoria do carregamento pode barrar">⛔ Bloqueia carga · ' + esc(segs.join(', ')) + '</span>'
             : '<span class="alert-badge" style="background:rgba(46,158,107,.12);color:#2E9E6B;border:1px solid rgba(46,158,107,.4)" title="Nenhum item de segurança em aberto">✓ Não bloqueia carga</span>';
+          // sugestão de troca: só para quem está programado/carregado e tem item de segurança
+          if (segs.length && trocaPrecisa(v)) {
+            var _sg = null; try { _sg = trocaSugestoes(it); } catch (e) { _sg = null; }
+            if (_sg) {
+              var _ti = _trocaCache.length; _trocaCache.push(_sg);
+              var _nC = _sg.unidades.reduce(function(t, u){ return t + (u.cands ? u.cands.length : 0); }, 0);
+              alertHtml += _nC
+                ? '<span class="alert-badge alert-badge-click" onclick="event.stopPropagation();abrirTroca(' + _ti + ')" style="cursor:pointer;background:rgba(61,99,184,.16);color:#3D63B8;border:1px solid rgba(61,99,184,.45);font-weight:800" title="Equipamento igual, livre e sem item de segurança">🔁 Sugestão de troca</span>'
+                : '<span class="alert-badge alert-badge-click" onclick="event.stopPropagation();abrirTroca(' + _ti + ')" style="cursor:pointer;opacity:.75" title="Toque para ver o motivo">🔁 ' + (_sg.semCad ? 'Troca: cadastro indisponível' : 'Sem troca livre') + '</span>';
+            }
+          }
         }
       }
 
@@ -1814,6 +1827,109 @@ function abrirAlertaPend(idx) {
   document.getElementById('alertModal').style.display = 'flex';
 }
 
+// ── SUGESTÃO DE TROCA DE EQUIPAMENTO ─────────────────────────────
+// Caminhão programado/carregado com item de segurança (freio, quinta roda, pneu, iluminação… — lista da Manutenção ⚙)
+// → sugere equipamento IGUAL (Cadastro Único: mesma operação, eixos e produto), sem viagem programada
+// e sem item de segurança em aberto. Só sugere; quem decide é a logística com a manutenção.
+var _trocaCache = [], _trocaCtx = { oc: {}, base: {} };
+function _carregFuturo(v) { var t = parseDataHora(v.carreg); return !!t && t > Date.now() - 6 * 3600 * 1000; }
+function trocaStatusRaw(v) { return String((v && v.raw && (v.raw['STATUS'] || v.raw.STATUS)) || '').toUpperCase(); }
+function trocaPrecisa(v) {
+  var s = trocaStatusRaw(v);
+  if (/PROGRAMAD|CARREGAD/.test(s)) return true;
+  return v.status === 'garagem' && _carregFuturo(v);
+}
+// quem está ocupado (programação com viagem ou carregamento marcado) e quem está na base sem programação
+function trocaContexto(itens) {
+  var oc = {}, base = {};
+  itens.forEach(function(it) {
+    var v = it.v, prog = v.status !== 'garagem' || _carregFuturo(v);
+    it.alertas.alvos.forEach(function(a) { if (prog) oc[a.chave] = 1; else base[a.chave] = 1; });
+  });
+  return { oc: oc, base: base };
+}
+// itens de segurança em aberto de UM equipamento (O.S. aberta + pendências)
+function segsUnidade(chave) {
+  var out = [];
+  if (!window.TWMPrio || !chave) return out;
+  function add(x) { if (x && out.indexOf(x) < 0) out.push(x); }
+  (manutOS[chave] || []).forEach(function(o) {
+    (o.servicos || []).forEach(function(sv) {
+      var st = String(sv.status || '').toLowerCase(); if (/^concl|^cancel|^pend/.test(st)) return;
+      var m = String(sv.descricao || '').match(/^\s*\[([^\]]+)\]/);
+      if (m && chaveFlex(m[1]) !== chave) return;
+      add(TWMPrio.seguranca(sv.descricao, sv.tipo));
+    });
+  });
+  (pendencias[chave] || []).forEach(function(pd) { add(TWMPrio.seguranca(pd.descricao, pd.tipo)); });
+  return out;
+}
+function trocaSugestoes(it) {
+  var cad = (window.TWMFrota && TWMFrota.dados) ? TWMFrota.dados() : null;
+  var carregado = /CARREGAD/.test(trocaStatusRaw(it.v));
+  var conj = {}; it.alertas.alvos.forEach(function(a) { conj[a.chave] = 1; });
+  var unidades = [];
+  it.alertas.alvos.forEach(function(a) {
+    var segs = segsUnidade(a.chave); if (!segs.length) return;
+    var u = { label: a.label, tipo: a.tipo, segs: segs, cands: [], motivo: '' };
+    unidades.push(u);
+    if (!cad || !Array.isArray(cad.itens) || !window.TWMPrio || !TWMPrio.compativel) { u.motivo = 'Cadastro Único da frota não carregou — tente de novo em instantes.'; return; }
+    var base = TWMFrota.item(a.label);
+    if (!base) { u.motivo = 'Equipamento não está no Cadastro Único — sem dados para comparar.'; return; }
+    var ehCarreta = /CARRETA/i.test(base.tipo);
+    if (ehCarreta && carregado) { u.motivo = 'Carreta já carregada: a troca só depois de descarregar. Veja a troca do cavalo, se for o caso.'; return; }
+    var cands = [];
+    cad.itens.forEach(function(c) {
+      if (!/^(ATIVO|RESERVA)$/.test(String(c.status || '').toUpperCase())) return;
+      var k = chaveFlex(c.frota);
+      if (!k || conj[k] || _trocaCtx.oc[k]) return;
+      if (c.atrelada_a && _trocaCtx.oc[chaveFlex(c.atrelada_a)]) return;          // carreta presa a um cavalo programado
+      if (!TWMPrio.compativel(base, c)) return;
+      if (segsUnidade(k).length) return;                                            // tem item de segurança em aberto
+      if (c.atrelada_a && segsUnidade(chaveFlex(c.atrelada_a)).length && !ehCarreta) return;
+      var naBase = !!(_trocaCtx.base[k] || (c.atrelada_a && _trocaCtx.base[chaveFlex(c.atrelada_a)]));
+      var reserva = String(c.status).toUpperCase() === 'RESERVA';
+      var temOS = (manutOS[k] || []).length > 0;
+      var onde = naBase ? 'na base, sem programação' : (reserva ? 'reserva' : 'sem programação');
+      if (ehCarreta && c.atrelada_a) onde += ' · conjunto do ' + c.atrelada_a;
+      else if (ehCarreta) onde += ' · sem cavalo';
+      if (temOS) onde += ' · tem O.S. (sem item de segurança)';
+      cands.push({ frota: c.frota, onde: onde, ordem: (naBase ? 0 : reserva ? 1 : 2) + (temOS ? 3 : 0), num: +(String(c.frota).match(/\d+/) || [0])[0], mm: c.marca_modelo || '', op: c.operacao || '' });
+    });
+    cands.sort(function(x, y) { return x.ordem - y.ordem || x.num - y.num; });
+    u.total = cands.length;
+    u.cands = cands.slice(0, 6);
+    if (!cands.length) u.motivo = 'Nenhum equipamento igual livre agora (mesma operação/eixos' + (ehCarreta ? '/produto' : '') + ', sem viagem e sem item de segurança).';
+  });
+  if (!unidades.length) return null;
+  return { cavalo: rotuloCav(it.v), unidades: unidades, carregado: carregado, semCad: !cad };
+}
+function abrirTroca(idx) {
+  var sg = _trocaCache[idx]; if (!sg) return;
+  document.getElementById('alertModalTitle').textContent = '🔁 Sugestão de troca · ' + sg.cavalo;
+  var html = '';
+  sg.unidades.forEach(function(u) {
+    var ehCav = u.tipo === 'cavalo', cor = ehCav ? '#AF52DE' : '#32ADE6';
+    html += '<div class="alert-item" style="border-left:3px solid #DC2626">'
+      + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px"><span style="font-weight:800;font-size:14px;color:' + cor + '">' + esc(u.label) + '</span>'
+      + '<span style="font-size:9px;font-weight:700;letter-spacing:.5px;color:' + cor + ';background:' + cor + '22;padding:2px 6px;border-radius:6px">' + (ehCav ? 'CAVALO' : 'CARRETA') + '</span>'
+      + '<span style="font-size:11px;font-weight:800;color:#DC2626">⛔ ' + esc(u.segs.join(', ')) + '</span></div>';
+    if (u.cands.length) {
+      html += '<div style="font-size:11px;opacity:.7;margin-bottom:4px">Pode trocar por' + (u.total > u.cands.length ? ' (' + u.cands.length + ' de ' + u.total + ')' : '') + ':</div>';
+      u.cands.forEach(function(c, i) {
+        html += '<div class="alert-item-row" style="align-items:flex-start"><span class="alert-item-label" style="font-weight:800;color:' + (i ? 'inherit' : '#2E9E6B') + '">' + (i ? '' : '✓ ') + esc(c.frota) + '</span>'
+          + '<span class="alert-item-value" style="text-align:right">' + esc(c.onde) + (c.mm ? '<br><small style="opacity:.65">' + esc(c.mm) + '</small>' : '') + '</span></div>';
+      });
+    } else {
+      html += '<div style="font-size:12px;opacity:.8">' + esc(u.motivo || 'Sem sugestão.') + '</div>';
+    }
+    html += '</div>';
+  });
+  html += '<div style="font-size:11px;opacity:.65;line-height:1.45;margin-top:8px">Equipamento igual pelo Cadastro Único (mesma operação, eixos' + ' e, na carreta, mesmo produto claro/escuro), sem viagem programada e sem item de segurança em aberto. É só sugestão: confirme com a manutenção e o motorista antes de trocar.</div>';
+  document.getElementById('alertModalBody').innerHTML = html;
+  document.getElementById('alertModal').style.display = 'flex';
+}
+
 function fecharAlertaModal(e) {
   if (!e || e.target === document.getElementById('alertModal')) {
     document.getElementById('alertModal').style.display = 'none';
@@ -1823,6 +1939,10 @@ function fecharAlertaModal(e) {
 // ── INIT & AUTO-REFRESH ────────────────────────────────────────
 carregarPrefs();   // restaura filtro/ordenação escolhidos antes
 carregarTudo();
+// Cadastro Único (para a sugestão de troca): quando chegar, redesenha. Sem cadastro, o resto funciona igual.
+// Lista de itens de segurança (editável na Manutenção ⚙): se mudou, redesenha.
+try { if (window.TWMPrio && TWMPrio.carregarLista) { var _segAnt = TWMPrio.lista(); TWMPrio.carregarLista().then(function(t){ if (t !== _segAnt && fleetData.length) renderDashboard(); }); } } catch (e) {}
+try { if (window.TWMFrota) TWMFrota.pronto(8000).then(function(d){ if (d && fleetData.length) renderDashboard(); }); } catch (e) {}
 setInterval(function(){ if(!document.hidden) carregarTudo(); }, 120000);
 
 // ── MANUTENÇÃO EM TEMPO REAL ──────────────────────────────────

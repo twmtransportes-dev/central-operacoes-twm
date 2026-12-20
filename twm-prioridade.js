@@ -28,12 +28,39 @@
   }
 
   // ── item de segurança ──
-  var REGRAS = [
-    ['Iluminação', /farol|lanterna|luz (de )?(freio|re|placa|lateral|traseira|delimitadora|posicao)|lampada|\bseta|pisca|iluminac|vigia|delimitador/],
-    ['Freio', /freio|\blona|tambor|pastilha|cuica|servo ?freio|catraca/],
-    ['Quinta roda', /quinta roda|5a\.? roda|5ª roda|pino rei|engate/],
-    ['Pneu', /pneu|estepe|careca/]
-  ];
+  // A lista vem da Configuração (script do Check List, regra "seguranca_itens", editável na Manutenção ⚙).
+  // Formato: uma linha por item — "Nome: palavra, palavra". Sem servidor/script antigo: vale a lista padrão abaixo.
+  var PADRAO = 'Iluminação: farol, lanterna, luz de freio, luz de ré, luz de placa, luz lateral, luz traseira, delimitadora, lâmpada, seta, pisca, iluminação, vigia\n'
+    + 'Freio: freio, lona, tambor, pastilha, cuíca, servo freio, catraca\n'
+    + 'Quinta roda: quinta roda, 5ª roda, pino rei, engate\n'
+    + 'Pneu: pneu, estepe, careca';
+  var REGRAS = [], TEXTO = '';
+  function esc(x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function definir(texto) {
+    var regras = [];
+    String(texto || '').replace(/\r/g, '').split('\n').forEach(function (l) {
+      var i = l.indexOf(':'); if (i <= 0) return;
+      var nome = l.slice(0, i).trim(), pal = l.slice(i + 1).split(',').map(function (w) { return n(w).replace(/\s+/g, ' ').trim(); }).filter(function (w) { return w.length >= 2; });
+      if (!nome || !pal.length) return;
+      // a palavra precisa começar no início de uma palavra do texto ("seta" não pega "assetado")
+      regras.push([nome, new RegExp('(^|[^a-z0-9])(' + pal.map(function (w) { return esc(w).replace(/ /g, '\\s+'); }).join('|') + ')')]);
+    });
+    if (!regras.length) return false;
+    REGRAS = regras; TEXTO = String(texto); return true;
+  }
+  definir(PADRAO);
+  try { var _c = JSON.parse(localStorage.getItem('twm_seg_itens') || 'null'); if (_c && _c.texto) definir(_c.texto); } catch (e) {}
+  var lendoLista = null, listaTs = 0;
+  function carregarLista() {
+    if (Date.now() - listaTs < 600000) return Promise.resolve(TEXTO);
+    if (lendoLista) return lendoLista;
+    lendoLista = fetch(CL_URL + '?action=cfgchk_publico&_=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
+      lendoLista = null; listaTs = Date.now();
+      if (j && j.ok && j.seguranca && definir(j.seguranca)) { try { localStorage.setItem('twm_seg_itens', JSON.stringify({ts: Date.now(), texto: j.seguranca})); } catch (e) {} }
+      return TEXTO;
+    }).catch(function () { lendoLista = null; return TEXTO; });
+    return lendoLista;
+  }
   var NAO_E_DEFEITO = /itens? critic|\bic\b|vistoria|calibrag|rodizio/;
   function seguranca(desc, tipo) {
     var d = n(String(desc || '').replace(/^\s*\[[^\]]+\]\s*/, ''));
@@ -90,7 +117,8 @@
     var pFrota = fetch(CL_URL + '?action=getFrotasChecklist&modulo=STATUSLOGISTICO&_=' + Date.now()).then(function (r) { return r.json(); })
       .then(function (j) { if (j && j.ok && Array.isArray(j.frotas)) { try { localStorage.setItem('twm_mapa_placas', JSON.stringify(j.frotas)); } catch (e) {} return j.frotas; } throw new Error('frota'); })
       .catch(function () { var c = ler('twm_mapa_placas'); return Array.isArray(c) ? c : []; });
-    carregando = Promise.all([pCsv, pFrota]).then(function (r) {
+    var pLista = carregarLista().catch(function () { return null; });
+    carregando = Promise.all([pCsv, pFrota, pLista]).then(function (r) {
       var linhas = parseCsv(r[0]), frotas = r[1] || [];
       var placaVP = {}, vpCar = {};
       frotas.forEach(function (f) { if (!f || !f.vp) return; if (f.placa) placaVP[String(f.placa).toUpperCase().replace(/[^A-Z0-9]/g, '')] = String(f.vp).trim(); vpCar[chave(f.vp)] = listaCarretas(f.carreta); });
@@ -154,5 +182,42 @@
                       : rot + (itens.length ? ' · ' + itens.join(', ') : '') + (onde ? ' · ' + onde : '')};
   }
 
-  global.TWMPrio = {seguranca: seguranca, carregar: carregar, situacao: situacao, avaliar: avaliar, chave: chave, versao: 1};
+  // ── equipamento "igual" para sugestão de troca (usa o Cadastro Único: OPERACAO e MARCA_MODELO) ──
+  // Mesma família de operação (bitrem / trucado / LS / bitruck / vanderléia), mesmos eixos e, para carreta, mesmo produto (claro × escuro).
+  // Reserva ("RESERVAS - 7 e 9 EIXOS PRODUTO CLARO") serve para qualquer família com o mesmo produto e eixos.
+  function classe(it) {
+    it = it || {};
+    var op = n(it.operacao).toUpperCase(), mm = n(it.marca_modelo).toUpperCase(), carreta = /CARRETA/.test(n(it.tipo).toUpperCase());
+    var fam = [];
+    if (/BI ?-? ?TRUCK/.test(op)) fam.push('BITRUCK');
+    else if (/BITRE[MN]|BI-TRE[MN]/.test(op)) fam.push('BITREM');
+    if (/TRUCAD/.test(op)) fam.push('TRUCADO');
+    if (/(^|[^A-Z])LS([^A-Z]|$)/.test(op)) fam.push('LS');
+    if (/VANDE?R?L?EIA|VANDELEIA/.test(op)) fam.push('VANDERLEIA');
+    var eixos = [], me = op.match(/((?:\d+\s*(?:\/|E|,)?\s*)+)EIXO/);
+    if (me) (me[1].match(/\d+/g) || []).forEach(function (x) { eixos.push(+x); });
+    var mt = mm.match(/(^|[^\d])(\d)X(\d)(?!\d)/), tr = mt ? mt[2] + 'X' + mt[3] : '';
+    var modelo = (mm.indexOf('/') >= 0 ? mm.split('/').slice(1).join('/') : mm).replace(/\s+/g, ' ').trim();
+    return {carreta: carreta, reserva: /RESERVA/.test(op), produto: /ESCURO/.test(op) ? 'ESCURO' : (/CLARO/.test(op) ? 'CLARO' : ''),
+      fam: fam, eixos: eixos, tracao: tr, modelo: modelo, temOp: !!(fam.length || eixos.length)};
+  }
+  function cruza(a, b) { if (!a.length || !b.length) return true; for (var i = 0; i < a.length; i++) if (b.indexOf(a[i]) >= 0) return true; return false; }
+  // a = equipamento com defeito, b = candidato. Sem informação suficiente = não sugere (melhor não sugerir do que sugerir errado).
+  function compativel(a, b) {
+    var A = classe(a), B = classe(b);
+    if (A.carreta !== B.carreta) return false;
+    if (A.temOp && B.temOp) {
+      if (A.carreta && A.produto && B.produto && A.produto !== B.produto) return false;
+      if (!A.eixos.length || !B.eixos.length || !cruza(A.eixos, B.eixos)) return false;
+      if (!A.reserva && !B.reserva && !cruza(A.fam, B.fam)) return false;
+      if (!A.carreta && A.tracao && B.tracao && A.tracao !== B.tracao) return false;
+      return true;
+    }
+    if (A.carreta) return !!(A.modelo && A.modelo === B.modelo);
+    return !!(A.modelo && A.modelo === B.modelo && A.tracao === B.tracao);
+  }
+
+  global.TWMPrio = {seguranca: seguranca, carregar: carregar, situacao: situacao, avaliar: avaliar, chave: chave,
+    lista: function () { return TEXTO; }, padrao: PADRAO, definir: definir, carregarLista: carregarLista,
+    nomes: function () { return REGRAS.map(function (r) { return r[0]; }); }, classe: classe, compativel: compativel, versao: 2};
 })(window);
