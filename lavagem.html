@@ -399,7 +399,9 @@ var filtroAtual='todos';
 function periodo(f){if(f.startsWith('VPL'))return DIAS_Q;if(f.startsWith('VP'))return DIAS_M;return QUINZENAIS_RB.includes(f)?DIAS_Q:DIAS_M;}
 function tipoPer(f){return periodo(f)===DIAS_Q?'QUINZENAL':'MENSAL';}
 function hoje(){return new Date();}
-function diasRest(f){var u=ultimasLavagens[f];if(!u)return null;var d=new Date(u),v=new Date(d.getTime()+periodo(f)*86400000);return Math.ceil((v-hoje())/86400000);}
+// Mesmo veículo com códigos diferentes: VPL-462 = VP-462, RBL-10 = RB-10, "VP462" = "VP-462" (regra do DataLink)
+function lavK(f){return String(f||'').toUpperCase().replace(/\s+/g,'').replace(/^([A-Z]+?)L-?(\d)/,function(m,p,d){return (p==='VP'||p==='RB')?p+'-'+d:m;}).replace(/^([A-Z]+)(\d)/,'$1-$2');}
+function diasRest(f){var u=ultimasLavagens[lavK(f)];if(!u)return null;var d=new Date(u),v=new Date(d.getTime()+periodo(f)*86400000);return Math.ceil((v-hoje())/86400000);}
 function status(f){var d=diasRest(f);if(d===null)return'sem';if(d<0)return'vencido';if(d<=3)return'proximo';return'ok';}
 function fmtDate(iso){if(!iso)return'—';var p=iso.split('-');return p[2]+'/'+p[1]+'/'+p[0];}
 
@@ -438,7 +440,7 @@ function loadAll(){
 }
 function saveC(){localStorage.setItem('twm_lav_cfg',JSON.stringify(cfg));}
 function saveR(){localStorage.setItem('twm_lav_reg',JSON.stringify(registros));}
-function recalc(){ultimasLavagens={};registros.forEach(function(r){if(!ultimasLavagens[r.frota]||r.data>ultimasLavagens[r.frota])ultimasLavagens[r.frota]=r.data;});}
+function recalc(){ultimasLavagens={};registros.forEach(function(r){var k=lavK(r.frota);if(!ultimasLavagens[k]||r.data>ultimasLavagens[k])ultimasLavagens[k]=r.data;});}
 function applyConfig(){
   document.getElementById('cfg-id').value=cfg.sheetId||'';
   document.getElementById('cfg-aba').value=cfg.sheetName||'';
@@ -546,7 +548,7 @@ function updateFrotas(){
   else if(tipo==='CARRETA')list=cfg.carretas.split(',').map(function(f){return f.trim();}).filter(Boolean);
   if(!list.length){sel.innerHTML='<option value="">Sem frotas cadastradas</option>';return;}
   sel.innerHTML='<option value="">Selecione a frota...</option>'+list.sort().map(function(f){
-    var u=ultimasLavagens[f],d=diasRest(f);
+    var u=ultimasLavagens[lavK(f)],d=diasRest(f);
     var st=u?(d<0?'⚠ VENCIDO':'✓ '+fmtDate(u)):'— sem registro';
     return '<option value="'+f+'">'+f+' · '+st+'</option>';
   }).join('');
@@ -557,7 +559,7 @@ function updatePreview(){
   var f=document.getElementById('reg-frota').value;
   var el=document.getElementById('reg-preview');
   if(!f){el.style.display='none';return;}
-  var u=ultimasLavagens[f],d=diasRest(f),per=tipoPer(f);
+  var u=ultimasLavagens[lavK(f)],d=diasRest(f),per=tipoPer(f);
   var html='<strong>'+f+'</strong> &nbsp;·&nbsp; Periodicidade: <strong>'+per+'</strong>';
   if(u)html+=' &nbsp;·&nbsp; Última lavagem: <strong>'+fmtDate(u)+'</strong>';
   else html+=' &nbsp;·&nbsp; <em>Sem registro anterior</em>';
@@ -737,7 +739,7 @@ function renderHistorico(){
   ordem.forEach(function(k,idx){
     var regs=_histGrupos[k];
     var nInt=0,nExt=0,nMan=0,frs={};
-    regs.forEach(function(x){frs[x.frota]=1;if(lavEhManut(x))nMan++;if(String(x.local).toUpperCase()==='EXTERNO')nExt++;else nInt++;});
+    regs.forEach(function(x){frs[lavK(x.frota)]=1;if(lavEhManut(x))nMan++;if(String(x.local).toUpperCase()==='EXTERNO')nExt++;else nInt++;});
     var aberto=(k in _mesesAbertos)?_mesesAbertos[k]:(toks.length?idx<6:idx===0);
     var cls=aberto?'':' fechado';
     var nome=k==='sem-data'?'Sem data':MESES_NOME[+k.slice(5,7)-1]+' '+k.slice(0,4);
@@ -773,7 +775,7 @@ function renderFrotas(){
   var el=document.getElementById('frota-list');
   if(!af.length){el.innerHTML='<div class="empty">Nenhuma frota encontrada</div>';return;}
   el.innerHTML=af.map(function(f){
-    var u=ultimasLavagens[f.frota],d=diasRest(f.frota),s=status(f.frota);
+    var u=ultimasLavagens[lavK(f.frota)],d=diasRest(f.frota),s=status(f.frota);
     var badge='',prazo='';
     if(s==='vencido'){badge='<div class="fi-badge b-venc">Vencido</div>';prazo='há '+Math.abs(d)+'d';}
     else if(s==='proximo'){badge='<div class="fi-badge b-warn">Vence em breve</div>';prazo='em '+d+'d';}
@@ -858,7 +860,7 @@ function gerarRelatorio(){
     return true;
   }).sort(function(a,b){return a.data<b.data?-1:a.data>b.data?1:String(a.frota).localeCompare(String(b.frota));});
   var frs={},nInt=0,nExt=0;
-  _relLinhas.forEach(function(r){frs[r.frota]=1;if(String(r.local).toUpperCase()==='EXTERNO')nExt++;else nInt++;});
+  _relLinhas.forEach(function(r){frs[lavK(r.frota)]=1;if(String(r.local).toUpperCase()==='EXTERNO')nExt++;else nInt++;});
   document.getElementById('res-total').textContent=_relLinhas.length;
   document.getElementById('res-int').textContent=nInt;
   document.getElementById('res-ext').textContent=nExt;

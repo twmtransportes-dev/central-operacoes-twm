@@ -1027,6 +1027,8 @@ function lavEnviarPrimeiro(){
 // lista = serviços recém-abertos nesta O.S.; devolve quantos equipamentos foram para a Lavagem
 function lavDaOS(os,lista){
   var iso=lavIsoHoje(), regs=[], vistos={};
+  // código como está na frota da Lavagem (ex.: VP-462 digitado → VPL-462 do cadastro), se este aparelho já tiver a lista
+  var _cad={}; try{ JSON.parse(localStorage.getItem('twm_lav_frotas')||'[]').forEach(function(f){ var c=String(f.frota||'').toUpperCase(); _cad[c.replace(/^(VP|RB)L-/,'$1-')]=c; }); }catch(e){}
   (lista||[]).forEach(function(sv){
     if(!sv||sv.lav_reg) return;
     if(!LAV_RX.test(String(sv.tipo||'')+' '+String(sv.descricao||''))) return;
@@ -1034,6 +1036,7 @@ function lavDaOS(os,lista){
     if(!cods.length) return;
     sv.lav_reg=iso;
     cods.forEach(function(c){
+      c=_cad[c.replace(/^(VP|RB)L-/,'$1-')]||c;
       if(vistos[c]) return; vistos[c]=1;
       regs.push({tipo:/^R[AB]/.test(c)?'CARRETA':'CAVALO',frota:c,data:iso,mes:+iso.slice(5,7),local:'INTERNO',
         lavajato:'LAVAGEM E MANUTENÇÃO · '+os.id,ts:Date.now()});
