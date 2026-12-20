@@ -1707,8 +1707,14 @@ function ehServicoPneu(sv){
 // Abre o módulo de Pneus já com o veículo da OS selecionado.
 // O parâmetro vai na URL (?frota=XXX); pneus.html lê esse parâmetro
 // no carregamento e chama abrirVeiculo(frota) automaticamente.
-function abrirModuloPneus(frota){
-  window.location.href = 'pneus.html?frota=' + encodeURIComponent(frota);
+// Serviço com prefixo [RB-214] abre direto esse equipamento (não o conjunto da OS inteira)
+// e leva a descrição, para o módulo de Pneus destacar a posição (ex.: "1º eixo LE externo").
+function abrirModuloPneus(frota, desc){
+  var m = String(desc||'').match(/^\s*\[([^\]]+)\]\s*/);
+  var un = m ? m[1].trim() : String(frota||'').trim();
+  try { if (window.TWMCod && TWMCod.real) un = TWMCod.real(un) || un; } catch(e) {}
+  var txt = String(desc||'').replace(/^\s*\[[^\]]+\]\s*/, '').slice(0, 160);
+  window.location.href = 'pneus.html?frota=' + encodeURIComponent(un) + (txt ? '&sv=' + encodeURIComponent(txt) : '');
 }
 
 // Abre o módulo de Solicitação de Compras já com a frota preenchida,
@@ -1782,7 +1788,7 @@ function abrirFC(osId){
     }
     // ── Atalhos para outros módulos — independem do status do serviço ──
     if(ehServicoPneu(sv)){
-      html+='<button class="btn-sv-act pneu" data-frota="'+os.frota+'" onclick="abrirModuloPneus(this.dataset.frota)">🔧 Abrir Pneus</button>';
+      html+='<button class="btn-sv-act pneu" data-frota="'+esc(os.frota)+'" data-desc="'+esc(sv.descricao||'')+'" onclick="abrirModuloPneus(this.dataset.frota,this.dataset.desc)">🔧 Abrir Pneus</button>';
     }
     html+='<button class="btn-sv-act compra" data-frota="'+os.frota+'" onclick="abrirModuloCompras(this.dataset.frota)">🛒 Solicitar Compra</button>';
     html+='</div></div>';
