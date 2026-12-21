@@ -804,7 +804,7 @@
       var tudo = '';
       if (!l.length && lista.length && per.ini && !f.meses && !periodo(t, 0).ini) {   // período padrão vazio → usa todo o histórico e avisa
         var mss = lista.map(function (r) { return r.ms; }).filter(Boolean);
-        if (mss.length) { l = lista.slice(); var a0 = Math.min.apply(null, mss), a1 = Math.max.apply(null, mss); per = {ini: a0, fim: Date.now(), rot: ''};
+        if (mss.length) { l = lista.slice(); var a0 = Math.min.apply(null, mss), a1 = Math.max.apply(null, mss); per = {ini: a0, fim: a1 + 86399999, rot: ''};
           var dd = function (x) { var d = new Date(x); return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(); };
           tudo = 'em todo o histórico (' + dd(a0) + ' a ' + dd(a1) + ')'; }
       }
