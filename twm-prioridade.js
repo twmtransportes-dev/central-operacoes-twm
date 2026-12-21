@@ -128,7 +128,9 @@
         var vp = placaVP[placa] || placa; if (!vp) return;
         var st = situacaoDoStatus(row['STATUS']), carreg = dataHora(row['CARREGAMENTO'] || row['AGENDAMENTO']);
         if (st === 'base' && carreg && carreg > Date.now() - 6 * 3600000) st = 'programado';   // na garagem com carregamento marcado
-        var info = {situacao: st, carreg: carreg, status: String(row['STATUS'] || ''), cavalo: vp};
+        var info = {situacao: st, carreg: carreg, status: String(row['STATUS'] || ''), cavalo: vp,
+          motorista: String(row['MOTORISTA'] || '').trim(), rota: String(row['ROTA'] || '').trim(), cliente: String(row['CLIENTE RECEBEDOR'] || '').trim(),
+          carretas: [].concat(listaCarretas(row['CARRETA 1']), listaCarretas(row['CARRETA 2']))};
         var alvos = [vp].concat(vpCar[chave(vp)] || [], listaCarretas(row['CARRETA 1']), listaCarretas(row['CARRETA 2']));
         alvos.forEach(function (a) { var k = chave(a); if (k && !m[k]) m[k] = info; });
       });
@@ -218,6 +220,8 @@
   }
 
   global.TWMPrio = {seguranca: seguranca, carregar: carregar, situacao: situacao, avaliar: avaliar, chave: chave,
-    lista: function () { return TEXTO; }, padrao: PADRAO, definir: definir, carregarLista: carregarLista,
+    lista: function () { return TEXTO; },
+    // um item por cavalo da programação (para o assistente: quantos em viagem, carregados, programados…)
+    programacao: function () { var vistos = {}, out = []; Object.keys(prog || {}).forEach(function (k) { var i = prog[k]; if (i && i.cavalo && !vistos[i.cavalo]) { vistos[i.cavalo] = 1; out.push(i); } }); return out; }, padrao: PADRAO, definir: definir, carregarLista: carregarLista,
     nomes: function () { return REGRAS.map(function (r) { return r[0]; }); }, classe: classe, compativel: compativel, versao: 2};
 })(window);

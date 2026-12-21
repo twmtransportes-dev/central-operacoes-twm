@@ -321,7 +321,17 @@
     });
   }
 
-  function rPreventivas() {
+  function rPreventivas(t) {
+    if (t && /programad|carregad|viagem|rodando|vai carregar/.test(t)) {
+      return Promise.all([carregarPrev(), carregarProg()]).then(function (r) {
+        var pv = r[0], P = r[1].P; if (!pv) return semDados('das Preventivas (pode ser falta de permissão)');
+        var l = (pv.veiculos || []).filter(function (v) { return v.ativo !== false && (v.itens || []).some(function (i) { return i.alerta !== false && (i.status === 'vencido' || i.status === 'trocar'); }); })
+          .map(function (v) { var s = P ? P.situacao([v.frota]) : {}; return {v: v, sit: s.situacao || '', carreg: s.carreg || 0}; })
+          .filter(function (x) { return /carregado|programado|viagem/.test(x.sit); });
+        var tx = l.length ? plural(l.length, 'caminhão com preventiva vencida (ou para trocar já) está', 'caminhões com preventiva vencida (ou para trocar já) estão') + ' na programação: ' + listaTxt(l.map(function (x) { return x.v.frota + ' (' + SIT_UM[x.sit] + (x.carreg ? ', ' + quandoTxt(x.carreg) : '') + ')'; }), 6) + '.' : 'Nenhum caminhão com preventiva vencida está programado, carregado ou em viagem.';
+        return {texto: tx, fala: tx, abrir: {href: 'manutencao_preventivas.html', nome: 'Preventivas'}};
+      }).catch(function () { return semDados('das Preventivas'); });
+    }
     return carregarPrev().then(function (pv) {
       if (!pv) return semDados('das Preventivas (pode ser falta de permissão)');
       var vs = (pv.veiculos || []).filter(function (v) { return v.ativo !== false; });
@@ -418,7 +428,7 @@
     else if ((m = t.match(/ultim[oa]s?\s+(\d{1,2})\s+mes(es)?/))) { ini = Date.now() - (+m[1]) * 30 * 86400000; rot = 'nos últimos ' + m[1] + ' meses'; }
     else if (/mes passado|ultimo mes/.test(t)) { ini = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1).getTime(); fim = new Date(hoje.getFullYear(), hoje.getMonth(), 1).getTime() - 1; rot = 'no mês passado'; }
     else if (/(est[ea]|ness[ea]|nest[ea]|n[oa]) mes|mes atual|mensal/.test(t)) { ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1).getTime(); rot = 'neste mês'; }
-    else if (/(n[ae]|dest[ae]|ness[ae]|est[ae]|ultima|da) semana|semana passada/.test(t)) { ini = Date.now() - 7 * 86400000; rot = 'nos últimos 7 dias'; }
+    else if (/(n[ae]|dest[ae]|ness[ae]|est[ae]|ess[ae]|ultima|da) semana|semana passada/.test(t)) { ini = Date.now() - 7 * 86400000; rot = 'nos últimos 7 dias'; }
     else if (/(est[ea]|ness[ea]|n[oa]) ano|anual/.test(t)) { ini = new Date(hoje.getFullYear(), 0, 1).getTime(); rot = 'neste ano'; }
     else if (padraoDias) { ini = Date.now() - padraoDias * 86400000; rot = 'nos últimos ' + padraoDias + ' dias'; }
     return {ini: ini, fim: fim, rot: rot};
@@ -561,6 +571,15 @@
     }).catch(function () { return semDados('da Manutenção'); });
   }
   // lavagens: por dia na frota, ou intervalo médio de um equipamento
+  function rSemLavar() {
+    return carregarLav().then(function (lav) {
+      var ult = {}; lav.forEach(function (l) { var k = cod() ? cod().chave(l.frota) : l.frota; if (!ult[k] || l.data > ult[k].data) ult[k] = l; });
+      var l = Object.keys(ult).map(function (k) { var x = ult[k]; return {f: real(x.frota), d: diasDesde(new Date(x.data + 'T12:00:00').getTime())}; }).filter(function (x) { return x.d != null && x.d < 400; }).sort(function (a, b) { return b.d - a.d; });
+      if (!l.length) return {texto: 'Não achei lavagens registradas no último ano.', fala: 'Não achei lavagens registradas.'};
+      var tx = 'Há mais tempo sem lavar: ' + listaTxt(l.slice(0, 5).map(function (x) { return x.f + ' (' + plural(x.d, 'dia') + ')'; }), 5) + '.';
+      return {texto: tx, fala: tx, html: barras('Dias desde a última lavagem', l.slice(0, 15).map(function (x) { return {nome: x.f, n: x.d}; }), CORES.am)};
+    }).catch(function () { return semDados('da Lavagem'); });
+  }
   function rMediaLav(t, c) {
     var alvo = c ? real(c) : '';
     if (alvo) ultimoEq = alvo;
@@ -614,7 +633,7 @@
 
   var FONTES = [
     {id: 'manut', nome: 'Manutenção', un: ['serviço', 'serviços'], dias: 30,
-     rx: /manutenc|servic|\bo\.?s\b|ordens?|oficina|defeito|conserto|reparo|mecanic|freio|eletric|suspens|lampad|farol|lanterna|itens? critic/,
+     rx: /manutenc|servic|\bo\.?s\b|ordens?|oficina|defeito|conserto|reparo|mecanic|freio|eletric|suspens|lampad|farol|lanterna|itens? critic|problema|quebr|estrag/,
      campos: [{id: 'dias_concluir', nome: 'dias para concluir', menorMelhor: true, rx: /tempo|demora|dias? para (concluir|liberar|resolver|fazer)|reparo|leva|parad/, un: 'dias'},
               {id: 'dias_aberto', nome: 'dias em aberto', rx: /em aberto|aberto ha|esperando|aguardando/, un: 'dias'}],
      grupos: [{id: 'frota', nome: 'equipamento', multi: true, rx: /equipamento|veiculo|frota|caminh|carro|cavalo|carreta/}, {id: 'mecanico', nome: 'mecânico', multi: true, rx: /mecanic/},
@@ -667,8 +686,8 @@
        });
      }},
     {id: 'compras', nome: 'Compras', un: ['pedido', 'pedidos'], dias: 90,
-     rx: /compra|pedido|fornecedor|orcament|gasto|custo|\bvalor|\bnota/,
-     campos: [{id: 'valor', nome: 'valor', rx: /valor|custo|gasto|preco|r\$|dinheiro|reais/, un: 'R$'}, {id: 'itens', nome: 'itens por pedido', rx: /\bitens\b|produtos?/, un: 'itens'}, {id: 'qtd', nome: 'quantidade de peças', rx: /quantidade|pecas|unidades/, un: 'un.'}],
+     rx: /compra|pedido|fornecedor|orcament|\bnota|\bpecas?\b|despes/,
+     campos: [{id: 'valor', nome: 'valor', rx: /valor|custo|cust|gast|preco|r\$|dinheiro|reais|despes/, un: 'R$'}, {id: 'itens', nome: 'itens por pedido', rx: /\bitens\b|produtos?/, un: 'itens'}, {id: 'qtd', nome: 'quantidade de peças', rx: /quantidade|pecas|unidades/, un: 'un.'}],
      grupos: [{id: 'frota', nome: 'equipamento', rx: /equipamento|veiculo|frota|caminh|carro|cavalo|carreta/}, {id: 'fornecedor', nome: 'fornecedor', rx: /fornecedor|loja/}, {id: 'status', nome: 'situação', rx: /status|situac/},
               {id: 'nivel', nome: 'prioridade', rx: /nivel|urgenc|prioridade/}, {id: 'comprador', nome: 'comprador', rx: /comprador/}, {id: 'solicitante', nome: 'solicitante', rx: /solicitante|quem pediu/}],
      carregar: function () {
@@ -697,7 +716,7 @@
     {id: 'diesel', nome: 'Consumo de diesel (telemetria)', un: ['lançamento', 'lançamentos'], meses: true, admin: true,
      rx: /diesel|combust|consumo|km ?\/ ?l|litro|abastec|faixa verde|co2|carbono|rendimento|economia/,
      campos: [{id: 'kml', nome: 'consumo', maiorMelhor: true, rx: /consumo|km ?\/ ?l|rendimento|economia|media de diesel|faz por litro/, un: 'km/l', razao: ['km', 'litros']},
-              {id: 'litros', nome: 'litros', rx: /litro|gast/, un: 'L'}, {id: 'km', nome: 'km rodados', rx: /\bkm rodad|quilometr|rodou|\bkm\b/, un: 'km'},
+              {id: 'litros', nome: 'litros', rx: /litro|gast|consumi/, un: 'L'}, {id: 'km', nome: 'km rodados', rx: /\bkm rodad|quilometr|rodou|\bkm\b/, un: 'km'},
               {id: 'faixa', nome: 'faixa verde', rx: /faixa verde/, un: '%'}, {id: 'co2', nome: 'CO₂', rx: /co2|carbono|emiss/, un: 'kg'}],
      padrao: 'kml',
      grupos: [{id: 'motorista', nome: 'motorista', rx: /motorista|quem/}, {id: 'frota', nome: 'veículo', rx: /veiculo|caminh|frota|cavalo|carro|equipamento/}, {id: 'modelo', nome: 'modelo', rx: /modelo|marca/}],
@@ -721,7 +740,7 @@
        var rk = function (acao, d) { return fetch(URL_RK, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({acao: acao}, d || {}))}).then(function (r) { return r.json(); }); };
        var cfgRk = {kmMin: 2000, kmLinha: 50, rendMax: 5};
        return buscar('rk_ini', function () { return rk('rkInicio').then(function (j) { if (!j || !Array.isArray(j.periodos)) throw new Error('rk'); return j; }); }).then(function (ini) {
-         var ps = ini.periodos.slice(); var cf = ini.config || {};
+         var ps = ini.periodos.slice(); var cf = ini.config || {}; _rkCfg = cf;
          ['kmMin', 'kmLinha', 'rendMax'].forEach(function (k) { if (+cf[k] > 0) cfgRk[k] = +cf[k]; });
          ps = ps.filter(function (p) { return /^\d{4}-\d{2}$/.test(p); }).sort().reverse();
          var msDe = function (p) { return new Date(+p.slice(0, 4), +p.slice(5, 7) - 1, 1).getTime(); };
@@ -743,9 +762,11 @@
   var PARADAS_M = ('media medias medio medios qual quais quanto quanta quantos quantas de do da dos das por para pra me mim calcule calcula calcular mostre mostra faca diga fala '
     + 'o a os as um uma uns umas em no na nos nas que e ou com sem ultimo ultima ultimos ultimas dia dias diaria diario semana semanal mes meses mensal ano anual hoje ontem passado passada '
     + 'esse essa este esta isso disso desse dessa deste dele dela nele nela mesmo todos todas geral total soma somado maior menor maximo minimo mais menos melhor pior ranking '
-    + 'tem foi sao eh ser tenho temos quero saber valor numero vezes cada entre ate desde atual atualmente agora sobre como esta estao fica ficou teve tiveram quem onde qual').split(' ');
+    + 'tem foi sao eh ser tenho temos quero saber valor numero vezes cada entre ate desde atual atualmente agora sobre como esta estao fica ficou teve tiveram quem onde qual '
+    + 'faz fez fazem fizemos fizeram produz produzem produziu roda rodam rodou gasta gastam gastou gastamos gastos economiza economizam economizou consome consomem consumiu '
+    + 'quebra quebram quebrou compramos comprou compra compram fica ficam aparece aparecem acontece acontecem nossa nosso nossos nossas empresa voces voce eles elas ela ele').split(' ');
   function entender(t, cods) {
-    var op = /\b(total|soma|somad[oa]|no total)\b/.test(t) ? 'soma' : /\b(maior|maximo|mais alt[oa]|recorde)\b/.test(t) ? 'max' : /\b(menor|minimo|mais baix[oa])\b/.test(t) ? 'min'
+    var op = /\b(total|soma|somad[oa]|no total)\b|quanto .{0,25}(gast|custou|custa|pagamos|pagou|compramos|comprou|investimos|rodou|rodaram|andou|andaram|consumiu|consumimos)|(rodou|rodaram|andou|gastou|gastamos|consumiu) quanto/.test(t) ? 'soma' : /\b(maior|maximo|mais alt[oa]|recorde)\b/.test(t) ? 'max' : /\b(menor|minimo|mais baix[oa])\b/.test(t) ? 'min'
       : (/\bquant[oa]s\b/.test(t) && !/\bquant[oa]s? (km|quilometros|litros|horas|dias|reais)\b/.test(t) && !/\bmedi/.test(t)) ? 'conta' : 'media';
     var taxa = /por dia|diari[oa]|\bpor semana|semanal|\bpor mes\b|mensal/.test(t) ? (/semana/.test(t) ? ['semana', 7] : /\bmes|mensal/.test(t) ? ['mês', 30] : ['dia', 1]) : null;
     // base: a que mais casa com a pergunta (base, campos e agrupamentos)
@@ -760,6 +781,7 @@
     var f = melhor, campo = null;
     f.campos.forEach(function (c) { if (!campo && c.rx.test(t)) campo = c; });
     if (!campo && f.padrao && op !== 'conta') campo = f.campos.filter(function (c) { return c.id === f.padrao; })[0];
+    if (campo && !campo.razao && op === 'media' && !/\bmedi/.test(t) && (/\b(mais|menos)\b/.test(t) || (campo.un === 'R$' && /gast|despes|custo/.test(t)))) op = 'soma';
     var grupo = null, mg = t.match(/\bpor ([a-z]+)|\b(qual|quais|que|quem) ([a-z]+)/g) || [];
     mg.forEach(function (pedaco) { if (grupo) return; var w = pedaco.replace(/^(por|qual|quais|que|quem)\s*/, ''); if (/^(dia|semana|mes|litro|hora|viagem|pedido|pneu|saida|servico|lavagem)/.test(w)) return;
       f.grupos.forEach(function (g) { if (!grupo && (g.rx.test(w) || (/^quem/.test(pedaco) && g.rx.test('quem')))) grupo = g; }); });
@@ -828,7 +850,7 @@
       if (!l.length) { var tz = 'Não achei registros de ' + f.nome.toLowerCase() + fl + (quando ? ' ' + quando : '') + '.' + aviso; return {texto: tz, fala: tz}; }
       var dias = per.ini ? diasPeriodo(per) : Math.max(1, Math.round((Date.now() - Math.min.apply(null, l.map(function (r) { return r.ms || Date.now(); }))) / 86400000));
       var campo = e.campo, op = e.op;
-      var rotulo = campo ? campo.nome : f.un[1];
+      var rotulo = campo ? ((op === 'soma' && campo.curto) ? campo.curto : campo.nome) : f.un[1];
       var base = f.nome + fl + (quando ? ', ' + quando : '');
       var texto, html = '', valorTxt;
       if (e.grupo) {
@@ -839,14 +861,14 @@
           if (!campo || op === 'conta') v = e.taxa ? por[k].length / dias * e.taxa[1] : por[k].length;
           else if (e.taxa && c.soma != null) v = c.soma / dias * e.taxa[1];
           return {nome: k, n: v, nn: por[k].length};
-        }).filter(function (x) { return x.n != null && x.nome.indexOf('(sem ') !== 0 || x.nn > 0; }).filter(function (x) { return x.n != null; });
+        }).filter(function (x) { return x.n != null && x.nome.indexOf('(sem ') !== 0; });
         var foraG = 0;
         if (lista._kmMinGrupo && campo && campo.razao) linhas = linhas.filter(function (x) { var km = por[x.nome].reduce(function (a, r) { return a + (r.km || 0); }, 0); if (km < lista._kmMinGrupo) { foraG++; return false; } return true; });
         if (foraG) aviso += ' ' + plural(foraG, 'ficou', 'ficaram') + ' fora por rodar menos de ' + fmt(lista._kmMinGrupo) + ' km no período (mesma regra do Ranking).';
-        var asc = op === 'min' || (/\bpior(es)?\b/.test(t) && campo && campo.maiorMelhor) || (/\bmelhor(es)?\b/.test(t) && campo && campo.menorMelhor); linhas.sort(function (a, b) { return asc ? a.n - b.n : b.n - a.n; });
+        var asc = op === 'min' || /\bmenos\b/.test(t) || (/\bpior(es)?\b/.test(t) && campo && campo.maiorMelhor) || (/\bmelhor(es)?\b/.test(t) && campo && campo.menorMelhor); linhas.sort(function (a, b) { return asc ? a.n - b.n : b.n - a.n; });
         if (campo && !campo.razao && op === 'media') linhas = linhas.filter(function (x) { return x.nn >= 1; });
-        var rot2 = (campo ? (op === 'conta' ? 'quantidade' : NOME_OP[op].toLowerCase() + ' de ' + rotulo) : (e.taxa ? f.un[1] + ' por ' + e.taxa[0] : 'quantidade de ' + f.un[1])) + (e.taxa && campo ? ' por ' + e.taxa[0] : '');
-        var porDiaTxt = (!campo && !e.taxa && op === 'media') ? function (x) { return ' (' + fmtMedia(x.n / dias) + '/dia)'; } : function () { return ''; };
+        var rot2 = (campo ? (op === 'conta' ? 'quantidade' : (op === 'soma' && campo.curto ? 'total de ' + campo.curto : NOME_OP[op].toLowerCase() + ' de ' + rotulo)) : (e.taxa ? f.un[1] + ' por ' + e.taxa[0] : 'quantidade de ' + f.un[1])) + (e.taxa && campo ? ' por ' + e.taxa[0] : '');
+        var porDiaTxt = (!campo && !e.taxa && op === 'media' && /\bmedi/.test(t)) ? function (x) { return ' (' + fmtMedia(x.n / dias) + '/dia)'; } : function () { return ''; };
         texto = 'Por ' + g.nome + ', ' + rot2 + ' — ' + base + ': ' + listaTxt(linhas.slice(0, 5).map(function (x) { return x.nome + ' ' + fmtV(x.n, campo && op !== 'conta' ? campo : null) + porDiaTxt(x); }), 5) + '.' + (linhas.length > 5 ? ' (' + linhas.length + ' no total — veja na tela.)' : '');
         html = barras(rot2.charAt(0).toUpperCase() + rot2.slice(1) + ' por ' + g.nome, linhas.slice(0, 15).map(function (x) { return {nome: x.nome, n: x.n, v: fmtV(x.n, campo && op !== 'conta' ? campo : null)}; }));
         return {texto: texto + aviso, fala: texto, html: html + '<div class="ag-mais">Base: ' + esc(f.nome) + ' · ' + l.length + ' registros</div>'};
@@ -889,10 +911,206 @@
     return {texto: tx, fala: 'Veja na tela de quais dados eu consigo calcular médias.'};
   }
 
+  // ═══════════════════════ VISÃO DA DIRETORIA (perguntas de dona de empresa) ═══════════════════════
+  // Resumo do dia, operação (viagem/carregado/programado/base), segurança que bloqueia carga,
+  // comparação com o período anterior e meta de diesel. Tudo só leitura.
+  var _rkCfg = {};
+  function garantirPrio() {
+    if (global.TWMPrio) return Promise.resolve(global.TWMPrio);
+    return new Promise(function (ok) {
+      try {
+        var sc = document.createElement('script'); sc.src = 'twm-prioridade.js';
+        var fim = setTimeout(function () { ok(global.TWMPrio || null); }, 8000);
+        sc.onload = function () { clearTimeout(fim); ok(global.TWMPrio || null); };
+        sc.onerror = function () { clearTimeout(fim); ok(null); };
+        document.head.appendChild(sc);
+      } catch (e) { ok(null); }
+    });
+  }
+  function carregarProg() { return garantirPrio().then(function (P) { return P ? P.carregar().then(function () { return {P: P, lista: P.programacao ? P.programacao() : []}; }) : {P: null, lista: []}; }).catch(function () { return {P: null, lista: []}; }); }
+  var SIT_NOME = {carregado: 'carregados', programado: 'programados', viagem: 'em viagem', descarregando: 'descarregando', voltando: 'voltando', base: 'na base'};
+  var SIT_UM = {carregado: 'carregado', programado: 'programado', viagem: 'em viagem', descarregando: 'descarregando', voltando: 'voltando', base: 'na base'};
+  function sitTxt(k, q) { return q === 1 ? SIT_UM[k] : SIT_NOME[k]; }
+  function quandoTxt(t) { if (!t) return ''; var d = new Date(t), h = new Date(); h.setHours(0, 0, 0, 0); var dia = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - h) / 86400000); return (dia === 0 ? 'hoje' : dia === 1 ? 'amanhã' : dia === -1 ? 'ontem' : ddmm(t)) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+
+  // equipamentos com item de segurança em aberto (freio, quinta roda, pneu, iluminação… — lista da Manutenção ⚙)
+  function segurancaAberta(lista, P) {
+    var por = {};
+    abertas(lista || []).forEach(function (o) {
+      svAbertos(o).forEach(function (s) {
+        var x = P ? P.seguranca(s.descricao, s.tipo) : null; if (!x) return;
+        unidadesSV(o, s).forEach(function (u) { var k = cod() ? cod().chave(u) : u; var e = por[k] || (por[k] = {nome: real(u), itens: [], os: o}); if (e.itens.indexOf(x) < 0) e.itens.push(x); });
+      });
+    });
+    return Object.keys(por).map(function (k) {
+      var e = por[k], sit = P ? P.situacao(unidadesOS(e.os).concat([e.nome])) : {situacao: ''};
+      e.situacao = sit.situacao || ''; e.carreg = sit.carreg || 0;
+      e.critico = e.situacao === 'carregado' || e.situacao === 'programado';
+      return e;
+    }).sort(function (a, b) { return (b.critico ? 1 : 0) - (a.critico ? 1 : 0) || (a.carreg || 9e15) - (b.carreg || 9e15); });
+  }
+  function rSeguranca() {
+    return Promise.all([carregarOS(), carregarProg()]).then(function (r) {
+      var P = r[1].P;
+      if (!P) return semDados('da prioridade de segurança');
+      var l = segurancaAberta(r[0], P), crit = l.filter(function (e) { return e.critico; });
+      var nomes = (P.nomes ? P.nomes() : ['freio', 'quinta roda', 'pneu', 'iluminação']).join(', ').toLowerCase();
+      if (!l.length) { var t0 = 'Nenhum equipamento com item de segurança em aberto (' + nomes + '). Nada bloqueia carregamento agora.'; return {texto: t0, fala: 'Nenhum equipamento com item de segurança em aberto. Nada bloqueia carregamento agora.'}; }
+      var t = plural(l.length, 'equipamento está', 'equipamentos estão') + ' com item de segurança em aberto e não deveriam carregar. '
+        + (crit.length ? '⚠️ ' + plural(crit.length, 'deles está programado ou carregado', 'deles estão programados ou carregados') + ': ' + listaTxt(crit.map(function (e) { return e.nome + ' (' + e.itens.join(', ').toLowerCase() + (e.carreg ? ', ' + quandoTxt(e.carreg) : '') + ')'; }), 5) + '.' : 'Nenhum deles está programado ou carregado.');
+      return {texto: t, fala: t.replace('⚠️ ', ''), abrir: {href: 'manutencao.html', nome: 'Manutenção'},
+        html: cartoes([{rot: 'com item de segurança', val: String(l.length), cor: CORES.am}, {rot: 'programados/carregados', val: String(crit.length), cor: crit.length ? CORES.vm : CORES.vd}])
+          + itensLista('Bloqueiam carregamento', l.map(function (e) { return {t: (e.critico ? '🔴 ' : '🟠 ') + e.nome + ' — ' + e.itens.join(', '), s: (SIT_UM[e.situacao] || 'sem programação') + (e.carreg ? ' · carregamento ' + quandoTxt(e.carreg) : '')}; }), 12)};
+    }).catch(function () { return semDados('da Manutenção'); });
+  }
+  // operação: quantos em viagem, carregados, programados, na base…
+  function rOperacao(t) {
+    return Promise.all([carregarProg(), carregarOS().catch(function () { return []; })]).then(function (r) {
+      var l = r[0].lista;
+      if (!l.length) return semDados('da programação da logística');
+      var cont = {}; l.forEach(function (i) { cont[i.situacao] = (cont[i.situacao] || 0) + 1; });
+      var naOficina = {}; equipamentosEmManut(r[1] || []).forEach(function (e) { if (/^V/.test(e.nome)) naOficina[cod() ? cod().chave(e.nome) : e.nome] = e.nome; });
+      var foco = /carregad/.test(t) ? 'carregado' : /programad|amanha|vai carregar/.test(t) ? 'programado' : /descarreg/.test(t) ? 'descarregando' : /voltando|retorn/.test(t) ? 'voltando' : /(na |em )?(base|garagem|patio)|parad|sem carga|ocios|disponiv/.test(t) ? 'base' : /viagem|rodando|estrada|na rua/.test(t) ? 'viagem' : '';
+      var ordem = ['viagem', 'carregado', 'programado', 'descarregando', 'voltando', 'base'];
+      var resumo = ordem.filter(function (k) { return cont[k]; }).map(function (k) { return plural(cont[k], 'caminhão', 'caminhões') + ' ' + sitTxt(k, cont[k]); });
+      var tx = 'Na programação da logística: ' + listaTxt(resumo, 6) + ' (' + plural(l.length, 'cavalo') + ').';
+      var nOf = Object.keys(naOficina).length;
+      if (nOf) tx += ' ' + plural(nOf, 'cavalo está', 'cavalos estão') + ' com manutenção aberta.';
+      var html = barras('Situação dos caminhões', ordem.filter(function (k) { return cont[k]; }).map(function (k) { return {nome: SIT_NOME[k], n: cont[k]}; }));
+      if (foco) {
+        var sel = l.filter(function (i) { return i.situacao === foco; }).sort(function (a, b) { return (a.carreg || 9e15) - (b.carreg || 9e15); });
+        tx = plural(sel.length, 'caminhão', 'caminhões') + ' ' + sitTxt(foco, sel.length) + (sel.length ? ': ' + listaTxt(sel.map(function (i) { return i.cavalo; }), 8) : '') + '. ' + tx;
+        if (foco === 'base') { var parados = sel.filter(function (i) { return naOficina[cod() ? cod().chave(i.cavalo) : i.cavalo]; }); if (parados.length) tx += ' Dos que estão na base, ' + plural(parados.length, 'está', 'estão') + ' em manutenção: ' + listaTxt(parados.map(function (i) { return i.cavalo; }), 6) + '.'; }
+        html += itensLista(SIT_NOME[foco].charAt(0).toUpperCase() + SIT_NOME[foco].slice(1), sel.map(function (i) { return {t: i.cavalo + (i.carretas && i.carretas.length ? ' · ' + i.carretas.join('/') : ''), s: [i.motorista, i.rota || i.cliente, i.carreg ? 'carreg. ' + quandoTxt(i.carreg) : ''].filter(Boolean).join(' · ')}; }), 15);
+      }
+      return {texto: tx, fala: tx, html: html, abrir: {href: 'status_logistico.html', nome: 'Status Logístico'}};
+    }).catch(function () { return semDados('da programação'); });
+  }
+  // onde está / o que está fazendo um caminhão (programação)
+  function situacaoEquip(c) {
+    return carregarProg().then(function (r) {
+      if (!r.P) return '';
+      var s = r.P.situacao([c]); if (!s.situacao) return '';
+      var i = r.lista.filter(function (x) { return igualEq(x.cavalo, c) || (x.carretas || []).some(function (k) { return igualEq(k, c); }); })[0] || {};
+      return 'Na logística: ' + (SIT_UM[s.situacao] || s.situacao) + (i.rota ? ', rota ' + i.rota : '') + (i.motorista ? ', motorista ' + i.motorista : '') + (s.carreg ? ', carregamento ' + quandoTxt(s.carreg) : '') + '.';
+    }).catch(function () { return ''; });
+  }
+
+  // ── diesel × meta do Ranking (litros que sobraram ou faltaram) ──
+  function rDieselMeta(t, cods) {
+    if (!ehAdmin()) return Promise.resolve({texto: 'Os dados de consumo de diesel são restritos à administração.', fala: 'Esses dados são restritos à administração.'});
+    var f = FONTES.filter(function (x) { return x.id === 'diesel'; })[0];
+    var per = periodo(t, 0);
+    return f.carregar(per).then(function (l) {
+      var cfg = _rkCfg || {}, metas = cfg.metas || {}, mg = +cfg.metaGlobal || 1.9, global_ = cfg.modoMeta === 'global';
+      var normM = function (s) { return sa(s).toUpperCase().replace(/\s+/g, ' ').trim(); };
+      if (cods.length) { var alvo = real(cods[0]); ultimoEq = alvo; l = l.filter(function (r) { return igualEq(r.frota, alvo); }); }
+      if (!l.length) { var t0 = 'Não achei lançamentos de diesel' + (cods.length ? ' do ' + real(cods[0]) : '') + ' no período.'; return {texto: t0, fala: t0}; }
+      var km = 0, lt = 0, ltMeta = 0, por = {};
+      var grupo = /motorista|quem/.test(t) ? 'motorista' : /caminh|veicul|frota|cavalo|carro/.test(t) ? 'frota' : /modelo/.test(t) ? 'modelo' : '';
+      l.forEach(function (r) {
+        var meta = global_ ? mg : (+metas[normM(r.modelo)] || mg), lm = r.km / meta;
+        km += r.km; lt += r.litros; ltMeta += lm;
+        if (grupo) { var k = r[grupo] || '(sem)'; var g = por[k] || (por[k] = {km: 0, lt: 0, lm: 0}); g.km += r.km; g.lt += r.litros; g.lm += lm; }
+      });
+      var eco = ltMeta - lt, pct = ltMeta ? eco / ltMeta * 100 : 0;
+      var quando = l._comps && l._comps.length ? (l._comps.length === 1 ? 'em ' + nomeComp(l._comps[0]) : 'de ' + nomeComp(l._comps[l._comps.length - 1]) + ' a ' + nomeComp(l._comps[0])) : '';
+      var tx = (eco >= 0 ? 'Dentro da meta' : 'Acima da meta') + ' de diesel ' + quando + (cods.length ? ' no ' + real(cods[0]) : '') + ': ' + (eco >= 0 ? 'economizou ' : 'gastou a mais ') + fmt(Math.abs(eco)) + ' litros (' + fmt(Math.abs(pct), 1) + '% ' + (eco >= 0 ? 'abaixo' : 'acima') + ' da meta). '
+        + 'Consumo ' + fmt(km / lt, 2) + ' km/l; a meta, pela mistura de modelos, daria ' + fmt(km / ltMeta, 2) + ' km/l.';
+      var html = cartoes([{rot: eco >= 0 ? 'litros economizados' : 'litros a mais', val: fmt(Math.abs(eco)), cor: eco >= 0 ? CORES.vd : CORES.vm}, {rot: 'km/l real', val: fmt(km / lt, 2)}, {rot: 'km/l da meta', val: fmt(km / ltMeta, 2), cor: CORES.cz}]);
+      if (grupo) {
+        var gs = Object.keys(por).filter(function (k) { return por[k].km >= (+cfg.kmMin || 2000) || grupo !== 'motorista'; }).map(function (k) { var g = por[k]; return {nome: k, n: g.lm - g.lt, v: (g.lm - g.lt >= 0 ? '+' : '−') + fmt(Math.abs(g.lm - g.lt)) + ' L'}; });
+        var piores = gs.slice().sort(function (a, b) { return a.n - b.n; }).filter(function (x) { return x.n < 0; });
+        tx += piores.length ? ' Quem mais passou da meta: ' + listaTxt(piores.slice(0, 5).map(function (x) { return x.nome + ' (' + fmt(-x.n) + ' L)'; }), 5) + '.' : ' Ninguém passou da meta.';
+        html += barras('Litros em relação à meta (+ economizou, − gastou a mais)', gs.sort(function (a, b) { return a.n - b.n; }).slice(0, 15).map(function (x) { return {nome: x.nome, n: Math.abs(x.n), v: x.v, cor: x.n >= 0 ? CORES.vd : CORES.vm}; }));
+      }
+      return {texto: tx, fala: tx, html: html, abrir: {href: 'ranking_combustivel.html', nome: 'Ranking de combustível'}};
+    }).catch(function () { return semDados('de consumo de diesel'); });
+  }
+
+  // ── comparação com o período anterior ("melhorou?", "comparado ao mês passado") ──
+  function rComparar(q, t, cods) {
+    var e = entender(t, cods);
+    if (!e) return null;
+    var f = e.f;
+    if (f.admin && !ehAdmin()) return Promise.resolve({texto: 'Os dados de consumo de diesel são restritos à administração.', fala: 'Esses dados são restritos à administração.'});
+    var agora = Date.now(), hoje = new Date(), A, B, rotA, rotB;
+    if (f.meses) { A = null; } else if (/\bano\b/.test(t)) { A = [new Date(hoje.getFullYear(), 0, 1).getTime(), agora]; B = [new Date(hoje.getFullYear() - 1, 0, 1).getTime(), new Date(hoje.getFullYear() - 1, hoje.getMonth(), hoje.getDate()).getTime()]; rotA = 'este ano'; rotB = 'mesmo período do ano passado'; }
+    else if (/semana/.test(t)) { A = [agora - 7 * 864e5, agora]; B = [agora - 14 * 864e5, agora - 7 * 864e5]; rotA = 'últimos 7 dias'; rotB = '7 dias anteriores'; }
+    else if (/\bmes\b|mensal/.test(t)) { var i0 = new Date(hoje.getFullYear(), hoje.getMonth(), 1).getTime(), dd = agora - i0; A = [i0, agora]; var j0 = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1).getTime(); B = [j0, j0 + dd]; rotA = 'este mês'; rotB = 'mesmos dias do mês passado'; }
+    else { var dias = f.dias || 30; A = [agora - dias * 864e5, agora]; B = [agora - 2 * dias * 864e5, agora - dias * 864e5]; rotA = 'últimos ' + dias + ' dias'; rotB = dias + ' dias anteriores'; }
+    var per = f.meses ? {ini: new Date(hoje.getFullYear(), hoje.getMonth() - 14, 1).getTime(), fim: agora, rot: ''} : {ini: B[0], fim: agora, rot: ''};
+    return f.carregar(per).then(function (lista) {
+      var l = lista;
+      if (cods.length) { var alvo = real(cods[0]); ultimoEq = alvo; l = l.filter(function (r) { return codigos(r.frota || '').some(function (c) { return igualEq(c, alvo); }) || igualEq(r.frota || '', alvo); }); }
+      var la, lb;
+      if (f.meses) {
+        var cs = {}; l.forEach(function (r) { cs[r.comp] = 1; }); var ks = Object.keys(cs).sort().reverse();
+        if (ks.length < 2) { var t1 = 'Só tenho um mês de dados de ' + f.nome.toLowerCase() + ', não dá para comparar.'; return {texto: t1, fala: t1}; }
+        la = l.filter(function (r) { return r.comp === ks[0]; }); lb = l.filter(function (r) { return r.comp === ks[1]; }); rotA = nomeComp(ks[0]); rotB = nomeComp(ks[1]);
+      } else {
+        la = l.filter(function (r) { return r.ms >= A[0] && r.ms <= A[1]; }); lb = l.filter(function (r) { return r.ms >= B[0] && r.ms < B[1]; });
+      }
+      var campo = e.campo, va, vb;
+      if (campo) { va = calc(la, campo, e.op === 'conta' ? 'media' : e.op).v; vb = calc(lb, campo, e.op === 'conta' ? 'media' : e.op).v; }
+      else { va = la.length; vb = lb.length; }
+      var rot = campo ? (e.op === 'soma' ? 'total de ' : '') + campo.nome : 'quantidade de ' + f.un[1];
+      if (va == null || vb == null || (!la.length && !lb.length)) { var t2 = 'Não há dados suficientes de ' + f.nome.toLowerCase() + ' para comparar ' + rotA + ' com ' + rotB + '.'; return {texto: t2, fala: t2}; }
+      var dif = vb ? (va - vb) / Math.abs(vb) * 100 : null;
+      if (!lb.length) { var t3 = rot.charAt(0).toUpperCase() + rot.slice(1) + ' — ' + f.nome + ': ' + fmtV(va, campo) + ' (' + rotA + '), mas não há registros em ' + rotB + ' para comparar.'; return {texto: t3, fala: t3}; }
+      var maiorMelhor = campo ? campo.maiorMelhor : false, menorMelhor = campo ? campo.menorMelhor : (f.id === 'manut');
+      var sentido = dif == null ? '' : Math.abs(dif) < 2 ? 'ficou praticamente igual' : (dif > 0 ? 'aumentou ' : 'diminuiu ') + fmt(Math.abs(dif), 1) + '%';
+      var juizo = dif == null || Math.abs(dif) < 2 ? '' : ((dif > 0 && maiorMelhor) || (dif < 0 && menorMelhor)) ? ' — melhorou ✅' : ((dif > 0 && menorMelhor) || (dif < 0 && maiorMelhor)) ? ' — piorou ⚠️' : '';
+      var tx = rot.charAt(0).toUpperCase() + rot.slice(1) + (cods.length ? ' do ' + real(cods[0]) : '') + ' — ' + f.nome + ': ' + fmtV(va, campo) + ' (' + rotA + ') contra ' + fmtV(vb, campo) + ' (' + rotB + '). ' + (sentido ? sentido.charAt(0).toUpperCase() + sentido.slice(1) + juizo + '.' : '');
+      return {texto: tx, fala: tx.replace(/ ✅| ⚠️/g, ''), html: barras('Comparação', [{nome: rotB, n: vb || 0, v: fmtV(vb, campo), cor: CORES.cz}, {nome: rotA, n: va || 0, v: fmtV(va, campo)}])};
+    }).catch(function () { return semDados('de ' + f.nome); });
+  }
+
+  // ── resumo do dia para a diretoria ──
+  function rBriefing() {
+    var pDiesel = ehAdmin() ? FONTES.filter(function (x) { return x.id === 'diesel'; })[0].carregar({ini: Date.now() - 75 * 864e5, fim: Date.now(), rot: ''}).catch(function () { return null; }) : Promise.resolve(null);
+    return Promise.all([carregarPainel().catch(function () { return null; }), carregarOS().catch(function () { return null; }), carregarProg(), pDiesel]).then(function (r) {
+      var pn = r[0], lista = r[1], prog = r[2], ds = r[3], partes = [], atencao = [], kpis = [];
+      if (prog.lista.length) {
+        var c = {}; prog.lista.forEach(function (i) { c[i.situacao] = (c[i.situacao] || 0) + 1; });
+        partes.push('Operação: ' + listaTxt(['viagem', 'carregado', 'programado', 'base'].filter(function (k) { return c[k]; }).map(function (k) { return c[k] + ' ' + sitTxt(k, c[k]); }), 4) + '.');
+        kpis.push({rot: 'em viagem', val: String(c.viagem || 0)}, {rot: 'carregados/programados', val: String((c.carregado || 0) + (c.programado || 0)), cor: CORES.vd});
+      }
+      if (pn && pn.frota) { var fr = pn.frota; if (fr.disponibilidade != null) { partes.push('Disponibilidade da frota: ' + fmt(fr.disponibilidade, 1) + '%' + (fr.cavalos_com_os != null ? ', ' + plural(fr.cavalos_com_os, 'cavalo na oficina', 'cavalos na oficina') : '') + '.'); kpis.push({rot: 'disponibilidade', val: fmt(fr.disponibilidade, 1) + '%', cor: CORES.cz}); } }
+      if (lista) {
+        var eqs = equipamentosEmManut(lista), atras = eqs.filter(atrasado);
+        partes.push('Manutenção: ' + plural(eqs.length, 'equipamento', 'equipamentos') + ' com serviço aberto' + (atras.length ? ', ' + plural(atras.length, 'atrasado', 'atrasados') + ' (' + listaTxt(atras.slice(0, 4).map(function (x) { return x.nome; }), 4) + ')' : '') + '.');
+        if (prog.P) { var seg = segurancaAberta(lista, prog.P), crit = seg.filter(function (x) { return x.critico; }); if (crit.length) atencao.push('🔴 ' + plural(crit.length, 'caminhão programado/carregado', 'caminhões programados/carregados') + ' com item de segurança aberto: ' + listaTxt(crit.slice(0, 4).map(function (x) { return x.nome + ' (' + x.itens.join(', ').toLowerCase() + ')'; }), 4) + '.'); else if (seg.length) atencao.push('🟠 ' + plural(seg.length, 'equipamento', 'equipamentos') + ' com item de segurança aberto (nenhum programado).'); }
+        if (atras.length) atencao.push('⏱ ' + plural(atras.length, 'manutenção atrasada', 'manutenções atrasadas') + '.');
+      }
+      if (pn) {
+        var ck = pn.checklist || {}; if (ck.sem_total) atencao.push('📋 ' + plural(ck.sem_total, 'cavalo sem checklist', 'cavalos sem checklist') + ' há ' + ((pn.regras || {}).dias_sem_checklist || 2) + ' dias ou mais.');
+        var d = pn.docs || {}; if (d.vencidos) atencao.push('📄 ' + plural(d.vencidos, 'documento vencido', 'documentos vencidos') + (d.vencendo ? ' e ' + d.vencendo + ' vencendo em 30 dias' : '') + '.'); else if (d.vencendo) atencao.push('📄 ' + plural(d.vencendo, 'documento vence', 'documentos vencem') + ' nos próximos 30 dias.');
+        var cp = pn.compras || {}; if (cp.pendentes) atencao.push('🛒 ' + plural(cp.pendentes, 'pedido de compra pendente', 'pedidos de compra pendentes') + '.');
+      }
+      if (ds && ds.length) {
+        var cs = {}; ds.forEach(function (x) { (cs[x.comp] = cs[x.comp] || []).push(x); }); var ks = Object.keys(cs).sort().reverse();
+        var kml = function (a) { var k = 0, l = 0; a.forEach(function (x) { k += x.km; l += x.litros; }); return l ? k / l : 0; };
+        var a1 = kml(cs[ks[0]]), a0 = ks[1] ? kml(cs[ks[1]]) : 0;
+        partes.push('Diesel (' + nomeComp(ks[0]) + '): ' + fmt(a1, 2) + ' km/l' + (a0 ? (a1 >= a0 ? ', melhor' : ', pior') + ' que ' + nomeComp(ks[1]) + ' (' + fmt(a0, 2) + ')' : '') + '.');
+        kpis.push({rot: 'km/l ' + nomeComp(ks[0]).split('/')[0], val: fmt(a1, 2), cor: a0 && a1 < a0 ? CORES.vm : CORES.vd});
+      }
+      if (!partes.length && !atencao.length) return semDados('para o resumo');
+      var tx = partes.join(' ') + (atencao.length ? ' Pontos de atenção: ' + atencao.map(function (x) { return x.replace(/^\S+ /, ''); }).join(' ') : ' Nenhum ponto de atenção.');
+      return {texto: tx, fala: tx, html: (kpis.length ? cartoes(kpis.slice(0, 4)) : '') + itensLista('Pontos de atenção', atencao.map(function (x) { return {t: x}; }), 10)};
+    });
+  }
+  var SUGESTOES_DIRETORIA = ['Resumo do dia', 'Tem caminhão programado com problema de segurança?', 'Quantos caminhões estão em viagem?', 'Quais caminhões estão parados na base?',
+    'O consumo de diesel melhorou em relação ao mês passado?', 'Estamos dentro da meta de diesel?', 'Quem mais passou da meta de diesel?', 'Qual caminhão tem o pior consumo?',
+    'Qual caminhão dá mais manutenção?', 'Quanto tempo um caminhão fica parado na oficina em média?', 'As manutenções aumentaram em relação ao mês passado?',
+    'Quanto gastamos em compras no mês?', 'Qual fornecedor mais compramos?', 'Documentos vencendo', 'Quem não fez checklist?', 'Qual motorista mais economiza diesel?'];
+
   var MEDIAS_TXT = 'km rodado por dia de um caminhão, consumo de diesel, manutenção (quantidade e tempo), lavagens, trocas de pneu (sulco, km por pneu), estoque de pneus, compras (valor, itens) e carros de apoio (km e tempo por saída)';
   function rMedia(q, t, cods) {
     var c = cods[0] || '';
     if (/quais dados|que dados|o que (voce )?(consegue|sabe) calcular|de que (voce )?(calcula|faz) media/.test(t)) return Promise.resolve(rFontes());
+    if (/\bquant[oa]s\b/.test(t) && !/medi|\bkm\b|quilometr|litro/.test(t) && !/(mais tempo|muito tempo) sem lav/.test(t)) { var gc = rMotor(q, t, cods); if (gc) return gc; }
+    if (/(mais tempo|muito tempo|ha mais dias) sem lav/.test(t)) return rSemLavar();
     var temGrupo = /\bpor (motorista|mecanic|borracheir|equipament|veicul|caminh|carro|frota|placa|fornecedor|item|itens|grupo|tipo|local|destino|marca|medida|status|situac|posic|eixo|modelo|comprador|solicitante|vida)|\bqual (motorista|mecanic|borracheir|carro|caminh|veicul|equipament|fornecedor|marca|modelo)|\bquem\b|ranking/.test(t);
     var diesel = /diesel|combust|consumo|km ?\/ ?l|litro|abastec|faixa verde|co2|rendimento/.test(t);
     var outraBase = /apoio|pneu|sulco|estoque|compra|pedido|lavag|lavad|lavar/.test(t);
@@ -1107,24 +1325,40 @@
       if (/\b(abr[aei]r?|abre|ir para|vai para|entra[r]? n[oa]|mostra[r]? o modulo)\b/.test(t)) {
         for (var i = 0; i < MODULOS.length; i++) if (MODULOS[i][0].test(t)) return Promise.resolve({texto: 'Abrindo ' + MODULOS[i][2] + '…', fala: 'Abrindo ' + MODULOS[i][2] + '.', abrir: {href: MODULOS[i][1], nome: MODULOS[i][2]}, irJa: true});
       }
-      if (/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/.test(t) && t.length < 25) return Promise.resolve({texto: 'Olá! Pergunte, por exemplo: "como está a manutenção hoje?", "o que está atrasado?", "como está o VP-183?" ou peça "abra uma O.S. no VP-183 com regulagem de freios".', fala: 'Olá! Em que posso ajudar?'});
-      if (/\b(ajuda|o que voce (sabe|faz)|o que posso perguntar|comandos)\b/.test(t)) return Promise.resolve(ajuda());
-
       // "esse carro", "dele"… = último equipamento citado na conversa
       var cods = codigos(q);
       if (!cods.length && ultimoEq && /\b(ess[ea]|est[ea]|dess[ea]|dest[ea]|ness[ea]|nest[ea]|mesm[oa]) (carro|caminhao|cavalo|veiculo|equipamento|carreta|vp|truck)\b|\b(dele|dela|nele|nela)\b|\b(o|a) mesm[oa]\b/.test(t)) cods = [ultimoEq];
+      // VISÃO DA DIRETORIA
+      if (/\b(resumo|briefing|panorama|balanco)\b.{0,25}\b(dia|hoje|geral|executivo|empresa|operacao|semana)\b|o que (eu )?preciso saber|como (estamos|esta a empresa|esta a operacao|vai a empresa)|me (atualiza|atualize)|^(bom dia|boa tarde|boa noite)[ ,!.]*(como estamos|resumo|novidades)|novidades( de hoje)?\??$|^resumo$/.test(t)) return rBriefing();
+      if (/sugest(ao|oes) de perguntas|o que (a diretoria|uma empresaria|o dono|a dona) (perguntaria|pergunta)|perguntas da diretoria/.test(t)) return Promise.resolve({texto: 'Perguntas que você pode fazer: ' + SUGESTOES_DIRETORIA.map(function (x) { return '"' + x + '"'; }).join(', ') + '.', fala: 'Veja na tela algumas perguntas que você pode me fazer.', html: itensLista('Pergunte, por exemplo', SUGESTOES_DIRETORIA.map(function (x) { return {t: x}; }), 20)});
+      if (/seguranc|bloque|nao (pode|podem|deve|devem|deveria|deveriam) carregar|impedid|pode(m)? carregar|liberad[oa]s? para carregar|risco/.test(t) && !/\bmedi|item de seguranca (do|da|no)/.test(t) && !cods.length) return rSeguranca();
+      if (/meta/.test(t) && /diesel|combust|consumo|km ?\/ ?l|litro|motorista/.test(t)) return rDieselMeta(t, cods);
+      if (/compar|melhor(ou|ando)|pior(ou|ando)|aument|diminu|\bcaiu\b|\bsubiu\b|tendencia|evolu|em relacao (a|ao)|versus|\bvs\b|que no mes passado|do que (no|o) mes/.test(t)) { var rc = rComparar(q, t, cods); if (rc) return rc; }
+      if (!cods.length && /\b(quant[oa]s|quais|que|quem)\b.{0,30}\b(caminh\w*|cavalos?|veicul\w*|frota)\b.{0,25}\b(viagem|rodando|estrada|na rua|carregad\w*|programad\w*|descarreg\w*|voltando|retorn\w*|base|garagem|patio|parad\w*|ocios\w*|sem carga|disponiv\w*|vai carregar|vao carregar)|^(caminhoes|cavalos) (em viagem|carregados|programados|na base|parados)|situacao da (frota|operacao)|como esta a operacao/.test(t)) return rOperacao(t);
+      if (/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/.test(t) && t.length < 25) return Promise.resolve({texto: 'Olá! Pergunte, por exemplo: "como está a manutenção hoje?", "o que está atrasado?", "como está o VP-183?" ou peça "abra uma O.S. no VP-183 com regulagem de freios".', fala: 'Olá! Em que posso ajudar?'});
+      if (/\b(ajuda|o que voce (sabe|faz)|o que posso perguntar|comandos)\b/.test(t)) return Promise.resolve(ajuda());
+
       // MÉDIAS (antes da ficha do equipamento: "média de km do VP-184")
       if (/\bmedi[ao]s?\b|em media|\bpor (dia|semana|mes)\b|quantos? (km|quilometros|litros)|\brodou\b|\brodad[ao]s?\b|de quanto em quanto|a cada quantos dias|com que frequencia|quais dados|o que (voce )?(consegue|sabe) calcular/.test(t)
+        || /\b(qual|quais|quem)\b.{0,40}\b(mais|menos|maior|menor|melhor|pior)\b/.test(t) && !/previs|atrasad|aparece/.test(t)
+        || /\bquanto .{0,25}(gast|custou|custa|pagamos|pagou|compramos|comprou|investimos|rodou|rodaram|andou|consumiu|consumimos)|(rodou|rodaram|andou|gastou|gastamos|consumiu) quanto/.test(t)
+        || /\bquant[oa]s\b.{0,15}\b(manutenc|servicos|o\.?s\b|ordens)/.test(t)
         || /\bquant[oa]s\b.*\b(estoque|pedidos?|compras?|trocas?|saidas?|litros)\b|\b(total|soma) (de|do|da|dos|das|gast)|\b(maior|menor) (consumo|valor|sulco|km|tempo|gasto)|\bconsumo\b|\branking\b|\bgast(o|ou|amos)\b/.test(t)) return rMedia(q, t, cods);
-      if (cods.length) { ultimoEq = real(cods[0]); return rEquipamento(cods[0], q); }
+      if (cods.length) {
+        ultimoEq = real(cods[0]);
+        var geral = /como (esta|anda|ta)|onde (esta|anda|ta)|situacao|status|o que (esta|ta) fazendo|esta (carregado|programado|em viagem|na base)|^\s*(o |a )?(vpl?|va|rbl?|ra)-?\s*\d+\s*\??$/.test(t);
+        if (!geral) return rEquipamento(cods[0], q);
+        return Promise.all([rEquipamento(cods[0], q), situacaoEquip(real(cods[0]))]).then(function (r) { var a = r[0]; if (r[1] && a && a.texto) { a.texto = r[1] + ' ' + a.texto; a.fala = r[1] + ' ' + (a.fala || ''); } return a; });
+      }
 
       if (/atrasad|vencid.{0,10}(os|manutenc)|passou do prazo/.test(t) && !/preventiva|lavag|document/.test(t)) return rManutencao(q, 'atrasadas');
       if (/previs|quando (fica|vai ficar|libera|sai)|libera(r|cao)|pronto/.test(t)) return rManutencao(q, 'previsoes');
-      if (/(maiores|principais|mais comuns|mais aparece|ranking|top|quais) .{0,20}(itens|problemas|defeitos|servicos)|itens (que mais|mais)/.test(t)) return rManutencao(q, 'itens');
+      if (/(maiores|principais|mais comuns|mais aparece|ranking|top|quais) .{0,20}(itens|problemas|defeitos|servicos)|itens (que mais|mais)|(problema|defeito|item|servico|quebra)s? (que )?mais (aparece|acontece|da|ocorre|repete|comum)/.test(t)) return rManutencao(q, 'itens');
       if (/oficina externa|externa|terceiriz/.test(t)) return rManutencao(q, 'externa');
       if (/aguardando peca|ag\.? peca|falta de peca|esperando peca/.test(t)) return rManutencao(q, 'agpeca');
       if (/conclu|finaliz|fechad|terminad|feit[oa]s? (hoje|na semana|no mes)/.test(t) && !/preventiva/.test(t)) return rConcluidas(q);
-      if (/preventiva|troca de oleo|oleo|revisao|garantia|filtro/.test(t)) return rPreventivas();
+      if (/preventiva|troca de oleo|oleo|revisao|garantia|filtro/.test(t)) return rPreventivas(t);
+      if (/(mais tempo|muito tempo|ha mais dias) sem lav|sem lavar ha|nao (e )?lavad[oa] ha|faz tempo que nao lava/.test(t)) return rSemLavar();
       if (/lavag|lavad|lavar/.test(t)) return rLavagem(q);
       if (/check ?list|checklist/.test(t)) return rPainel('checklist');
       if (/document|crlv|antt|vencendo/.test(t)) return rPainel('documentos');
