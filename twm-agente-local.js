@@ -571,9 +571,18 @@
     }).catch(function () { return semDados('da Manutenção'); });
   }
   // lavagens: por dia na frota, ou intervalo médio de um equipamento
+  // cadastro único: quem está ativo (vendido/devolvido sai das listas)
+  function carregarAtivos() {
+    return buscar('cad_ativos', function () {
+      return getJson(URL_CL + '?action=cadastroFrota&_=' + Date.now()).then(function (j) {
+        var m = {}; ((j && j.itens) || []).forEach(function (i) { var k = cod() ? cod().chave(i.frota) : i.frota; m[k] = String(i.status || '').toUpperCase(); }); return m;
+      });
+    }).catch(function () { return null; });
+  }
   function rSemLavar() {
-    return carregarLav().then(function (lav) {
-      var ult = {}; lav.forEach(function (l) { var k = cod() ? cod().chave(l.frota) : l.frota; if (!ult[k] || l.data > ult[k].data) ult[k] = l; });
+    return Promise.all([carregarLav(), carregarAtivos()]).then(function (rr) {
+      var lav = rr[0], at = rr[1];
+      var ult = {}; lav.forEach(function (l) { var k = cod() ? cod().chave(l.frota) : l.frota; if (at && at[k] && !/^(ATIVO|RESERVA)$/.test(at[k])) return; if (!ult[k] || l.data > ult[k].data) ult[k] = l; });
       var l = Object.keys(ult).map(function (k) { var x = ult[k]; return {f: real(x.frota), d: diasDesde(new Date(x.data + 'T12:00:00').getTime())}; }).filter(function (x) { return x.d != null && x.d < 400; }).sort(function (a, b) { return b.d - a.d; });
       if (!l.length) return {texto: 'Não achei lavagens registradas no último ano.', fala: 'Não achei lavagens registradas.'};
       var tx = 'Há mais tempo sem lavar: ' + listaTxt(l.slice(0, 5).map(function (x) { return x.f + ' (' + plural(x.d, 'dia') + ')'; }), 5) + '.';
@@ -1394,7 +1403,7 @@
   }
   var ultimoAberto = null;
   function ajuda(prefixo) {
-    var t = (prefixo ? prefixo + ' ' : '') + 'Eu respondo com os dados do DataLink. Exemplos: "como está a manutenção hoje?", "o que está atrasado?", "previsões de liberação", "quais os itens que mais aparecem?", "como está o VP-183?", "quando foi trocado o pneu do VP-183?", "o que o Pastor fez hoje?", "serviços concluídos na semana", "preventivas vencidas", "lavagens do mês", "quem não fez checklist?", "documentos vencendo", "como está a frota?". Faço contas (média, total, maior, menor, por dia, por motorista…): "média de km por dia do VP-183", "consumo médio por motorista", "valor médio dos pedidos de compra", "média de sulco dos pneus no estoque" — pergunte "quais dados você consegue calcular?". E também abro O.S.: "abra uma O.S. no VP-183 com regulagem de freios e vistoria de pneus".';
+    var t = (prefixo ? prefixo + ' ' : '') + 'Eu respondo com os dados do DataLink. Peça "resumo do dia" ou "sugestões de perguntas". Exemplos: "como está a manutenção hoje?", "o que está atrasado?", "previsões de liberação", "quais os itens que mais aparecem?", "como está o VP-183?", "quando foi trocado o pneu do VP-183?", "o que o Pastor fez hoje?", "serviços concluídos na semana", "preventivas vencidas", "lavagens do mês", "quem não fez checklist?", "documentos vencendo", "como está a frota?". Faço contas (média, total, maior, menor, por dia, por motorista…): "média de km por dia do VP-183", "consumo médio por motorista", "valor médio dos pedidos de compra", "média de sulco dos pneus no estoque" — pergunte "quais dados você consegue calcular?". E também abro O.S.: "abra uma O.S. no VP-183 com regulagem de freios e vistoria de pneus".';
     return {texto: t, fala: prefixo ? prefixo + ' Veja na tela alguns exemplos do que posso responder.' : 'Veja na tela alguns exemplos do que posso responder.'};
   }
 

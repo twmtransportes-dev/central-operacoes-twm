@@ -163,13 +163,13 @@
   function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
   var SUGESTOES = ['Como está a frota hoje?', 'Quais OS estão atrasadas?', 'Tem pendência no VP-183?', 'Quem não fez checklist?', 'Documentos vencendo', 'Abrir a Manutenção'];
-  var SUGESTOES_LOCAL = ['Como está a manutenção hoje?', 'O que está atrasado?', 'Quais os itens que mais aparecem?', 'Previsões de liberação', 'Preventivas vencidas', 'Como está a frota?'];
+  var SUGESTOES_LOCAL = ['Resumo do dia', 'Tem caminhão programado com problema de segurança?', 'O consumo de diesel melhorou?', 'Qual caminhão dá mais manutenção?', 'O que está atrasado?', 'Sugestões de perguntas'];
   function desenhar() {
     var m = document.getElementById('ia-msgs'); if (!m) return;
     var u = usuario(), h = '';
     if (!conversa.length) h += '<div class="ia-m a">Olá' + (u.nome ? ', ' + esc(String(u.nome).split(' ')[0]) : '') + '! '
       + (modo === 'claude' ? 'Pode perguntar sobre a frota, as OS, pendências, checklists, documentos, carros de apoio e compras. Também abro módulos: é só pedir.'
-        : 'Sou o mini agente do DataLink. Pergunte sobre manutenção, atrasos, previsões, equipamentos, preventivas, lavagem, checklists e documentos. Também abro O.S.: "abra uma O.S. no VP-183 com regulagem de freios e vistoria de pneus".') + '</div>';
+        : 'Sou o mini agente do DataLink. Peça o resumo do dia, pergunte sobre operação, segurança, diesel, manutenção, compras, pneus, lavagem e documentos, ou faça contas ("consumo médio por motorista", "quanto gastamos no mês"). Também abro O.S.: "abra uma O.S. no VP-183 com regulagem de freios".') + '</div>';
     conversa.forEach(function (c, i) {
       h += '<div class="ia-m ' + (c.role === 'user' ? 'u' : (c.erro ? 'e' : 'a')) + (c.html ? ' larga' : '') + '">' + esc(c.texto)
         + (c.html || '')
