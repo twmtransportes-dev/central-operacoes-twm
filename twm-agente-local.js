@@ -688,7 +688,8 @@
        return buscar('ap', function () { return getJson(URL_AP + '?action=historico_apoio&_=' + Date.now()).then(function (j) { if (!j || !j.ok || !Array.isArray(j.registros)) throw new Error('ap'); return j.registros; }); }).then(function (r) {
          return r.filter(function (x) { return String(x.status || '').toUpperCase() !== 'CANCELADO'; }).map(function (x) {
            var ks = numero(x.km_saida), kr = numero(x.km_retorno), ts = dataQualquer(x.data_saida), tr = dataQualquer(x.data_retorno);
-           return {ms: ts, placa: x.placa || '', frota: x.placa || '', motorista: x.motorista || '', local: x.local || '', texto: x.local || '',
+           var pl = String(x.placa || '').replace(/\s+/g, ' ').trim();
+           return {ms: ts, placa: pl, frota: pl, motorista: String(x.motorista || '').trim(), local: String(x.local || '').trim(), texto: x.local || '',
              km: ks != null && kr != null && kr > ks && kr - ks < 1000 ? kr - ks : null, horas: ts && tr && tr >= ts && tr - ts < 7 * 86400000 ? (tr - ts) / 3600000 : null};
          });
        });
