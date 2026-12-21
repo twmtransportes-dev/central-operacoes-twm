@@ -418,7 +418,7 @@
     else if ((m = t.match(/ultim[oa]s?\s+(\d{1,2})\s+mes(es)?/))) { ini = Date.now() - (+m[1]) * 30 * 86400000; rot = 'nos últimos ' + m[1] + ' meses'; }
     else if (/mes passado|ultimo mes/.test(t)) { ini = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1).getTime(); fim = new Date(hoje.getFullYear(), hoje.getMonth(), 1).getTime() - 1; rot = 'no mês passado'; }
     else if (/(est[ea]|ness[ea]|nest[ea]|n[oa]) mes|mes atual|mensal/.test(t)) { ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1).getTime(); rot = 'neste mês'; }
-    else if (/semana/.test(t)) { ini = Date.now() - 7 * 86400000; rot = 'nos últimos 7 dias'; }
+    else if (/(n[ae]|dest[ae]|ness[ae]|est[ae]|ultima|da) semana|semana passada/.test(t)) { ini = Date.now() - 7 * 86400000; rot = 'nos últimos 7 dias'; }
     else if (/(est[ea]|ness[ea]|n[oa]) ano|anual/.test(t)) { ini = new Date(hoje.getFullYear(), 0, 1).getTime(); rot = 'neste ano'; }
     else if (padraoDias) { ini = Date.now() - padraoDias * 86400000; rot = 'nos últimos ' + padraoDias + ' dias'; }
     return {ini: ini, fim: fim, rot: rot};
@@ -615,9 +615,9 @@
   var FONTES = [
     {id: 'manut', nome: 'Manutenção', un: ['serviço', 'serviços'], dias: 30,
      rx: /manutenc|servic|\bo\.?s\b|ordens?|oficina|defeito|conserto|reparo|mecanic|freio|eletric|suspens|lampad|farol|lanterna|itens? critic/,
-     campos: [{id: 'dias_concluir', nome: 'dias para concluir', rx: /tempo|demora|dias? para (concluir|liberar|resolver|fazer)|reparo|leva|parad/, un: 'dias'},
+     campos: [{id: 'dias_concluir', nome: 'dias para concluir', menorMelhor: true, rx: /tempo|demora|dias? para (concluir|liberar|resolver|fazer)|reparo|leva|parad/, un: 'dias'},
               {id: 'dias_aberto', nome: 'dias em aberto', rx: /em aberto|aberto ha|esperando|aguardando/, un: 'dias'}],
-     grupos: [{id: 'frota', nome: 'equipamento', rx: /equipamento|veiculo|frota|caminh|carro|cavalo|carreta/}, {id: 'mecanico', nome: 'mecânico', rx: /mecanic/},
+     grupos: [{id: 'frota', nome: 'equipamento', multi: true, rx: /equipamento|veiculo|frota|caminh|carro|cavalo|carreta/}, {id: 'mecanico', nome: 'mecânico', multi: true, rx: /mecanic/},
               {id: 'item', nome: 'item', rx: /\bitens?\b|grupo|tipo|defeito|sistema/}, {id: 'status', nome: 'situação', rx: /status|situac/}, {id: 'motorista', nome: 'motorista', rx: /motorista/}, {id: 'origem', nome: 'origem', rx: /origem/}],
      carregar: function () {
        return carregarOS().then(function (lista) {
@@ -695,12 +695,28 @@
      }},
     {id: 'diesel', nome: 'Consumo de diesel (telemetria)', un: ['lançamento', 'lançamentos'], meses: true, admin: true,
      rx: /diesel|combust|consumo|km ?\/ ?l|litro|abastec|faixa verde|co2|carbono|rendimento|economia/,
-     campos: [{id: 'kml', nome: 'consumo', rx: /consumo|km ?\/ ?l|rendimento|economia|media de diesel|faz por litro/, un: 'km/l', razao: ['km', 'litros']},
+     campos: [{id: 'kml', nome: 'consumo', maiorMelhor: true, rx: /consumo|km ?\/ ?l|rendimento|economia|media de diesel|faz por litro/, un: 'km/l', razao: ['km', 'litros']},
               {id: 'litros', nome: 'litros', rx: /litro|gast/, un: 'L'}, {id: 'km', nome: 'km rodados', rx: /\bkm rodad|quilometr|rodou|\bkm\b/, un: 'km'},
               {id: 'faixa', nome: 'faixa verde', rx: /faixa verde/, un: '%'}, {id: 'co2', nome: 'CO₂', rx: /co2|carbono|emiss/, un: 'kg'}],
      padrao: 'kml',
      grupos: [{id: 'motorista', nome: 'motorista', rx: /motorista|quem/}, {id: 'frota', nome: 'veículo', rx: /veiculo|caminh|frota|cavalo|carro|equipamento/}, {id: 'modelo', nome: 'modelo', rx: /modelo|marca/}],
      carregar: function (per) {
+       return carregarPlacas().then(function () { return carregarDiesel(per); });
+     }}
+  ];
+  // placa da telemetria ("SWG5I92-1") → número de frota do cadastro (VP-xxx)
+  var _placas = {};
+  function chPlaca(pl) { return String(pl || '').toUpperCase().replace(/-\d+$/, '').replace(/[^A-Z0-9]/g, ''); }
+  function placaParaFrota(pl) { var k = chPlaca(pl); return _placas[k] || String(pl || ''); }
+  function carregarPlacas() {
+    return buscar('placas', function () {
+      return getJson(URL_CL + '?action=getFrotasChecklist&_=' + Date.now()).then(function (j) { return (j && (j.frotas || j.lista)) || []; }).catch(function () { return []; });
+    }).then(function (fr) {
+      (fr || []).forEach(function (x) { if (x && x.placa && x.vp) _placas[chPlaca(x.placa)] = x.vp; });
+      try { var C = JSON.parse(localStorage.getItem('twm_cad_frota_v1') || 'null'); ((C && (C.itens || (C.dados && C.dados.itens))) || []).forEach(function (x) { if (x.placa && x.frota) _placas[chPlaca(x.placa)] = x.frota; }); } catch (e) {}
+    }).catch(function () {});
+  }
+  function carregarDiesel(per) {
        var rk = function (acao, d) { return fetch(URL_RK, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({acao: acao}, d || {}))}).then(function (r) { return r.json(); }); };
        var cfgRk = {kmMin: 2000, kmLinha: 50, rendMax: 5};
        return buscar('rk_ini', function () { return rk('rkInicio').then(function (j) { if (!j || !Array.isArray(j.periodos)) throw new Error('rk'); return j; }); }).then(function (ini) {
@@ -712,15 +728,15 @@
          if (!sel.length) sel = ps.slice(0, 1);
          sel = sel.slice(0, 12);
          return Promise.all(sel.map(function (p) { return buscar('rk_' + p, function () { return rk('rkDados', {competencia: p}).then(function (j) { return (j && j.linhas) || []; }); }).then(function (l) {
-           return l.map(function (x) { return {ms: msDe(p) + 86400000, comp: p, motorista: x.motorista || '', frota: x.veiculo || '', modelo: x.modelo || '', km: numero(x.km), litros: numero(x.litros), faixa: numero(x.faixaVerde), co2: numero(x.co2), texto: ''}; });
+           return l.map(function (x) { return {ms: msDe(p) + 86400000, comp: p, motorista: x.motorista || '', frota: placaParaFrota(x.veiculo), placa: x.veiculo || '', modelo: x.modelo || '', km: numero(x.km), litros: numero(x.litros), faixa: numero(x.faixaVerde), co2: numero(x.co2), texto: ''}; });
          }); })).then(function (ls) {
            var all = [].concat.apply([], ls), fora = 0;
+           all.forEach(function (r) { r.frota = placaParaFrota(r.placa); });
            all = all.filter(function (r) { var ok = r.km >= cfgRk.kmLinha && r.litros > 0 && r.km / r.litros >= 0.3 && r.km / r.litros <= cfgRk.rendMax; if (!ok) fora++; return ok; });
            all._comps = sel; all._kmMinGrupo = cfgRk.kmMin; all._fora = fora; return all;
          });
        });
-     }}
-  ];
+  }
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   function nomeComp(p) { return MESES[+p.slice(5, 7) - 1] + '/' + p.slice(0, 4); }
   var PARADAS_M = ('media medias medio medios qual quais quanto quanta quantos quantas de do da dos das por para pra me mim calcule calcula calcular mostre mostra faca diga fala '
@@ -772,7 +788,7 @@
   function fmtV(v, campo) {
     if (v == null) return '—';
     if (campo && campo.un === 'R$') return 'R$ ' + fmt(v, 2);
-    var s = Math.abs(v) >= 100 ? fmt(v) : (Math.abs(v) >= 10 ? fmt(v, 1) : fmt(v, 2).replace(/,?0+$/, '') || '0');
+    var s = (Math.abs(v) >= 100 || Math.round(v) === v) ? fmt(v) : (Math.abs(v) >= 10 ? fmt(v, 1) : fmt(v, 2).replace(/,?0+$/, '') || '0');
     return s + (campo && campo.un && campo.un !== 'R$' ? ' ' + campo.un : '');
   }
   var NOME_OP = {media: 'Média', soma: 'Total', max: 'Maior', min: 'Menor', conta: 'Quantidade'};
@@ -816,7 +832,7 @@
       var texto, html = '', valorTxt;
       if (e.grupo) {
         var g = e.grupo, por = {};
-        l.forEach(function (r) { String(r[g.id] || '').split(/\s*[,/]\s*|\s{2,}/).forEach(function (k) { k = k.trim(); if (!k) k = '(sem ' + g.nome + ')'; (por[k] = por[k] || []).push(r); }); });
+        l.forEach(function (r) { (g.multi ? String(r[g.id] || '').split(/\s*[,/]\s*|\s+(?=(?:VPL|VP|VA|RBL|RB|RA)-\d)/) : [String(r[g.id] || '')]).forEach(function (k) { k = k.trim(); if (!k) k = '(sem ' + g.nome + ')'; (por[k] = por[k] || []).push(r); }); });
         var linhas = Object.keys(por).map(function (k) {
           var c = calc(por[k], campo, op === 'conta' ? 'media' : op), v = c.v;
           if (!campo || op === 'conta') v = e.taxa ? por[k].length / dias * e.taxa[1] : por[k].length;
@@ -826,7 +842,7 @@
         var foraG = 0;
         if (lista._kmMinGrupo && campo && campo.razao) linhas = linhas.filter(function (x) { var km = por[x.nome].reduce(function (a, r) { return a + (r.km || 0); }, 0); if (km < lista._kmMinGrupo) { foraG++; return false; } return true; });
         if (foraG) aviso += ' ' + plural(foraG, 'ficou', 'ficaram') + ' fora por rodar menos de ' + fmt(lista._kmMinGrupo) + ' km no período (mesma regra do Ranking).';
-        var asc = op === 'min'; linhas.sort(function (a, b) { return asc ? a.n - b.n : b.n - a.n; });
+        var asc = op === 'min' || (/\bpior(es)?\b/.test(t) && campo && campo.maiorMelhor) || (/\bmelhor(es)?\b/.test(t) && campo && campo.menorMelhor); linhas.sort(function (a, b) { return asc ? a.n - b.n : b.n - a.n; });
         if (campo && !campo.razao && op === 'media') linhas = linhas.filter(function (x) { return x.nn >= 1; });
         var rot2 = (campo ? (op === 'conta' ? 'quantidade' : NOME_OP[op].toLowerCase() + ' de ' + rotulo) : (e.taxa ? f.un[1] + ' por ' + e.taxa[0] : 'quantidade de ' + f.un[1])) + (e.taxa && campo ? ' por ' + e.taxa[0] : '');
         var porDiaTxt = (!campo && !e.taxa && op === 'media') ? function (x) { return ' (' + fmtMedia(x.n / dias) + '/dia)'; } : function () { return ''; };
