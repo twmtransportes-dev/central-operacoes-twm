@@ -108,7 +108,7 @@
     if (!itens.length) return '';
     var max = Math.max.apply(null, itens.map(function (i) { return i.n; }));
     return '<div class="ag-graf"><div class="ag-gt">' + esc(titulo) + '</div>' + itens.map(function (i) {
-      return '<div class="ag-b"><span class="ag-bn">' + esc(i.nome) + '</span><span class="ag-bt"><i style="width:' + Math.max(4, Math.round(i.n * 100 / max)) + '%;background:' + (i.cor || cor || CORES.az) + '"></i></span><b>' + i.n + '</b></div>';
+      return '<div class="ag-b"><span class="ag-bn">' + esc(i.nome) + '</span><span class="ag-bt"><i style="width:' + Math.max(4, Math.round(i.n * 100 / max)) + '%;background:' + (i.cor || cor || CORES.az) + '"></i></span><b>' + esc(i.v != null ? i.v : i.n) + '</b></div>';
     }).join('') + '</div>';
   }
   function cartoes(lista) {   // [{rot, val, cor}]
@@ -394,6 +394,234 @@
 
   function semDados(de) { return {texto: 'Não consegui ler os dados ' + de + ' agora. Verifique a internet e tente de novo.', fala: 'Não consegui ler esses dados agora.', erro: true}; }
 
+  // ─────────────────────────── MÉDIAS (km rodado, manutenção, tempo de reparo, lavagem, mecânico) ───────────────────────────
+  // Tudo calculado aqui no aparelho com os dados que o DataLink já tem. Não grava nada.
+  var ultimoEq = null;   // "esse carro", "dele"… = último equipamento citado na conversa
+  function fmt(x, cd) { return (+x || 0).toLocaleString('pt-BR', {minimumFractionDigits: cd || 0, maximumFractionDigits: cd || 0}); }
+  function fmtMedia(x) { return x >= 10 ? fmt(x) : fmt(x, 1); }
+  function ddmm(ms) { var d = new Date(ms); return p2(d.getDate()) + '/' + p2(d.getMonth() + 1); }
+  function numKm(v) { var s = String(v == null ? '' : v).trim(); if (!s) return 0; s = s.split(',')[0].replace(/\D/g, ''); var x = +s; return x > 0 ? x : 0; }
+  function dataQualquer(v) {
+    if (!v) return 0;
+    var s = String(v).trim(), m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[ ,T]+(\d{1,2}):(\d{2}))?/);
+    if (m) { var y = +m[3]; if (y < 100) y += 2000; return new Date(y, +m[2] - 1, +m[1], +(m[4] || 12), +(m[5] || 0)).getTime(); }
+    if (/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:?\d{2})$/.test(s)) { var z = Date.parse(s); return isNaN(z) ? 0 : z; }
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 12), +(m[5] || 0)).getTime();
+    var t = Date.parse(s.replace(/\s*\(.*\)\s*$/, '')); return isNaN(t) ? 0 : t;
+  }
+  // período pedido na pergunta (sem período: km usa tudo que tiver; o resto, 30 dias)
+  function periodo(t, padraoDias) {
+    var hoje = new Date(), ini = null, fim = Date.now(), rot = '', m;
+    if ((m = t.match(/ultim[oa]s?\s+(\d{1,3})\s+dias?/))) { ini = Date.now() - (+m[1]) * 86400000; rot = 'nos últimos ' + m[1] + ' dias'; }
+    else if ((m = t.match(/ultim[oa]s?\s+(\d{1,2})\s+mes(es)?/))) { ini = Date.now() - (+m[1]) * 30 * 86400000; rot = 'nos últimos ' + m[1] + ' meses'; }
+    else if (/mes passado|ultimo mes/.test(t)) { ini = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1).getTime(); fim = new Date(hoje.getFullYear(), hoje.getMonth(), 1).getTime() - 1; rot = 'no mês passado'; }
+    else if (/(est[ea]|ness[ea]|nest[ea]|n[oa]) mes|mes atual|mensal/.test(t)) { ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1).getTime(); rot = 'neste mês'; }
+    else if (/semana/.test(t)) { ini = Date.now() - 7 * 86400000; rot = 'nos últimos 7 dias'; }
+    else if (/(est[ea]|ness[ea]|n[oa]) ano|anual/.test(t)) { ini = new Date(hoje.getFullYear(), 0, 1).getTime(); rot = 'neste ano'; }
+    else if (padraoDias) { ini = Date.now() - padraoDias * 86400000; rot = 'nos últimos ' + padraoDias + ' dias'; }
+    return {ini: ini, fim: fim, rot: rot};
+  }
+  function diasPeriodo(p) { return Math.max(1, Math.round((Math.min(p.fim, Date.now()) - p.ini) / 86400000)); }
+
+  // KM: histórico de checklists do equipamento (o servidor devolve os 50 mais recentes)
+  function carregarChecksVeic(c) {
+    var C = cod(), alvo = real(c), tent = [alvo, String(c).toUpperCase()];
+    var mm = alvo.match(/^(VPL|VP|RBL|RB)-(\d+)$/);
+    if (mm) tent.push(({VPL: 'VP', VP: 'VPL', RBL: 'RB', RB: 'RBL'})[mm[1]] + '-' + mm[2], mm[1] + mm[2]);
+    tent = tent.filter(function (x, i) { return x && tent.indexOf(x) === i; });
+    return buscar('ck_' + (C ? C.chave(alvo) : alvo), function () {
+      var i = 0, junta = [];
+      function prox() {
+        if (i >= tent.length) return junta;
+        var v = tent[i++];
+        return getJson(URL_CL + '?action=historico_veiculo&veiculo=' + encodeURIComponent(v) + '&_=' + Date.now()).then(function (j) {
+          if (j && j.ok && Array.isArray(j.registros)) junta = junta.concat(j.registros);
+          return prox();
+        }, function () { return prox(); });
+      }
+      return prox().then(function (l) { if (!l.length) return []; var vistos = {}; return l.filter(function (r) { var k = r.id || (r.data + r.km); if (vistos[k]) return false; vistos[k] = 1; return true; }); });
+    });
+  }
+  // Leituras de KM que fazem sentido: a maior sequência que só sobe e com no máximo 2.500 km/dia
+  // (descarta erro de digitação sem que uma leitura errada estrague o resto)
+  function serieKm(regs) {
+    var pts = [];
+    (regs || []).forEach(function (r) { var t = dataQualquer(r.data_hora || r.data), km = numKm(r.km_atual || r.km); if (t && km >= 1000) pts.push({t: t, km: km, mot: r.motorista || ''}); });
+    pts.sort(function (a, b) { return a.t - b.t || a.km - b.km; });
+    var dia = {}; pts.forEach(function (p) { var k = new Date(p.t).toDateString(); if (!dia[k] || p.km > dia[k].km) dia[k] = p; });
+    pts = pts.filter(function (p) { return dia[new Date(p.t).toDateString()] === p; });
+    var n0 = pts.length, best = [], pai = [], melhor = -1;
+    for (var i = 0; i < pts.length; i++) {
+      best[i] = 1; pai[i] = -1;
+      for (var j = 0; j < i; j++) {
+        var d = Math.max(0.5, (pts[i].t - pts[j].t) / 86400000), dk = pts[i].km - pts[j].km;
+        if (dk >= 0 && dk / d <= 2500 && best[j] + 1 > best[i]) { best[i] = best[j] + 1; pai[i] = j; }
+      }
+      if (melhor < 0 || best[i] >= best[melhor]) melhor = i;
+    }
+    var ok = []; for (var k = melhor; k >= 0; k = pai[k]) ok.unshift(pts[k]);
+    return {pts: ok, descartados: n0 - ok.length, fora: pts.filter(function (p) { return ok.indexOf(p) < 0; })};
+  }
+  function rKm(c, t) {
+    var alvo = real(c); ultimoEq = alvo;
+    if (/^R[AB]/.test(alvo)) return Promise.resolve({texto: 'Carreta não tem KM próprio no checklist (o KM é do cavalo). Pergunte pelo cavalo que puxa a ' + alvo + '.', fala: 'Carreta não tem KM próprio no checklist. Pergunte pelo cavalo.'});
+    var per = periodo(t, 0);
+    return carregarChecksVeic(alvo).then(function (regs) {
+      var s = serieKm(regs), pts = s.pts;
+      if (per.ini) {
+        var ant = pts.filter(function (p) { return p.t < per.ini; }).pop();          // última leitura antes do período = ponto de partida
+        pts = pts.filter(function (p) { return p.t >= per.ini && p.t <= per.fim; });
+        if (ant && pts.length && (per.ini - ant.t) < 4 * 86400000) pts.unshift(ant);
+      }
+      if (pts.length < 2) {
+        var tt = regs.length ? 'O ' + alvo + ' não tem leituras de KM suficientes' + (per.rot ? ' ' + per.rot : '') + ' nos checklists para calcular a média.' : 'Não achei checklists do ' + alvo + ' para calcular a média de KM.';
+        return {texto: tt, fala: tt};
+      }
+      var a = pts[0], b = pts[pts.length - 1], total = b.km - a.km, dias = Math.max(1, (b.t - a.t) / 86400000), media = total / dias;
+      var inter = [];
+      for (var i = 1; i < pts.length; i++) { var d = Math.max(1, Math.round((pts[i].t - pts[i - 1].t) / 86400000)); inter.push({nome: ddmm(pts[i].t), n: Math.round((pts[i].km - pts[i - 1].km) / d), d: d}); }
+      var semana = media * 7, mes = media * 30;
+      var nFora = s.fora.filter(function (p) { return p.t >= a.t && p.t <= b.t; }).length;
+      var querTotal = /quantos?|rodou/.test(t) && !/medi[ao]/.test(t);
+      var tx = (querTotal
+          ? 'O ' + alvo + ' rodou ' + fmt(total) + ' km de ' + ddmm(a.t) + ' a ' + ddmm(b.t) + ' (' + plural(Math.round(dias), 'dia') + ') — média de ' + fmtMedia(media) + ' km por dia, pelo KM dos checklists.'
+          : 'O ' + alvo + ' rodou em média ' + fmtMedia(media) + ' km por dia, de ' + ddmm(a.t) + ' a ' + ddmm(b.t) + ' (' + plural(Math.round(dias), 'dia') + ', ' + fmt(total) + ' km no total, pelo KM dos checklists).'
+            + ' Isso dá uns ' + fmt(semana) + ' km por semana e ' + fmt(mes) + ' km por mês.')
+        + (nFora ? ' Deixei de fora ' + plural(nFora, 'leitura de KM que não batia', 'leituras de KM que não batiam') + ' (provável erro de digitação).' : '');
+      var fala = querTotal ? 'O ' + alvo + ' rodou ' + fmt(total) + ' quilômetros de ' + ddmm(a.t) + ' a ' + ddmm(b.t) + ', média de ' + fmtMedia(media) + ' por dia.'
+        : 'O ' + alvo + ' rodou em média ' + fmtMedia(media) + ' quilômetros por dia, de ' + ddmm(a.t) + ' a ' + ddmm(b.t) + '.';
+      return {texto: tx, fala: fala,
+        html: cartoes([{rot: 'km por dia', val: fmtMedia(media)}, {rot: 'km por mês', val: fmt(mes), cor: CORES.vd}, {rot: 'km no período', val: fmt(total), cor: CORES.cz}])
+          + barras('km por dia entre um checklist e outro', inter.slice(-12).map(function (x) { return {nome: x.nome + (x.d > 1 ? ' (' + x.d + 'd)' : ''), n: x.n}; }))
+          + itensLista('Últimas leituras usadas', pts.slice(-5).reverse().map(function (p) { return {t: ddmm(p.t) + ' — ' + fmt(p.km) + ' km', s: p.mot}; }), 5)};
+    }).catch(function () { return semDados('dos checklists'); });
+  }
+  // serviços de manutenção por dia (frota ou equipamento; pode filtrar por item: pneu, freio…)
+  var ITENS_MEDIA = [[/pneu/, 'PNEUS'], [/freio|lona/, 'FREIOS'], [/eletric|lampad|farol|lanterna/, 'ELÉTRICA'], [/suspens|mola/, 'SUSPENSÃO'], [/lavag|lubrific/, 'LAVAGEM / LUBRIFICAÇÃO'], [/motor|oleo/, 'MOTOR'], [/itens? critic/, 'ITENS CRÍTICOS']];
+  function itemDaPergunta(t) { for (var i = 0; i < ITENS_MEDIA.length; i++) if (ITENS_MEDIA[i][0].test(t)) return ITENS_MEDIA[i][1]; return ''; }
+  function rMediaManut(t, c) {
+    var per = periodo(t, 30), dias = diasPeriodo(per), item = itemDaPergunta(t), alvo = c ? real(c) : '';
+    if (alvo) ultimoEq = alvo;
+    return carregarOS().then(function (lista) {
+      var svs = [], osIds = {}, porDia = {};
+      (lista || []).forEach(function (o) {
+        var ms = dataMs(o); if (!ms || ms < per.ini || ms > per.fim) return;
+        (o.servicos || []).forEach(function (s) {
+          if (s.status === 'cancel') return;
+          if (alvo && !unidadesSV(o, s).some(function (u) { return igualEq(u, alvo); })) return;
+          if (item && grupoDe(s) !== item) return;
+          svs.push({o: o, s: s}); osIds[o.id] = 1; var k = ddmm(ms); porDia[k] = (porDia[k] || 0) + 1;
+        });
+      });
+      var nOS = Object.keys(osIds).length, mDia = svs.length / dias;
+      var sobre = (item ? 'serviços de ' + item.toLowerCase() : 'serviços de manutenção') + (alvo ? ' no ' + alvo : '');
+      if (!svs.length) { var t0 = 'Não houve ' + sobre + ' ' + per.rot + '.'; return {texto: t0, fala: t0}; }
+      var un = /por semana|semanal/.test(t) ? ['semana', 7] : (/por mes|mensal/.test(t) ? ['mês', 30] : ['dia', 1]);
+      var outros = [['dia', 1], ['semana', 7], ['mês', 30]].filter(function (x) { return x[0] !== un[0]; });
+      var tx = 'Média de ' + fmtMedia(mDia * un[1]) + ' ' + sobre + ' por ' + un[0] + ' ' + per.rot + ' (' + plural(svs.length, 'serviço') + ' em ' + plural(nOS, 'O.S.', 'O.S.') + ', ' + plural(dias, 'dia') + '). '
+        + outros.map(function (x, i) { return (i ? 'por ' : 'Por ') + x[0] + ': ' + fmtMedia(mDia * x[1]); }).join('; ') + '.'
+        + (alvo && svs.length > 1 ? ' O ' + alvo + ' entrou na manutenção, em média, a cada ' + fmtMedia(dias / Math.max(1, nOS)) + ' dias.' : '');
+      var dk = Object.keys(porDia).sort(function (x, y) { var a = x.split('/'), b = y.split('/'); return (a[1] + a[0]) < (b[1] + b[0]) ? -1 : 1; });
+      var porGr = {}; if (!item) svs.forEach(function (x) { var g = grupoDe(x.s); porGr[g] = (porGr[g] || 0) + 1; });
+      return {texto: tx, fala: 'Média de ' + fmtMedia(mDia * un[1]) + ' ' + sobre + ' por ' + un[0] + ' ' + per.rot + '.',
+        html: cartoes([{rot: 'por dia', val: fmtMedia(mDia)}, {rot: 'por semana', val: fmtMedia(mDia * 7), cor: CORES.vd}, {rot: 'total', val: String(svs.length), cor: CORES.cz}])
+          + barras('Serviços abertos por dia', dk.slice(-14).map(function (k) { return {nome: k, n: porDia[k]}; }))
+          + (item ? '' : barras('Por item (média por mês)', Object.keys(porGr).map(function (g) { return {nome: g, n: porGr[g] * 30 / dias, v: fmtMedia(porGr[g] * 30 / dias)}; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 8)))};
+    }).catch(function () { return semDados('da Manutenção'); });
+  }
+  // tempo médio entre abrir e concluir
+  function rTempoManut(t, c) {
+    var per = periodo(t, 90), item = itemDaPergunta(t), alvo = c ? real(c) : '';
+    if (alvo) ultimoEq = alvo;
+    return carregarOS().then(function (lista) {
+      var l = [];
+      (lista || []).forEach(function (o) {
+        var ab = dataMs(o); if (!ab) return;
+        (o.servicos || []).forEach(function (s) {
+          if (s.status !== 'concl') return;
+          var fe = quandoConcl({o: o, s: s}); if (!fe || fe < per.ini || fe > per.fim || fe < ab) return;
+          if (alvo && !unidadesSV(o, s).some(function (u) { return igualEq(u, alvo); })) return;
+          if (item && grupoDe(s) !== item) return;
+          l.push({g: grupoDe(s), d: (fe - ab) / 86400000});
+        });
+      });
+      if (!l.length) { var t0 = 'Não achei serviços concluídos' + (item ? ' de ' + item.toLowerCase() : '') + (alvo ? ' no ' + alvo : '') + ' ' + per.rot + ' para calcular o tempo médio.'; return {texto: t0, fala: t0}; }
+      var med = l.reduce(function (a, x) { return a + x.d; }, 0) / l.length;
+      var ord = l.map(function (x) { return x.d; }).sort(function (a, b) { return a - b; }), mediana = ord[Math.floor(ord.length / 2)];
+      var noDia = l.filter(function (x) { return x.d < 1; }).length;
+      var porGr = {}; l.forEach(function (x) { (porGr[x.g] = porGr[x.g] || []).push(x.d); });
+      var grs = Object.keys(porGr).filter(function (g) { return porGr[g].length >= 2; }).map(function (g) { var a = porGr[g]; var md = a.reduce(function (s, x) { return s + x; }, 0) / a.length; return {nome: g, n: md, v: fmtMedia(md) + ' d'}; }).sort(function (a, b) { return b.n - a.n; });
+      var tx = 'Tempo médio para concluir ' + (item ? 'serviços de ' + item.toLowerCase() : 'um serviço') + (alvo ? ' no ' + alvo : '') + ' ' + per.rot + ': ' + fmtMedia(med) + ' dias (' + plural(l.length, 'serviço concluído', 'serviços concluídos') + '). '
+        + 'Metade fica pronta em até ' + fmtMedia(mediana) + ' dias e ' + Math.round(noDia * 100 / l.length) + '% no mesmo dia.';
+      return {texto: tx, fala: 'Tempo médio para concluir: ' + fmtMedia(med) + ' dias.',
+        html: cartoes([{rot: 'dias em média', val: fmtMedia(med)}, {rot: 'metade em até', val: fmtMedia(mediana) + ' d', cor: CORES.vd}, {rot: 'no mesmo dia', val: Math.round(noDia * 100 / l.length) + '%', cor: CORES.cz}])
+          + (item ? '' : barras('Dias em média por item', grs.slice(0, 8), CORES.am))};
+    }).catch(function () { return semDados('da Manutenção'); });
+  }
+  // lavagens: por dia na frota, ou intervalo médio de um equipamento
+  function rMediaLav(t, c) {
+    var alvo = c ? real(c) : '';
+    if (alvo) ultimoEq = alvo;
+    return carregarLav().then(function (lav) {
+      if (alvo) {
+        var l = lav.filter(function (x) { return igualEq(x.frota, alvo); }).map(function (x) { return new Date(x.data + 'T12:00:00').getTime(); }).filter(Boolean).sort(function (a, b) { return a - b; });
+        if (l.length < 2) { var t1 = l.length ? 'O ' + alvo + ' tem só uma lavagem no último ano (' + ddmm(l[0]) + '), não dá para tirar média.' : 'Não achei lavagens do ' + alvo + ' no último ano.'; return {texto: t1, fala: t1}; }
+        var gaps = []; for (var i = 1; i < l.length; i++) gaps.push((l[i] - l[i - 1]) / 86400000);
+        var med = gaps.reduce(function (a, x) { return a + x; }, 0) / gaps.length;
+        var tx = 'O ' + alvo + ' é lavado, em média, a cada ' + fmtMedia(med) + ' dias (' + plural(l.length, 'lavagem', 'lavagens') + ' no último ano; a última em ' + ddmm(l[l.length - 1]) + ', há ' + plural(diasDesde(l[l.length - 1]), 'dia') + ').';
+        return {texto: tx, fala: 'O ' + alvo + ' é lavado em média a cada ' + fmtMedia(med) + ' dias.', html: cartoes([{rot: 'dias entre lavagens', val: fmtMedia(med)}, {rot: 'lavagens no ano', val: String(l.length), cor: CORES.cz}])};
+      }
+      var per = periodo(t, 30), dias = diasPeriodo(per);
+      var sel = lav.filter(function (x) { var ms = new Date(x.data + 'T12:00:00').getTime(); return ms >= per.ini && ms <= per.fim; });
+      var porDia = {}; sel.forEach(function (x) { var k = x.data.slice(8, 10) + '/' + x.data.slice(5, 7); porDia[k] = (porDia[k] || 0) + 1; });
+      var m = sel.length / dias;
+      var tx2 = 'Média de ' + fmtMedia(m) + ' lavagens por dia ' + per.rot + ' (' + plural(sel.length, 'lavagem', 'lavagens') + ' em ' + plural(dias, 'dia') + '). Por mês: ' + fmtMedia(m * 30) + '.';
+      return {texto: tx2, fala: 'Média de ' + fmtMedia(m) + ' lavagens por dia ' + per.rot + '.',
+        html: cartoes([{rot: 'por dia', val: fmtMedia(m)}, {rot: 'por mês', val: fmtMedia(m * 30), cor: CORES.vd}]) + barras('Lavagens por dia', Object.keys(porDia).sort(function (x, y) { var a = x.split('/'), b = y.split('/'); return (a[1] + a[0]) < (b[1] + b[0]) ? -1 : 1; }).slice(-14).map(function (k) { return {nome: k, n: porDia[k]}; }))};
+    }).catch(function () { return semDados('da Lavagem'); });
+  }
+  // serviços concluídos por dia, por mecânico
+  function rMediaMec(t, nome) {
+    var per = periodo(t, 30), dias = diasPeriodo(per);
+    return carregarOS().then(function (lista) {
+      var por = {}, diasTrab = {};
+      (lista || []).forEach(function (o) { (o.servicos || []).forEach(function (s) {
+        if (s.status !== 'concl') return; var fe = quandoConcl({o: o, s: s}); if (!fe || fe < per.ini || fe > per.fim) return;
+        String(s.mecanico || '').split(/\s*[,/]\s*/).forEach(function (m) { m = m.trim(); if (m.length < 3) return; if (nome && n(m) !== n(nome)) return;
+          por[m] = (por[m] || 0) + 1; (diasTrab[m] = diasTrab[m] || {})[new Date(fe).toDateString()] = 1; });
+      }); });
+      var l = Object.keys(por).map(function (m) { var dt = Object.keys(diasTrab[m]).length; return {nome: m, total: por[m], dt: dt, n: por[m] / Math.max(1, dt), v: fmtMedia(por[m] / Math.max(1, dt))}; }).sort(function (a, b) { return b.n - a.n; });
+      if (!l.length) { var t0 = 'Não achei serviços concluídos ' + (nome ? 'pelo ' + nome + ' ' : 'com mecânico ') + per.rot + '.'; return {texto: t0, fala: t0}; }
+      if (nome) { var x = l[0], tx = 'O ' + x.nome + ' concluiu em média ' + fmtMedia(x.n) + ' serviços por dia trabalhado ' + per.rot + ' (' + plural(x.total, 'serviço') + ' em ' + plural(x.dt, 'dia') + ' com serviço lançado).'; return {texto: tx, fala: tx}; }
+      var tx2 = 'Média de serviços concluídos por dia trabalhado ' + per.rot + ': ' + listaTxt(l.slice(0, 5).map(function (x) { return x.nome + ' ' + fmtMedia(x.n); })) + '.';
+      return {texto: tx2, fala: tx2, html: barras('Serviços por dia trabalhado', l.slice(0, 10).map(function (x) { return {nome: x.nome, n: x.n, v: x.v}; }), CORES.vd)};
+    }).catch(function () { return semDados('da Manutenção'); });
+  }
+  var MEDIAS_TXT = 'km rodado por dia de um equipamento ("média de km do VP-184 no mês"), serviços de manutenção por dia ("média de manutenções por dia", "média de serviços de pneu por semana"), tempo médio de manutenção ("tempo médio para concluir freio"), lavagens ("média de lavagens por dia", "de quanto em quanto tempo o VP-184 é lavado") e serviços por mecânico ("média do Pastor")';
+  function rMedia(q, t, cods) {
+    var c = cods[0] || '';
+    if (/diesel|combust|consumo|km ?\/ ?l|abastec|litro/.test(t)) {
+      var t1 = 'Ainda não consigo calcular consumo de diesel: o módulo Abastecimento só grava, não tem leitura do histórico para o assistente. Hoje calculo médias de ' + MEDIAS_TXT + '.';
+      return Promise.resolve({texto: t1, fala: 'Ainda não consigo calcular consumo de diesel, porque o histórico do abastecimento não está disponível para mim.'});
+    }
+    if (/\bkm\b|quilometr|rodad|rodou|rodagem|rodando|\broda\b/.test(t)) {
+      if (!c) { pendente = {tipo: 'media', q: q}; return Promise.resolve({texto: 'De qual equipamento? Ex.: "VP-184".', fala: 'De qual equipamento?'}); }
+      return rKm(c, t);
+    }
+    if (/lavag|lavad|lavar|lava\b/.test(t)) return rMediaLav(t, c);
+    if (/tempo|demora|quantos dias (fica|leva|demora)|parad|para (concluir|liberar|resolver)|reparo/.test(t)) return rTempoManut(t, c);
+    if (/mecanic/.test(t)) return rMediaMec(t, '');
+    if (/manutenc|servic|\bo\.?s\b|ordens?|pedidos?|defeito|conserto|oficina|pneu|freio|eletric|suspens|lampad|farol|lanterna|mola|itens? critic/.test(t) || c) return rMediaManut(t, c);
+    return carregarOS().then(function (lista) {
+      var nomes = {}; (lista || []).forEach(function (o) { (o.servicos || []).forEach(function (s) { String(s.mecanico || '').split(/\s*[,/]\s*/).forEach(function (m) { m = m.trim(); if (m.length >= 3) nomes[n(m)] = m; }); }); });
+      var achou = Object.keys(nomes).filter(function (k) { return new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '') + '\\b').test(t); })[0];
+      if (achou) return rMediaMec(t, nomes[achou]);
+      var t2 = 'Não sei de qual dado você quer a média. Consigo calcular: ' + MEDIAS_TXT + '.';
+      return {texto: t2, fala: 'Não sei de qual dado você quer a média. Veja na tela o que eu consigo calcular.'};
+    });
+  }
+
   var MODULOS = [
     [/check ?list|checklist/, 'check_list_motoristas.html', 'Check List'], [/\blvt\b/, 'checklist_lvt.html', 'LVT'], [/seguranca mensal/, 'checklist_seguranca_mensal.html', 'Seg. mensal'],
     [/preventiva|troca de oleo/, 'manutencao_preventivas.html', 'Preventivas'], [/manutenc|oficina/, 'manutencao.html', 'Manutenção'], [/pneu/, 'pneus.html', 'Pneus'], [/estoque/, 'estoque.html', 'Estoque'],
@@ -566,6 +794,10 @@
         else if (pendente.falta === 'confirmar') { if (/^(sim|pode|isso|abre|confirmo|ok)\b/.test(t)) { pp.confirmado = true; return fluxoAbrirOS(q, pp); } pendente = null; return Promise.resolve({texto: 'Ok, não abri nada.', fala: 'Ok, não abri nada.'}); }
         pendente = null;
       }
+      if (pendente && pendente.tipo === 'media') {
+        var pm = pendente; pendente = null;
+        var cm = codigos(q); if (cm.length) return rMedia(pm.q, n(pm.q), cm);
+      }
       if (/^desfaz/.test(t) && ultimoAberto) { var id = ultimoAberto; ultimoAberto = null; return desfazerOS(id); }
 
       // ABRIR O.S.
@@ -584,8 +816,12 @@
       if (/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/.test(t) && t.length < 25) return Promise.resolve({texto: 'Olá! Pergunte, por exemplo: "como está a manutenção hoje?", "o que está atrasado?", "como está o VP-183?" ou peça "abra uma O.S. no VP-183 com regulagem de freios".', fala: 'Olá! Em que posso ajudar?'});
       if (/\b(ajuda|o que voce (sabe|faz)|o que posso perguntar|comandos)\b/.test(t)) return Promise.resolve(ajuda());
 
+      // "esse carro", "dele"… = último equipamento citado na conversa
       var cods = codigos(q);
-      if (cods.length) return rEquipamento(cods[0], q);
+      if (!cods.length && ultimoEq && /\b(ess[ea]|est[ea]|dess[ea]|dest[ea]|ness[ea]|nest[ea]|mesm[oa]) (carro|caminhao|cavalo|veiculo|equipamento|carreta|vp|truck)\b|\b(dele|dela|nele|nela)\b|\b(o|a) mesm[oa]\b/.test(t)) cods = [ultimoEq];
+      // MÉDIAS (antes da ficha do equipamento: "média de km do VP-184")
+      if (/\bmedi[ao]s?\b|em media|\bpor (dia|semana|mes)\b|quantos? (km|quilometros)|\brodou\b|\brodad[ao]s?\b|de quanto em quanto|a cada quantos dias|com que frequencia/.test(t)) return rMedia(q, t, cods);
+      if (cods.length) { ultimoEq = real(cods[0]); return rEquipamento(cods[0], q); }
 
       if (/atrasad|vencid.{0,10}(os|manutenc)|passou do prazo/.test(t) && !/preventiva|lavag|document/.test(t)) return rManutencao(q, 'atrasadas');
       if (/previs|quando (fica|vai ficar|libera|sai)|libera(r|cao)|pronto/.test(t)) return rManutencao(q, 'previsoes');
@@ -626,9 +862,9 @@
   }
   var ultimoAberto = null;
   function ajuda(prefixo) {
-    var t = (prefixo ? prefixo + ' ' : '') + 'Eu respondo com os dados do DataLink. Exemplos: "como está a manutenção hoje?", "o que está atrasado?", "previsões de liberação", "quais os itens que mais aparecem?", "como está o VP-183?", "quando foi trocado o pneu do VP-183?", "o que o Pastor fez hoje?", "serviços concluídos na semana", "preventivas vencidas", "lavagens do mês", "quem não fez checklist?", "documentos vencendo", "como está a frota?". E também abro O.S.: "abra uma O.S. no VP-183 com regulagem de freios e vistoria de pneus".';
+    var t = (prefixo ? prefixo + ' ' : '') + 'Eu respondo com os dados do DataLink. Exemplos: "como está a manutenção hoje?", "o que está atrasado?", "previsões de liberação", "quais os itens que mais aparecem?", "como está o VP-183?", "quando foi trocado o pneu do VP-183?", "o que o Pastor fez hoje?", "serviços concluídos na semana", "preventivas vencidas", "lavagens do mês", "quem não fez checklist?", "documentos vencendo", "como está a frota?". Calculo médias: "média de km por dia do VP-183", "tempo médio de manutenção", "média de lavagens por dia". E também abro O.S.: "abra uma O.S. no VP-183 com regulagem de freios e vistoria de pneus".';
     return {texto: t, fala: prefixo ? prefixo + ' Veja na tela alguns exemplos do que posso responder.' : 'Veja na tela alguns exemplos do que posso responder.'};
   }
 
-  global.TWMAgenteLocal = {responder: responder, desfazer: desfazerOS, _separarServicos: separarServicos, _entenderAbrirOS: entenderAbrirOS, versao: 1};
+  global.TWMAgenteLocal = {responder: responder, desfazer: desfazerOS, _separarServicos: separarServicos, _entenderAbrirOS: entenderAbrirOS, _serieKm: serieKm, _dataQualquer: dataQualquer, versao: 2};
 })(window);
