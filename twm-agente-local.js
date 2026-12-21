@@ -965,8 +965,8 @@
   }
   // operação: quantos em viagem, carregados, programados, na base…
   function rOperacao(t) {
-    return Promise.all([carregarProg(), carregarOS().catch(function () { return []; })]).then(function (r) {
-      var l = r[0].lista;
+    return Promise.all([carregarProg(), carregarOS().catch(function () { return []; }), carregarPlacas()]).then(function (r) {
+      var l = r[0].lista.map(function (i) { var c = /^(VPL|VP|VA|RBL|RB|RA)-?\d/i.test(i.cavalo) ? i.cavalo : placaParaFrota(i.cavalo); return Object.assign({}, i, {cavalo: c}); });
       if (!l.length) return semDados('da programação da logística');
       var cont = {}; l.forEach(function (i) { cont[i.situacao] = (cont[i.situacao] || 0) + 1; });
       var naOficina = {}; equipamentosEmManut(r[1] || []).forEach(function (e) { if (/^V/.test(e.nome)) naOficina[cod() ? cod().chave(e.nome) : e.nome] = e.nome; });
@@ -1006,17 +1006,20 @@
       var normM = function (s) { return sa(s).toUpperCase().replace(/\s+/g, ' ').trim(); };
       if (cods.length) { var alvo = real(cods[0]); ultimoEq = alvo; l = l.filter(function (r) { return igualEq(r.frota, alvo); }); }
       if (!l.length) { var t0 = 'Não achei lançamentos de diesel' + (cods.length ? ' do ' + real(cods[0]) : '') + ' no período.'; return {texto: t0, fala: t0}; }
-      var km = 0, lt = 0, ltMeta = 0, por = {};
+      var km = 0, lt = 0, ltMeta = 0, por = {}, metaRuim = {};
+      var metaDe = function (modelo) { if (global_) return mg; var m = +metas[normM(modelo)]; if (!m) return mg; if (m < 0.5 || m > 8) { metaRuim[normM(modelo)] = m; return mg; } return m; };
       var grupo = /motorista|quem/.test(t) ? 'motorista' : /caminh|veicul|frota|cavalo|carro/.test(t) ? 'frota' : /modelo/.test(t) ? 'modelo' : '';
       l.forEach(function (r) {
-        var meta = global_ ? mg : (+metas[normM(r.modelo)] || mg), lm = r.km / meta;
+        var meta = metaDe(r.modelo), lm = r.km / meta;
         km += r.km; lt += r.litros; ltMeta += lm;
         if (grupo) { var k = r[grupo] || '(sem)'; var g = por[k] || (por[k] = {km: 0, lt: 0, lm: 0}); g.km += r.km; g.lt += r.litros; g.lm += lm; }
       });
       var eco = ltMeta - lt, pct = ltMeta ? eco / ltMeta * 100 : 0;
       var quando = l._comps && l._comps.length ? (l._comps.length === 1 ? 'em ' + nomeComp(l._comps[0]) : 'de ' + nomeComp(l._comps[l._comps.length - 1]) + ' a ' + nomeComp(l._comps[0])) : '';
-      var tx = (eco >= 0 ? 'Dentro da meta' : 'Acima da meta') + ' de diesel ' + quando + (cods.length ? ' no ' + real(cods[0]) : '') + ': ' + (eco >= 0 ? 'economizou ' : 'gastou a mais ') + fmt(Math.abs(eco)) + ' litros (' + fmt(Math.abs(pct), 1) + '% ' + (eco >= 0 ? 'abaixo' : 'acima') + ' da meta). '
+      var tx = (eco >= 0 ? 'Dentro da meta' : 'Acima da meta') + ' de diesel do Ranking ' + quando + (cods.length ? ' no ' + real(cods[0]) : '') + ': ' + (eco >= 0 ? 'economizou ' : 'gastou a mais ') + fmt(Math.abs(eco)) + ' litros (' + fmt(Math.abs(pct), 1) + '% ' + (eco >= 0 ? 'abaixo' : 'acima') + ' da meta). '
         + 'Consumo ' + fmt(km / lt, 2) + ' km/l; a meta, pela mistura de modelos, daria ' + fmt(km / ltMeta, 2) + ' km/l.';
+      var mr = Object.keys(metaRuim);
+      if (mr.length) tx += ' ⚠️ Atenção: no Ranking, a meta do modelo ' + listaTxt(mr.map(function (k) { return k + ' está ' + String(metaRuim[k]).replace('.', ',') + ' km/l'; }), 3) + ' — parece erro de digitação (talvez ' + mr.map(function (k) { var v = metaRuim[k]; return String(v > 8 ? v / 100 : v).replace('.', ','); }).join(', ') + '). Usei a meta geral (' + String(mg).replace('.', ',') + ') para esse modelo; vale corrigir na Configuração do Ranking, porque lá ela também afeta os motoristas.';
       var html = cartoes([{rot: eco >= 0 ? 'litros economizados' : 'litros a mais', val: fmt(Math.abs(eco)), cor: eco >= 0 ? CORES.vd : CORES.vm}, {rot: 'km/l real', val: fmt(km / lt, 2)}, {rot: 'km/l da meta', val: fmt(km / ltMeta, 2), cor: CORES.cz}]);
       if (grupo) {
         var gs = Object.keys(por).filter(function (k) { return por[k].km >= (+cfg.kmMin || 2000) || grupo !== 'motorista'; }).map(function (k) { var g = por[k]; return {nome: k, n: g.lm - g.lt, v: (g.lm - g.lt >= 0 ? '+' : '−') + fmt(Math.abs(g.lm - g.lt)) + ' L'}; });
