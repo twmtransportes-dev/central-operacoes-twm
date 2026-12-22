@@ -904,8 +904,16 @@ function initApp(){
   carregarFrota();
   // Aviso de aparelho novo (não atrapalha nada se falhar)
   setTimeout(verificarAlertaAparelho, 1500);
+  // Voltou para cá porque as permissões mudaram: avisa uma vez
+  try{ var mperm=localStorage.getItem('twm_logout_msg'); if(mperm){ localStorage.removeItem('twm_logout_msg'); setTimeout(function(){ alertaInicio(mperm); }, 300); } }catch(e){}
   // Alertas do Supabase para o administrador master (não atrapalha nada se falhar)
   setTimeout(verificarAlertasSupabase, 2200);
+}
+
+function alertaInicio(msg){
+  var box=document.createElement('div');
+  box.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99998;max-width:92vw;background:#1D4ED8;color:#fff;padding:12px 16px;border-radius:12px;font-weight:700;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.35)';
+  box.textContent='ℹ '+msg; document.body.appendChild(box); setTimeout(function(){ try{ box.remove(); }catch(e){} }, 6000);
 }
 
 // ── ALERTAS DO SUPABASE (monitor) ─────────────────────────────
@@ -1255,7 +1263,11 @@ document.getElementById('login-email').addEventListener('keydown',function(e){
     initApp();
   } else {
     document.getElementById('screen-login').classList.add('login-visible');
-    
+    // saiu sozinho (bloqueado pelo administrador, sessão encerrada ou permissões alteradas): explica o motivo
+    try{
+      var mlog = localStorage.getItem('twm_logout_msg');
+      if(mlog){ localStorage.removeItem('twm_logout_msg'); var el=document.getElementById('login-err'); if(el) el.textContent=mlog; }
+    }catch(e){}
   }
 })();
 </script>
