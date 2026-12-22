@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111827">
+<title>TWM — Supabase</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+(function(){var p='auto';try{p=localStorage.getItem('twm_tema')||'auto';}catch(e){}var h=new Date().getHours();var claro=p==='claro'||(p!=='escuro'&&h>=6&&h<18);if(claro)document.documentElement.classList.add('light');})();
+</script>
+<style>
+:root{--bg:#0A0A0F;--bg2:#0F0F18;--bg3:#13131E;--brd:rgba(255,255,255,.06);--brd2:rgba(255,255,255,.13);--tx:#F0EEF8;--mu:#7A7890;--blue2:#60A5FA;--green:#10B981;--red:#EF4444;--amber:#F59E0B;--sb:#3ECF8E}
+.light{--bg:#F4F3FF;--bg2:#fff;--bg3:#fafafa;--brd:rgba(0,0,0,.07);--brd2:rgba(0,0,0,.13);--tx:#1A1A2E;--mu:#6B6880;--blue2:#1D4ED8;--sb:#15A46E}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.hd{background:#111827;padding:0 14px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.hd-title{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-back{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.8);text-decoration:none;white-space:nowrap}
+.content{padding:14px;max-width:820px;margin:0 auto}
+.box{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0}
+.box h3{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.box h3 small{margin-left:auto;font-family:'Barlow',sans-serif;font-size:11px;font-weight:600;color:var(--mu);text-transform:none;letter-spacing:0}
+.box p{font-size:13px;color:var(--mu);line-height:1.45}
+.st{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.st-dot{width:16px;height:16px;border-radius:50%;flex:0 0 16px;background:var(--mu)}
+.st-dot.g{background:var(--green);box-shadow:0 0 0 6px rgba(16,185,129,.18)}.st-dot.a{background:var(--amber);box-shadow:0 0 0 6px rgba(245,158,11,.18)}.st-dot.r{background:var(--red);box-shadow:0 0 0 6px rgba(239,68,68,.2)}
+.st-txt{flex:1;min-width:150px}.st-txt b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:24px;font-weight:900;line-height:1.1}.st-txt span{font-size:12px;color:var(--mu)}
+.btn{display:inline-block;padding:10px 14px;border:none;border-radius:11px;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;background:var(--blue2);color:#fff;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.55}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:12px;min-width:0}
+.kpi b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:900;line-height:1.05;overflow-wrap:anywhere}
+.kpi span{display:block;font-size:10.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-top:3px}
+.grid.in .kpi{background:var(--bg);border-color:var(--brd)}
+.barra{height:10px;border-radius:6px;background:rgba(122,120,144,.2);overflow:hidden;margin:8px 0 4px}
+.barra i{display:block;height:100%;border-radius:6px;background:var(--sb);transition:width .4s}
+.barra i.a{background:var(--amber)}.barra i.r{background:var(--red)}
+.linha{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-top:2px;flex-wrap:wrap}
+.linha span{color:var(--mu)}
+.al{border-left:4px solid var(--amber);background:rgba(245,158,11,.08);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.al.c{border-left-color:var(--red);background:rgba(239,68,68,.09)}
+.al b{display:block;font-size:14px}.al p{color:var(--tx);opacity:.85;font-size:13px;margin-top:2px}.al small{display:block;color:var(--mu);font-size:11px;margin-top:4px}
+.ok-msg{color:var(--green);font-weight:700;font-size:14px}
+.tab{width:100%;border-collapse:collapse;font-size:13px}
+.tab td,.tab th{padding:7px 4px;border-bottom:1px solid var(--brd);text-align:right}
+.tab th{font-size:10.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px}
+.tab td:first-child,.tab th:first-child{text-align:left;overflow-wrap:anywhere}
+.graf{display:flex;align-items:flex-end;gap:3px;height:110px;margin-top:8px;padding-top:6px;border-bottom:1px solid var(--brd2)}
+.graf div{flex:1;min-width:0;background:var(--sb);border-radius:3px 3px 0 0;position:relative;min-height:2px;opacity:.85}
+.graf div.hj{opacity:1;background:var(--blue2)}
+.graf-leg{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mu);margin-top:4px}
+.hist{font-size:12px;border-bottom:1px solid var(--brd);padding:7px 2px;color:var(--mu)}
+.hist b{color:var(--tx);font-weight:600}
+details summary{cursor:pointer;font-size:13px;color:var(--blue2);font-weight:700;margin-top:4px}
+.passos{font-size:13px;line-height:1.55;padding-left:18px}.passos li{margin-bottom:6px}
+.passos code{font-size:12px;background:rgba(122,120,144,.15);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.info{font-size:12.5px;color:var(--mu);background:rgba(96,165,250,.08);border:1px solid rgba(96,165,250,.25);border-radius:10px;padding:9px 11px;margin-top:8px;line-height:1.45}
+.vazio{text-align:center;color:var(--mu);padding:26px 10px;font-size:14px}
+@media(max-width:560px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid .kpi:last-child:nth-child(odd){grid-column:1/-1}}
+</style>
+<link rel="stylesheet" href="twm-visual.css">
+<script src="twm-visual.js"></script>
+<script src="twm-config.js"></script>
+</head>
+<body>
+<div class="hd"><a class="hd-back" href="index.html">‹ Início</a><div class="hd-title">🗄 Supabase</div><div style="width:50px"></div></div>
+<div class="content" id="app"><div class="vazio">Carregando…</div></div>
+
+<script>
+// Monitor do Supabase — só leitura, só administrador master (o servidor também confere).
+// Os números vêm do script "Monitor Supabase", que verifica sozinho a cada 15 minutos.
+var CACHE_KEY = 'twm_sbm_cache';
+var S = {dados: null, carregando: false, erro: '', verificando: false};
+
+function URL_MON(){ try { return (window.TWM_SUPABASE_MONITOR_URL || '').trim(); } catch(e){ return ''; } }
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function $(id){ return document.getElementById(id); }
+function user(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
+function ehMaster(){ try{ return !!(JSON.parse(localStorage.getItem('twm_permissoes')||'{}')||{}).admin_master; }catch(e){ return false; } }
+function n1(x){ return (Math.round((+x||0)*10)/10).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}); }
+function mb(b){ return (+b||0)/1048576; }
+function tamanho(b){ var m=mb(b); return m>=1024 ? n1(m/1024)+' GB' : (m>=1 ? n1(m)+' MB' : Math.round((+b||0)/1024)+' KB'); }
+function gb(x){ x=+x||0; return x<1 ? Math.round(x*1024)+' MB' : n1(x)+' GB'; }
+function quando(ms){
+  if(!ms) return '—';
+  var d=Math.round((Date.now()-ms)/60000);
+  if(d<1) return 'agora há pouco'; if(d<60) return 'há '+d+' min';
+  var dt=new Date(ms); return dt.toLocaleDateString('pt-BR')+' '+String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
+}
+function corPct(p, cfg){ var a=(cfg&&cfg.aviso)||70, c=(cfg&&cfg.critico)||90; return p>=c?'r':(p>=a?'a':''); }
+
+function lerCache(){ try{ var c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null'); return (c && c.estado) ? c : null; }catch(e){ return null; } }
+function gravarCache(d){ try{ localStorage.setItem(CACHE_KEY, JSON.stringify(d)); }catch(e){} }
+
+async function api(acao){
+  var u=user(), q=new URLSearchParams({action:acao, email:u.email||'', token:u.sessionToken||'', _:Date.now()});
+  var ctrl = (typeof AbortController!=='undefined') ? new AbortController() : null;
+  var t = ctrl ? setTimeout(function(){ ctrl.abort(); }, acao==='sbm_verificar' ? 60000 : 25000) : null;
+  try{
+    var r = await fetch(URL_MON()+'?'+q.toString(), ctrl?{signal:ctrl.signal}:{});
+    var j = await r.json();
+    if(!j || typeof j!=='object') return {ok:false, msg:'Resposta inesperada do monitor.'};
+    return j;
+  }catch(e){ return {ok:false, msg:'Sem conexão com o monitor. Mostrando a última leitura salva.'}; }
+  finally{ if(t) clearTimeout(t); }
+}
+
+async function carregar(verificar){
+  if(!URL_MON()){ desenhar(); return; }
+  if(verificar){ S.verificando=true; desenhar(); }
+  var j = await api(verificar ? 'sbm_verificar' : 'sbm_resumo');
+  S.verificando=false;
+  if(j && j.ok && j.estado){ S.dados=j; S.erro=''; gravarCache(j); }
+  else if(j && (j.codigo==='SESSAO_INVALIDA' || j.codigo==='SEM_PERMISSAO')){ S.erro=j.msg; S.bloqueado=true; }
+  else S.erro = (j && j.msg) || 'Não foi possível ler o monitor.';
+  desenhar();
+}
+
+function caixaSetup(){
+  return '<div class="box"><h3>⚙ Falta ligar o monitor</h3>'
+    +'<p>O módulo já está no app. Para começar a medir, falta instalar o script "Monitor Supabase" e colar a URL dele em <code>twm-config.js</code> (o Claude faz essa parte quando você mandar a URL).</p>'
+    +'<ol class="passos" style="margin-top:10px">'
+    +'<li>No Supabase → SQL Editor: rodar o arquivo <code>0004_monitor_status.sql</code>.</li>'
+    +'<li>Criar um projeto novo no Apps Script chamado <b>Monitor Supabase</b> e colar o arquivo <code>MONITOR_SUPABASE_Codigo.gs</code>.</li>'
+    +'<li>Propriedades do script: <code>SB_URL</code>, <code>SB_SECRET</code>, <code>SB_REF</code>, e (para o tráfego) <code>SB_GESTAO_TOKEN</code> e <code>SB_ORG</code>. Opcional: <code>ALERTA_EMAIL</code>.</li>'
+    +'<li>Executar <code>sbm_instalar</code> e autorizar.</li>'
+    +'<li>Implantar como App da Web (executar como você, acesso: qualquer pessoa) e mandar a URL /exec.</li></ol></div>';
+}
+
+function desenhar(){
+  var app=$('app');
+  if(S.bloqueado){ app.innerHTML='<div class="box"><h3>🔒 Acesso restrito</h3><p>'+esc(S.erro)+'</p><p style="margin-top:10px"><a class="btn" href="index.html">Voltar</a></p></div>'; return; }
+  if(!URL_MON()){ app.innerHTML=caixaSetup(); return; }
+  var d=S.dados;
+  if(!d){ app.innerHTML = S.erro ? '<div class="box"><h3>⚠ Sem dados</h3><p>'+esc(S.erro)+'</p><p style="margin-top:10px"><button class="btn" onclick="carregar(false)">Tentar de novo</button></p></div>' : '<div class="vazio">Carregando…</div>'; return; }
+  var e=d.estado||{}, cfg=d.config||{}, lim=cfg.limites||{banco_mb:500,arquivos_mb:1024,trafego_gb:5,mau:50000,aviso:70,critico:90};
+  var s=e.status||{}, h='';
+  if(S.erro) h+='<div class="info" style="margin:0 0 12px">'+esc(S.erro)+'</div>';
+
+  // ── situação ──
+  var dot='g', tit='No ar', sub='';
+  if(!e.verificado_em){ dot=''; tit='Ainda sem verificação'; }
+  else if(!s.ok){ dot='r'; tit = s.tipo==='bloqueado' ? 'Bloqueado por cota' : s.tipo==='chave' ? 'Chave recusada' : s.tipo==='config' ? 'Monitor sem configuração' : 'Fora do ar'; sub=s.erro||''; }
+  else if(s.somente_leitura){ dot='r'; tit='Somente leitura'; sub='O banco não aceita gravações agora.'; }
+  else if(s.ms>4000){ dot='a'; tit='Lento'; }
+  h+='<div class="box"><div class="st"><div class="st-dot '+dot+'"></div><div class="st-txt"><b>'+esc(tit)+'</b><span>'
+    +(s.ms?'Respondeu em '+(s.ms/1000).toFixed(1).replace('.',',')+' s · ':'')+'Verificado '+esc(quando(e.verificado_em))+'</span>'
+    +(sub?'<span style="display:block;color:var(--red);margin-top:3px">'+esc(sub)+'</span>':'')+'</div>'
+    +'<button class="btn" id="b-ver" '+(S.verificando?'disabled':'')+' onclick="carregar(true)">'+(S.verificando?'Verificando…':'↻ Verificar agora')+'</button></div>'
+    +'<p style="margin-top:10px;font-size:12px">O monitor verifica sozinho a cada 15 minutos. Alertas vão para <b>'+esc(cfg.email||'o seu e-mail')+'</b> e aparecem na tela inicial do app.</p></div>';
+
+  // ── alertas ──
+  var al=e.alertas||[];
+  h+='<div class="box"><h3>🔔 Alertas <small>'+(al.length?al.length+' ativo'+(al.length>1?'s':''):'nenhum ativo')+'</small></h3>';
+  if(!al.length) h+='<div class="ok-msg">✓ Tudo certo, nenhum alerta agora.</div>';
+  al.forEach(function(a){ h+='<div class="al'+(a.nivel==='critico'?' c':'')+'"><b>'+(a.nivel==='critico'?'🔴 ':'🟠 ')+esc(a.titulo)+'</b><p>'+esc(a.texto)+'</p><small>Desde '+esc(quando(a.desde))+'</small></div>'; });
+  var hi=e.historico||[];
+  if(hi.length){
+    h+='<details><summary>Resolvidos ('+hi.length+')</summary>';
+    hi.forEach(function(a){ h+='<div class="hist">✅ <b>'+esc(a.titulo)+'</b> — de '+esc(quando(a.desde))+' até '+esc(quando(a.ate))+'</div>'; });
+    h+='</details>';
+  }
+  h+='</div>';
+
+  // ── armazenamento ──
+  var bn=e.banco;
+  h+='<div class="box"><h3>💾 Dados gravados <small>'+(bn?'medido '+esc(quando(bn.em)):'')+'</small></h3>';
+  if(!bn){ h+='<p>'+(s.aviso?esc(s.aviso):'Ainda sem medição do tamanho do banco.')+'</p>'; }
+  else{
+    var pb=mb(bn.bytes)/lim.banco_mb*100, pa=mb(bn.arquivos_bytes)/lim.arquivos_mb*100;
+    h+='<div class="linha"><b>Banco de dados</b><span>'+tamanho(bn.bytes)+' de '+lim.banco_mb+' MB · '+n1(pb)+'%</span></div>'
+      +'<div class="barra"><i class="'+corPct(pb,lim)+'" style="width:'+Math.min(100,Math.max(1,pb))+'%"></i></div>'
+      +'<div class="linha" style="margin-top:10px"><b>Arquivos (fotos)</b><span>'+tamanho(bn.arquivos_bytes)+' de '+(lim.arquivos_mb>=1024?n1(lim.arquivos_mb/1024)+' GB':lim.arquivos_mb+' MB')+' · '+n1(pa)+'%</span></div>'
+      +'<div class="barra"><i class="'+corPct(pa,lim)+'" style="width:'+Math.min(100,Math.max(1,pa))+'%"></i></div>';
+    var tb=bn.tabelas||[];
+    if(tb.length){
+      var tot=tb.reduce(function(a,t){ return a+(+t.linhas||0); },0);
+      h+='<table class="tab" style="margin-top:12px"><tr><th>Tabela</th><th>Registros</th><th>Tamanho</th></tr>'
+        +tb.map(function(t){ return '<tr><td>'+esc(t.nome)+'</td><td>'+(+t.linhas||0).toLocaleString('pt-BR')+'</td><td>'+tamanho(t.bytes)+'</td></tr>'; }).join('')
+        +'<tr><td><b>Total</b></td><td><b>'+tot.toLocaleString('pt-BR')+'</b></td><td></td></tr></table>';
+    }
+  }
+  h+='</div>';
+
+  // ── tráfego ──
+  var tr=e.trafego;
+  h+='<div class="box"><h3>📡 Tráfego (dados que saem do Supabase) <small>'+(tr?'atualizado '+esc(quando(tr.atualizado_em)):'')+'</small></h3>';
+  if(tr){
+    var pt=(+tr.ciclo_gb||0)/lim.trafego_gb*100;
+    h+='<div class="grid in">'
+      +'<div class="kpi"><b>'+gb(tr.hoje_gb)+'</b><span>Hoje</span></div>'
+      +'<div class="kpi"><b>'+gb(tr.semana_gb)+'</b><span>Últimos 7 dias</span></div>'
+      +'<div class="kpi"><b>'+gb(tr.ciclo_gb)+'</b><span>No mês (ciclo)</span></div></div>'
+      +'<div class="linha"><b>Limite do mês</b><span>'+gb(tr.ciclo_gb)+' de '+lim.trafego_gb+' GB · '+n1(pt)+'%</span></div>'
+      +'<div class="barra"><i class="'+corPct(pt,lim)+'" style="width:'+Math.min(100,Math.max(1,pt))+'%"></i></div>'
+      +'<div class="linha"><span>No ritmo atual o mês fecha com</span><b style="color:'+((+tr.projecao_gb||0)>lim.trafego_gb?'var(--red)':'inherit')+'">'+gb(tr.projecao_gb)+'</b></div>';
+    var dias=(tr.dias||[]).slice(-30);
+    if(dias.length){
+      var mx=Math.max.apply(null, dias.map(function(x){ return +x[1]||0; }))||1, hj=new Date(); hj.setHours(0,0,0,0);
+      h+='<div class="graf" title="Tráfego por dia">'+dias.map(function(x){ var v=+x[1]||0; return '<div'+(x[0]>=hj.getTime()-3*3600000?' class="hj"':'')+' style="height:'+Math.max(2,v/mx*100)+'%" title="'+new Date(x[0]).toLocaleDateString('pt-BR')+': '+gb(v)+'"></div>'; }).join('')+'</div>'
+        +'<div class="graf-leg"><span>'+new Date(dias[0][0]).toLocaleDateString('pt-BR').slice(0,5)+'</span><span>tráfego por dia (o dia do Supabase vira às 21h)</span><span>hoje</span></div>';
+    }
+    if(tr.mau!==undefined) h+='<div class="linha" style="margin-top:12px"><span>Usuários ativos no mês</span><b>'+(+tr.mau||0).toLocaleString('pt-BR')+' de '+(+lim.mau||50000).toLocaleString('pt-BR')+'</b></div>';
+  }
+  if(e.trafego_erro) h+='<div class="info">'+esc(e.trafego_erro)+'</div>';
+  if(!tr && !e.trafego_erro) h+='<p>Ainda sem medição de tráfego.</p>';
+  h+='</div>';
+
+  h+='<div class="box"><h3>ℹ Plano</h3><p>Limites do plano grátis: banco '+lim.banco_mb+' MB · arquivos 1 GB · tráfego '+lim.trafego_gb+' GB por mês · '+(+lim.mau||50000).toLocaleString('pt-BR')+' usuários ativos. Alerta laranja em '+lim.aviso+'% e vermelho em '+lim.critico+'%. Se o Supabase falhar, o app continua gravando na planilha.</p></div>';
+  app.innerHTML=h;
+}
+
+(function(){
+  var u=user();
+  if(!u.email || !u.sessionToken){ S.bloqueado=true; S.erro='Sessão não encontrada. Entre no app e abra este módulo de novo.'; desenhar(); return; }
+  if(!ehMaster()){ S.bloqueado=true; S.erro='Este módulo é só do administrador master.'; desenhar(); return; }
+  var c=lerCache(); if(c) S.dados=c;
+  desenhar();
+  carregar(false);
+  setInterval(function(){ if(!document.hidden && !S.verificando) carregar(false); }, 5*60000);
+})();
+</script>
+</body>
+</html>

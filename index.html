@@ -578,6 +578,9 @@
     </button>
   </div>
 
+  <!-- Alertas do monitor do Supabase (só administrador master; some sozinho quando resolve) -->
+  <div id="sbm-aviso" style="display:none;padding:12px 0 0"></div>
+
   <!-- Widget de status da frota -->
   <div style="padding:12px 0 0" onclick="window.location.href='status_logistico.html'" style="cursor:pointer">
     <div class="ios-widget" style="cursor:pointer">
@@ -689,6 +692,7 @@ const MODULOS = [
   {id:'mapa',             nome:'Mapa',            desc:'Rota e localização da frota',         href:'mapa.html',                  icon:'🗺️', bg:'#0A84FF', perm:'mapa'},
   {id:'mural',            nome:'Mural',           desc:'Fale com a logística',                href:'mural.html',                 icon:'💬', bg:'#7C3AED', perm:'*'},
   {id:'compras',          nome:'Compras',         desc:'Solicitações de compra',              href:'solicitacao_compras.html',   icon:'🛒', bg:'#AF52DE', perm:'solicitacao_compra', wide:true},
+  {id:'supabase',         nome:'Supabase',        desc:'Banco de dados: uso, tráfego e alertas', href:'supabase_monitor.html',  icon:'🗄', bg:'#3ECF8E', perm:'admin_master'},
   {id:'seguranca',       nome:'Segurança',       desc:'Usuários, senhas e credenciais',      href:'seguranca.html',             icon:'🔐', bg:'#8E8E93', perm:'admin_master'},
   {id:'relatorios',       nome:'Relatórios',      desc:'Análises e relatórios gerenciais',    href:'relatorios.html',            icon:'📊', bg:'#007AFF', perm:'relatorios'},
   {id:'gestao_frota',     nome:'Gestão de Frota',  desc:'Cadastro único, indicadores e ficha do veículo', href:'gestao_frota.html', icon:'⛟', bg:'#0F766E', perm:'gestao_frota'},
@@ -900,6 +904,48 @@ function initApp(){
   carregarFrota();
   // Aviso de aparelho novo (não atrapalha nada se falhar)
   setTimeout(verificarAlertaAparelho, 1500);
+  // Alertas do Supabase para o administrador master (não atrapalha nada se falhar)
+  setTimeout(verificarAlertasSupabase, 2200);
+}
+
+// ── ALERTAS DO SUPABASE (monitor) ─────────────────────────────
+// Lê os alertas ativos do script "Monitor Supabase" e mostra no topo da tela inicial, só para o master.
+// Sem URL configurada, sem internet ou com erro: não mostra nada e não atrapalha a tela.
+var _sbmTimer = null;
+async function verificarAlertasSupabase(){
+  var box = document.getElementById('sbm-aviso'); if(!box) return;
+  try{
+    var url = (typeof TWM_SUPABASE_MONITOR_URL==='string') ? TWM_SUPABASE_MONITOR_URL.trim() : '';
+    var u = getUser();
+    if(!url || !u || !u.email || !u.sessionToken || !getPerm().admin_master){ box.style.display='none'; return; }
+    if(!_sbmTimer) _sbmTimer = setInterval(function(){ if(!document.hidden) verificarAlertasSupabase(); }, 10*60000);
+    var ctrl = (typeof AbortController!=='undefined') ? new AbortController() : null;
+    var t = ctrl ? setTimeout(function(){ ctrl.abort(); }, 15000) : null;
+    var res = await fetch(url+'?action=sbm_alertas&email='+encodeURIComponent(u.email)+'&token='+encodeURIComponent(u.sessionToken)+'&_='+Date.now(), ctrl?{signal:ctrl.signal}:{});
+    if(t) clearTimeout(t);
+    var j = await res.json();
+    if(!j || !j.ok || !Array.isArray(j.alertas)){ return; }   // erro: mantém como estava
+    mostrarAlertasSupabase(j.alertas);
+  }catch(e){ /* sem internet ou monitor fora: segue sem aviso */ }
+}
+function mostrarAlertasSupabase(lista){
+  var box = document.getElementById('sbm-aviso'); if(!box) return;
+  lista = (lista||[]).filter(function(a){ return a && (a.nivel==='critico' || a.nivel==='aviso'); });
+  var chave = lista.map(function(a){ return a.id; }).sort().join('|');
+  var visto = ''; try{ visto = sessionStorage.getItem('twm_sbm_visto')||''; }catch(e){}
+  if(!lista.length || chave===visto){ box.style.display='none'; box.innerHTML=''; return; }
+  var critico = lista.some(function(a){ return a.nivel==='critico'; });
+  var cor = critico ? '#DC2626' : '#D97706';
+  var esc2 = function(x){ return String(x===null||x===undefined?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  box.innerHTML = '<div class="ios-widget" style="border-left:5px solid '+cor+';cursor:pointer" onclick="window.location.href=\'supabase_monitor.html\'">'
+    + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:15px;color:'+cor+'">'+(critico?'🔴':'🟠')+' Supabase: '+lista.length+' alerta'+(lista.length>1?'s':'')+'</b>'
+    + '<button type="button" id="sbm-ok" style="margin-left:auto;border:none;background:transparent;color:var(--ios-gray,#888);font-weight:700;font-size:12px;cursor:pointer;padding:4px 6px">ok, vi</button></div>'
+    + lista.slice(0,3).map(function(a){ return '<div style="font-size:13px;line-height:1.4;margin-top:3px"><b>'+esc2(a.titulo)+'</b> — '+esc2(a.texto)+'</div>'; }).join('')
+    + (lista.length>3 ? '<div style="font-size:12px;opacity:.7;margin-top:4px">+'+(lista.length-3)+' no módulo Supabase</div>' : '')
+    + '<div style="font-size:12px;color:var(--ios-blue,#0A84FF);font-weight:700;margin-top:6px">Abrir o monitor ›</div></div>';
+  box.style.display='block';
+  var ok = document.getElementById('sbm-ok');
+  if(ok) ok.onclick = function(ev){ ev.stopPropagation(); try{ sessionStorage.setItem('twm_sbm_visto', chave); }catch(e){} box.style.display='none'; };
 }
 
 // ── RENDER MÓDULOS ────────────────────────────────────────────

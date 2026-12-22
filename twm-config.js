@@ -2,3 +2,7 @@
    COLE AQUI a URL da implantação do script "TWM Painel Executivo" (termina em /exec).
    Ela é usada pelo Painel Executivo, pelo módulo Assistente IA e pelo botão do assistente. */
 var TWM_PAINEL_URL = 'https://script.google.com/macros/s/AKfycbwDD9IzGouMXNOdEXTTe_vpoe78ufuWjfyer_VvZQistCdxxJ451d7sjZSwpGprjbcnNg/exec';
+
+/* URL da implantação do script "Monitor Supabase" (termina em /exec). Vazia = monitor ainda não ligado
+   (o módulo mostra o passo a passo e a tela inicial não procura alertas). */
+var TWM_SUPABASE_MONITOR_URL = '';
