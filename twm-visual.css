@@ -121,7 +121,7 @@ html.twm-v.twm-desk #lista-carros, html.twm-v.twm-desk .carros-grid{ display:gri
 /* ── 3. Ajustes por módulo (cores fixas que estavam no código) ────── */
 /* Central */
 html.twm-v .ios-navbar-logo{ background:var(--twm-azul)!important; }
-html.twm-v .ios-navbar-hero-title span, html.twm-v .ios-navbar-hero-label{ color:var(--twm-azul)!important; }
+html.twm-v .ios-navbar-hero-title .hl2, html.twm-v .ios-navbar-hero-label{ color:var(--twm-azul)!important; }
 html.twm-v .ios-navbar-hero-label::before{ background:var(--twm-azul)!important; }
 html.twm-v .ios-navbar-online{ color:var(--twm-texto2)!important; }
 html.twm-v .ios-navbar-online-dot{ background:var(--twm-azul)!important; box-shadow:0 0 0 2px var(--twm-azul-bg)!important; }

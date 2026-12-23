@@ -157,19 +157,35 @@
     width:7px;height:7px;border-radius:50%;background:#34C759;
     box-shadow:0 0 0 2px rgba(52,199,89,.25);
   }
-  .ios-navbar-hero{padding:14px 20px 18px}
+  .ios-navbar-hero{padding:14px 20px 18px;transition:padding .38s cubic-bezier(.33,0,.2,1)}
   .ios-navbar-hero-label{
     font-size:11px;font-weight:700;color:#7c3aed;
     text-transform:uppercase;letter-spacing:1px;
     display:flex;align-items:center;gap:6px;margin-bottom:6px;
+    max-height:18px;overflow:hidden;
+    transition:max-height .38s cubic-bezier(.33,0,.2,1),opacity .24s ease,margin-bottom .38s cubic-bezier(.33,0,.2,1);
   }
   .ios-navbar-hero-label::before{content:'';display:block;width:18px;height:2px;background:#7c3aed;border-radius:1px}
   .ios-navbar-hero-title{
     font-size:30px;font-weight:800;color:var(--ios-label);
     letter-spacing:-.5px;line-height:1.05;margin-bottom:1px;
+    transition:font-size .38s cubic-bezier(.33,0,.2,1),line-height .38s cubic-bezier(.33,0,.2,1);
   }
-  .ios-navbar-hero-title span{color:#7c3aed}
-  .ios-navbar-hero-desc{font-size:13px;color:var(--ios-label2);margin-top:6px;line-height:1.4}
+  .ios-navbar-hero-title .hl2{color:#7c3aed}
+  .ios-navbar-hero-title .hl1{transition:margin-right .38s cubic-bezier(.33,0,.2,1)}
+  .ios-navbar-hero-desc{
+    font-size:13px;color:var(--ios-label2);margin-top:6px;line-height:1.4;
+    max-height:22px;overflow:hidden;
+    transition:max-height .38s cubic-bezier(.33,0,.2,1),opacity .24s ease,margin-top .38s cubic-bezier(.33,0,.2,1);
+  }
+
+  /* Cabeçalho compacto ao rolar — encolhe de forma suave e volta no topo */
+  .ios-navbar.compacto .ios-navbar-hero{padding:4px 20px 9px}
+  .ios-navbar.compacto .ios-navbar-hero-label{max-height:0;opacity:0;margin-bottom:0}
+  .ios-navbar.compacto .ios-navbar-hero-title{font-size:18px;line-height:1.1}
+  .ios-navbar.compacto .ios-navbar-hero-title br{display:none}
+  .ios-navbar.compacto .ios-navbar-hero-title .hl1{margin-right:7px}
+  .ios-navbar.compacto .ios-navbar-hero-desc{max-height:0;opacity:0;margin-top:0}
 
   .ios-navbar-inner{display:flex;align-items:center;justify-content:space-between}
   .ios-page-title{font-size:17px;font-weight:600;color:var(--ios-label)}
@@ -534,7 +550,7 @@
 <div id="screen-main" class="screen">
 
   <!-- Navbar / Hero Header -->
-  <div class="ios-navbar">
+  <div class="ios-navbar" id="main-navbar">
     <div class="ios-navbar-topbar">
       <div style="display:flex;align-items:center;gap:8px">
         <button class="ios-dots-btn" id="dots-btn" onclick="toggleThemeMenu(event)" title="Opções">
@@ -557,7 +573,7 @@
     </div>
     <div class="ios-navbar-hero">
       <div class="ios-navbar-hero-label">Sistema de Gestão</div>
-      <div class="ios-navbar-hero-title">CENTRAL DE<br><span>OPERAÇÕES</span></div>
+      <div class="ios-navbar-hero-title"><span class="hl1">CENTRAL DE</span><br><span class="hl2">OPERAÇÕES</span></div>
       <div class="ios-navbar-hero-desc"><span id="greeting-txt"></span> <span id="greeting-name"></span></div>
     </div>
   </div>
@@ -867,6 +883,23 @@ async function naoFuiEuAparelho(a, box, d){
   }catch(e){ d.textContent='Sem conexão. Tente de novo ou procure o administrador agora.'; }
 }
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) verificarAlertaAparelho(); });
+
+// ── Cabeçalho que encolhe ao rolar (suave; volta no topo) ─────
+(function(){
+  var nav, tic=false, compacto=false;
+  function aplicar(){
+    tic=false;
+    if(!nav){ nav=document.getElementById('main-navbar'); if(!nav) return; }
+    var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    // histerese: encolhe passando de 44px, só volta ao cheio abaixo de 14px (evita tremer)
+    if(!compacto && y>44){ compacto=true; nav.classList.add('compacto'); }
+    else if(compacto && y<14){ compacto=false; nav.classList.remove('compacto'); }
+  }
+  function aoRolar(){ if(!tic){ tic=true; requestAnimationFrame(aplicar); } }
+  window.addEventListener('scroll', aoRolar, {passive:true});
+  window.addEventListener('resize', aoRolar, {passive:true});
+  document.addEventListener('DOMContentLoaded', aplicar);
+})();
 
 // ── INIT APP ──────────────────────────────────────────────────
 function initApp(){
