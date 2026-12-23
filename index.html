@@ -136,7 +136,7 @@
   body.theme-escuro .ios-navbar{background:linear-gradient(160deg,#1a1530 0%,#1c1a2e 40%,#18162a 100%)}
   .ios-navbar-topbar{
     display:flex;align-items:center;justify-content:space-between;
-    padding:10px 20px 0;
+    padding:9px 20px 0;
   }
   .ios-navbar-brand{display:flex;align-items:center;gap:10px}
   .ios-navbar-logo{
@@ -157,28 +157,42 @@
     width:7px;height:7px;border-radius:50%;background:#34C759;
     box-shadow:0 0 0 2px rgba(52,199,89,.25);
   }
+  /* Data e hora no canto direito */
+  .ios-navbar-clock{text-align:right;line-height:1.02;white-space:nowrap}
+  .ios-navbar-clock .nc-time{
+    font-size:15px;font-weight:700;color:var(--ios-label);
+    font-variant-numeric:tabular-nums;letter-spacing:.3px;
+  }
+  .ios-navbar-clock .nc-date{
+    font-size:9.5px;font-weight:600;color:var(--ios-gray);
+    text-transform:uppercase;letter-spacing:.5px;margin-top:1px;
+  }
+  @media(max-width:360px){
+    .ios-navbar-online{font-size:0;gap:0}         /* em telas estreitas fica só a bolinha verde */
+    .ios-navbar-online-dot{box-shadow:0 0 0 2px rgba(52,199,89,.25)}
+  }
   /* Não deixar o navegador reajustar a rolagem quando o cabeçalho encolhe
      (o reajuste fazia a animação "brigar" com o scroll e piscar). */
   html{overflow-anchor:none}
-  .ios-navbar-hero{padding:14px 20px 18px;transition:padding .38s cubic-bezier(.33,0,.2,1)}
+  .ios-navbar-hero{padding:10px 20px 13px;transition:padding .38s cubic-bezier(.33,0,.2,1)}
   .ios-navbar-hero-label{
-    font-size:11px;font-weight:700;color:#7c3aed;
-    text-transform:uppercase;letter-spacing:1px;
-    display:flex;align-items:center;gap:6px;margin-bottom:6px;
-    max-height:18px;overflow:hidden;
+    font-size:10px;font-weight:700;color:#7c3aed;
+    text-transform:uppercase;letter-spacing:.8px;
+    display:flex;align-items:center;gap:6px;margin-bottom:4px;
+    max-height:16px;overflow:hidden;
     transition:max-height .38s cubic-bezier(.33,0,.2,1),opacity .24s ease,margin-bottom .38s cubic-bezier(.33,0,.2,1);
   }
-  .ios-navbar-hero-label::before{content:'';display:block;width:18px;height:2px;background:#7c3aed;border-radius:1px}
+  .ios-navbar-hero-label::before{content:'';display:block;width:16px;height:2px;background:#7c3aed;border-radius:1px}
   .ios-navbar-hero-title{
-    font-size:30px;font-weight:800;color:var(--ios-label);
-    letter-spacing:-.5px;line-height:1.05;margin-bottom:1px;
+    font-size:26px;font-weight:800;color:var(--ios-label);
+    letter-spacing:-.6px;line-height:1.04;margin-bottom:1px;
     transition:font-size .38s cubic-bezier(.33,0,.2,1),line-height .38s cubic-bezier(.33,0,.2,1);
   }
   .ios-navbar-hero-title .hl2{color:#7c3aed}
   .ios-navbar-hero-title .hl1{transition:margin-right .38s cubic-bezier(.33,0,.2,1)}
   .ios-navbar-hero-desc{
-    font-size:13px;color:var(--ios-label2);margin-top:6px;line-height:1.4;
-    max-height:22px;overflow:hidden;
+    font-size:12.5px;color:var(--ios-label2);margin-top:5px;line-height:1.35;
+    max-height:20px;overflow:hidden;
     transition:max-height .38s cubic-bezier(.33,0,.2,1),opacity .24s ease,margin-top .38s cubic-bezier(.33,0,.2,1);
   }
 
@@ -568,6 +582,10 @@
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:10px">
+        <div class="ios-navbar-clock" aria-label="Data e hora">
+          <div class="nc-time" id="nc-time">--:--</div>
+          <div class="nc-date" id="nc-date">--/--</div>
+        </div>
         <div class="ios-navbar-online"><div class="ios-navbar-online-dot"></div>ONLINE</div>
         <button class="ios-avatar-btn" id="nav-avatar" onclick="profileAbrir()">
           <span id="nav-avatar-txt">?</span>
@@ -886,6 +904,20 @@ async function naoFuiEuAparelho(a, box, d){
   }catch(e){ d.textContent='Sem conexão. Tente de novo ou procure o administrador agora.'; }
 }
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) verificarAlertaAparelho(); });
+
+// ── Relógio do cabeçalho (data e hora, canto direito) ─────────
+(function(){
+  var DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
+  function atualizar(){
+    var a=new Date();
+    var t=document.getElementById('nc-time'), d=document.getElementById('nc-date');
+    if(t) t.textContent=('0'+a.getHours()).slice(-2)+':'+('0'+a.getMinutes()).slice(-2);
+    if(d) d.textContent=DIAS[a.getDay()]+' '+('0'+a.getDate()).slice(-2)+'/'+('0'+(a.getMonth()+1)).slice(-2);
+  }
+  atualizar();
+  setInterval(atualizar, 15000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) atualizar(); });
+})();
 
 // ── Cabeçalho que encolhe ao rolar (suave; volta no topo) ─────
 // Ao encolher/abrir, a altura da página muda durante a animação e a rolagem
