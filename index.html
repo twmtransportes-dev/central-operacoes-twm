@@ -167,8 +167,8 @@
     font-size:9.5px;font-weight:600;color:var(--ios-gray);
     text-transform:uppercase;letter-spacing:.5px;margin-top:1px;
   }
-  @media(max-width:360px){
-    .ios-navbar-online{font-size:0;gap:0}         /* em telas estreitas fica só a bolinha verde */
+  @media(max-width:520px){
+    .ios-navbar-online{font-size:0;gap:0}         /* em telas estreitas fica só a bolinha verde, liberando espaço para os atalhos */
     .ios-navbar-online-dot{box-shadow:0 0 0 2px rgba(52,199,89,.25)}
   }
   /* Não deixar o navegador reajustar a rolagem quando o cabeçalho encolhe
@@ -205,16 +205,19 @@
   .ios-navbar.compacto .ios-navbar-hero-desc{max-height:0;opacity:0;margin-top:0}
 
   /* Faixa de atalhos do cabeçalho (cada usuário escolhe; vazia = some) */
+  /* Atalhos no topo, colados no relógio, crescendo da direita para a esquerda */
   .ios-navbar-atalhos{
-    display:flex;gap:8px;padding:2px 20px 11px;
-    overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+    flex:1 1 auto;min-width:0;margin:0 8px;
+    display:flex;flex-direction:row-reverse;justify-content:flex-start;align-items:center;
+    gap:6px;overflow-x:auto;overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;
   }
   .ios-navbar-atalhos::-webkit-scrollbar{display:none}
   .nav-atalho{
     display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
-    border:none;cursor:pointer;font-family:inherit;
+    border:none;cursor:pointer;font-family:inherit;line-height:1;
     background:var(--ios-bg2);color:var(--ios-label);
-    border-radius:11px;padding:7px 12px;font-size:13px;font-weight:600;
+    border-radius:11px;padding:7px 11px;font-size:13px;font-weight:600;
     box-shadow:0 1px 3px rgba(0,0,0,.06);transition:transform .1s ease,opacity .1s ease;
   }
   .nav-atalho:active{transform:scale(.96);opacity:.85}
@@ -222,6 +225,18 @@
   .nav-atalho .at-ic-svg{display:inline-flex}
   .nav-atalho .at-ic-svg svg{width:18px;height:18px;display:block}
   .nav-atalho .at-nome{white-space:nowrap}
+  /* tamanho dinâmico: encolhe conforme enche, sem pular linha */
+  .ios-navbar-atalhos.d1 .nav-atalho{padding:6px 9px;font-size:12px;gap:5px;border-radius:10px}
+  .ios-navbar-atalhos.d1 .nav-atalho .at-ic-emoji{font-size:15px}
+  .ios-navbar-atalhos.d1 .nav-atalho .at-ic-svg svg{width:16px;height:16px}
+  .ios-navbar-atalhos.d2 .nav-atalho{padding:7px;gap:0;border-radius:9px}
+  .ios-navbar-atalhos.d2 .nav-atalho .at-nome{display:none}
+  .ios-navbar-atalhos.d2 .nav-atalho .at-ic-emoji{font-size:17px}
+  .ios-navbar-atalhos.d2 .nav-atalho .at-ic-svg svg{width:19px;height:19px}
+  .ios-navbar-atalhos.d3 .nav-atalho{padding:5px;gap:0;border-radius:9px}
+  .ios-navbar-atalhos.d3 .nav-atalho .at-nome{display:none}
+  .ios-navbar-atalhos.d3 .nav-atalho .at-ic-emoji{font-size:15px}
+  .ios-navbar-atalhos.d3 .nav-atalho .at-ic-svg svg{width:16px;height:16px}
   /* Linhas da tela de configuração de atalhos */
   .atcfg-item{
     display:flex;align-items:center;gap:10px;
@@ -607,7 +622,7 @@
   <!-- Navbar / Hero Header -->
   <div class="ios-navbar" id="main-navbar">
     <div class="ios-navbar-topbar">
-      <div style="display:flex;align-items:center;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
         <button class="ios-dots-btn" id="dots-btn" onclick="toggleThemeMenu(event)" title="Opções">
           <span></span><span></span><span></span>
         </button>
@@ -619,7 +634,8 @@
           </div>
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:10px">
+      <div class="ios-navbar-atalhos" id="nav-atalhos" style="display:none"></div>
+      <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
         <div class="ios-navbar-clock" aria-label="Data e hora">
           <div class="nc-time" id="nc-time">--:--</div>
           <div class="nc-date" id="nc-date">--/--</div>
@@ -630,7 +646,6 @@
         </button>
       </div>
     </div>
-    <div class="ios-navbar-atalhos" id="nav-atalhos" style="display:none"></div>
     <div class="ios-navbar-hero">
       <div class="ios-navbar-hero-label">Sistema de Gestão</div>
       <div class="ios-navbar-hero-title"><span class="hl1">CENTRAL DE</span><br><span class="hl2">OPERAÇÕES</span></div>
@@ -1046,6 +1061,8 @@ function initApp(){
   try{ var mperm=localStorage.getItem('twm_logout_msg'); if(mperm){ localStorage.removeItem('twm_logout_msg'); setTimeout(function(){ alertaInicio(mperm); }, 300); } }catch(e){}
   // Alertas do Supabase para o administrador master (não atrapalha nada se falhar)
   setTimeout(verificarAlertasSupabase, 2200);
+  // Preferências do servidor (atalhos seguem o usuário em outro aparelho); se falhar, fica o local
+  setTimeout(sincronizarPrefs, 500);
 }
 
 function alertaInicio(msg){
@@ -1154,7 +1171,21 @@ function renderAtalhos(){
     return '<button class="nav-atalho" data-href="'+m.href+'" onclick="abrirModulo(this.dataset.href)" title="'+m.nome+'">'
       + _atalhoIcone(m) + '<span class="at-nome">'+m.nome+'</span></button>';
   }).join('');
+  ajustarAtalhos();
+  requestAnimationFrame(ajustarAtalhos);   // remede depois do layout do flex
 }
+// Encolhe os atalhos (ícone/rótulo) para caber numa linha só, sem pular linha
+function ajustarAtalhos(){
+  var row=document.getElementById('nav-atalhos'); if(!row) return;
+  if(getComputedStyle(row).display==='none') return;
+  var tiers=['','d1','d2','d3'];
+  for(var t=0;t<tiers.length;t++){
+    row.classList.remove('d1','d2','d3');
+    if(tiers[t]) row.classList.add(tiers[t]);
+    if(row.scrollWidth <= row.clientWidth+1) break;   // coube: para de encolher
+  }
+}
+window.addEventListener('resize', function(){ try{ ajustarAtalhos(); }catch(e){} });
 
 var _atalhosEdit = [];
 function atalhosConfigAbrir(){
@@ -1201,7 +1232,41 @@ function atalhosRenderConfig(){
 function atalhosAdd(id){ if(_atalhosEdit.indexOf(id)<0) _atalhosEdit.push(id); atalhosRenderConfig(); }
 function atalhosRemover(id){ var i=_atalhosEdit.indexOf(id); if(i>=0) _atalhosEdit.splice(i,1); atalhosRenderConfig(); }
 function atalhosMover(i,dir){ var j=i+dir; if(j<0||j>=_atalhosEdit.length) return; var t=_atalhosEdit[i]; _atalhosEdit[i]=_atalhosEdit[j]; _atalhosEdit[j]=t; atalhosRenderConfig(); }
-function atalhosSalvar(){ setAtalhos(_atalhosEdit); renderAtalhos(); atalhosConfigFechar(); try{ showToast('Atalhos salvos'); }catch(e){} }
+function atalhosSalvar(){ setAtalhos(_atalhosEdit); renderAtalhos(); try{ prefsServerSet({atalhos:_atalhosEdit.slice()}); }catch(e){} atalhosConfigFechar(); try{ showToast('Atalhos salvos'); }catch(e){} }
+
+// ── PREFERÊNCIAS NO SERVIDOR (seguem o usuário em qualquer aparelho) ──
+// Se o Script login ainda não tiver essa função, cai no salvamento local — nada trava.
+var _prefsCache = null;
+function prefsServerGet(cb){
+  var u=getUser()||{};
+  if(!u.email||!u.sessionToken){ if(cb) cb(null); return; }
+  var q='action=prefsGet&email='+encodeURIComponent(u.email)+'&token='+encodeURIComponent(u.sessionToken)+'&_='+Date.now();
+  fetch(SCRIPT_URL+'?'+q).then(function(r){ return r.json(); }).then(function(j){
+    if(j && j.ok && j.prefs && typeof j.prefs==='object'){ _prefsCache=j.prefs; if(cb) cb(j.prefs); }
+    else if(cb) cb(null);
+  }).catch(function(){ if(cb) cb(null); });
+}
+function prefsServerSet(patch){
+  var u=getUser()||{};
+  if(!u.email||!u.sessionToken) return;
+  var base=(_prefsCache && typeof _prefsCache==='object') ? _prefsCache : {};
+  var merged={}; Object.keys(base).forEach(function(k){ merged[k]=base[k]; });
+  Object.keys(patch).forEach(function(k){ merged[k]=patch[k]; });
+  _prefsCache=merged;
+  try{
+    fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({action:'prefsSet',email:u.email,token:u.sessionToken,prefs:JSON.stringify(merged)})}).catch(function(){});
+  }catch(e){}
+}
+// Puxa as preferências do servidor no início: se tiver atalhos salvos, usa e guarda em cache local
+function sincronizarPrefs(){
+  prefsServerGet(function(prefs){
+    if(prefs && Object.prototype.toString.call(prefs.atalhos)==='[object Array]'){
+      try{ localStorage.setItem(_atalhosKey(), JSON.stringify(prefs.atalhos)); }catch(e){}
+      renderAtalhos();
+    }
+  });
+}
 
 // ── FROTA STATUS ──────────────────────────────────────────────
 var _frotaData = {};
