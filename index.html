@@ -157,6 +157,9 @@
     width:7px;height:7px;border-radius:50%;background:#34C759;
     box-shadow:0 0 0 2px rgba(52,199,89,.25);
   }
+  /* Não deixar o navegador reajustar a rolagem quando o cabeçalho encolhe
+     (o reajuste fazia a animação "brigar" com o scroll e piscar). */
+  html{overflow-anchor:none}
   .ios-navbar-hero{padding:14px 20px 18px;transition:padding .38s cubic-bezier(.33,0,.2,1)}
   .ios-navbar-hero-label{
     font-size:11px;font-weight:700;color:#7c3aed;
@@ -885,15 +888,27 @@ async function naoFuiEuAparelho(a, box, d){
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) verificarAlertaAparelho(); });
 
 // ── Cabeçalho que encolhe ao rolar (suave; volta no topo) ─────
+// Ao encolher/abrir, a altura da página muda durante a animação e a rolagem
+// se ajusta sozinha; sem trava isso cruzava os limites e o cabeçalho "piscava".
+// Por isso: limites bem afastados + trava durante a animação (uma troca por gesto).
 (function(){
-  var nav, tic=false, compacto=false;
+  var nav, tic=false, compacto=false, travaAte=0, reavalia=0;
+  var ENTRA=60, SAI=8, TRAVA=460;
+  function agoraMs(){ return (window.performance && performance.now) ? performance.now() : Date.now(); }
   function aplicar(){
     tic=false;
     if(!nav){ nav=document.getElementById('main-navbar'); if(!nav) return; }
+    if(agoraMs() < travaAte) return;   // durante a animação não troca de estado
     var y = window.pageYOffset || document.documentElement.scrollTop || 0;
-    // histerese: encolhe passando de 44px, só volta ao cheio abaixo de 14px (evita tremer)
-    if(!compacto && y>44){ compacto=true; nav.classList.add('compacto'); }
-    else if(compacto && y<14){ compacto=false; nav.classList.remove('compacto'); }
+    var mudou=false;
+    if(!compacto && y>ENTRA){ compacto=true; nav.classList.add('compacto'); mudou=true; }
+    else if(compacto && y<SAI){ compacto=false; nav.classList.remove('compacto'); mudou=true; }
+    if(mudou){
+      travaAte = agoraMs() + TRAVA;
+      // reconfere uma vez quando a animação termina, caso a rolagem já tenha parado
+      clearTimeout(reavalia);
+      reavalia = setTimeout(function(){ requestAnimationFrame(aplicar); }, TRAVA + 40);
+    }
   }
   function aoRolar(){ if(!tic){ tic=true; requestAnimationFrame(aplicar); } }
   window.addEventListener('scroll', aoRolar, {passive:true});
