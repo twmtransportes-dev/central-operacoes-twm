@@ -174,34 +174,22 @@
   /* Não deixar o navegador reajustar a rolagem quando o cabeçalho encolhe
      (o reajuste fazia a animação "brigar" com o scroll e piscar). */
   html{overflow-anchor:none}
-  .ios-navbar-hero{padding:10px 20px 13px;transition:padding .38s cubic-bezier(.33,0,.2,1)}
-  .ios-navbar-hero-label{
-    font-size:10px;font-weight:700;color:#7c3aed;
-    text-transform:uppercase;letter-spacing:.8px;
-    display:flex;align-items:center;gap:6px;margin-bottom:4px;
-    max-height:16px;overflow:hidden;
-    transition:max-height .38s cubic-bezier(.33,0,.2,1),opacity .24s ease,margin-bottom .38s cubic-bezier(.33,0,.2,1);
-  }
-  .ios-navbar-hero-label::before{content:'';display:block;width:16px;height:2px;background:#7c3aed;border-radius:1px}
+  .ios-navbar-hero{padding:7px 20px 10px;transition:padding .38s cubic-bezier(.33,0,.2,1)}
   .ios-navbar-hero-title{
-    font-size:26px;font-weight:800;color:var(--ios-label);
-    letter-spacing:-.6px;line-height:1.04;margin-bottom:1px;
-    transition:font-size .38s cubic-bezier(.33,0,.2,1),line-height .38s cubic-bezier(.33,0,.2,1);
+    font-size:21px;font-weight:800;color:var(--ios-label);
+    letter-spacing:-.5px;line-height:1.12;
+    transition:font-size .38s cubic-bezier(.33,0,.2,1);
   }
   .ios-navbar-hero-title .hl2{color:#7c3aed}
-  .ios-navbar-hero-title .hl1{transition:margin-right .38s cubic-bezier(.33,0,.2,1)}
   .ios-navbar-hero-desc{
-    font-size:12.5px;color:var(--ios-label2);margin-top:5px;line-height:1.35;
-    max-height:20px;overflow:hidden;
+    font-size:12.5px;color:var(--ios-label2);margin-top:3px;line-height:1.3;
+    max-height:18px;overflow:hidden;
     transition:max-height .38s cubic-bezier(.33,0,.2,1),opacity .24s ease,margin-top .38s cubic-bezier(.33,0,.2,1);
   }
 
-  /* Cabeçalho compacto ao rolar — encolhe de forma suave e volta no topo */
-  .ios-navbar.compacto .ios-navbar-hero{padding:4px 20px 9px}
-  .ios-navbar.compacto .ios-navbar-hero-label{max-height:0;opacity:0;margin-bottom:0}
-  .ios-navbar.compacto .ios-navbar-hero-title{font-size:18px;line-height:1.1}
-  .ios-navbar.compacto .ios-navbar-hero-title br{display:none}
-  .ios-navbar.compacto .ios-navbar-hero-title .hl1{margin-right:7px}
+  /* Cabeçalho compacto ao rolar — encolhe o título e some com a saudação; volta no topo */
+  .ios-navbar.compacto .ios-navbar-hero{padding:4px 20px 8px}
+  .ios-navbar.compacto .ios-navbar-hero-title{font-size:16px}
   .ios-navbar.compacto .ios-navbar-hero-desc{max-height:0;opacity:0;margin-top:0}
 
   /* Faixa de atalhos do cabeçalho (cada usuário escolhe; vazia = some) */
@@ -647,8 +635,7 @@
       </div>
     </div>
     <div class="ios-navbar-hero">
-      <div class="ios-navbar-hero-label">Sistema de Gestão</div>
-      <div class="ios-navbar-hero-title"><span class="hl1">CENTRAL DE</span><br><span class="hl2">OPERAÇÕES</span></div>
+      <div class="ios-navbar-hero-title"><span class="hl1">CENTRAL DE</span> <span class="hl2">OPERAÇÕES</span></div>
       <div class="ios-navbar-hero-desc"><span id="greeting-txt"></span> <span id="greeting-name"></span></div>
     </div>
   </div>
