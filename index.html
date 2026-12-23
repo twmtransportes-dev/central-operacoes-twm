@@ -244,6 +244,18 @@
   .atcfg-btn.rem{background:rgba(255,59,48,.14);color:var(--ios-red)}
   .atcfg-btn[disabled]{opacity:.3;cursor:default}
   .atcfg-sub{font-size:12px;font-weight:700;color:var(--ios-gray);text-transform:uppercase;letter-spacing:.5px;margin:6px 4px 8px}
+  /* Tela de Notificações */
+  .ntf-grupo{font-size:12px;font-weight:700;color:var(--ios-gray);text-transform:uppercase;letter-spacing:.5px;margin:16px 4px 8px}
+  .ntf-grupo:first-child{margin-top:2px}
+  .ntf-item{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;background:var(--ios-bg);margin-bottom:8px}
+  .ntf-txt{flex:1;min-width:0}
+  .ntf-nome{font-size:14.5px;font-weight:600;color:var(--ios-label);line-height:1.25}
+  .ntf-sub{font-size:11.5px;color:var(--ios-gray);margin-top:2px}
+  .ntf-sempre{font-size:11px;font-weight:700;color:#34C759;white-space:nowrap;display:flex;align-items:center;gap:4px;flex-shrink:0}
+  .ntf-sw{width:46px;height:28px;border-radius:14px;background:var(--ios-fill);position:relative;cursor:pointer;flex-shrink:0;transition:background .2s ease}
+  .ntf-sw.on{background:#34C759}
+  .ntf-sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s ease}
+  .ntf-sw.on::after{left:21px}
 
   .ios-navbar-inner{display:flex;align-items:center;justify-content:space-between}
   .ios-page-title{font-size:17px;font-weight:600;color:var(--ios-label)}
@@ -654,6 +666,9 @@
     <button class="ios-theme-action" onclick="atalhosConfigAbrir();closeThemeMenu()">
       ⚡ Atalhos do cabeçalho
     </button>
+    <button class="ios-theme-action" onclick="notifConfigAbrir();closeThemeMenu()">
+      🔔 Notificações
+    </button>
     <div class="ios-theme-sep"></div>
     <button class="ios-theme-action danger" onclick="doLogout();closeThemeMenu()">
       🚪 Sair da conta
@@ -699,6 +714,21 @@
 
   <div style="height:16px"></div>
 </div><!-- /screen-main -->
+
+<!-- ══ NOTIFICAÇÕES ═══════════════════════════════════════════ -->
+<div class="ios-sheet-overlay" id="notif-overlay" onclick="notifConfigFechar()"></div>
+<div class="ios-sheet" id="notif-sheet">
+  <div class="ios-sheet-handle"></div>
+  <div style="padding:14px 20px 4px;display:flex;align-items:center;justify-content:space-between">
+    <div style="font-size:18px;font-weight:700;color:var(--ios-label)">🔔 Notificações</div>
+    <button onclick="notifConfigFechar()" style="border:none;background:none;color:var(--ios-blue);font-size:15px;font-weight:600;cursor:pointer;font-family:inherit">Fechar</button>
+  </div>
+  <div style="padding:0 20px 10px;font-size:12.5px;color:var(--ios-label2);line-height:1.4">Escolha os avisos que você quer receber. Os marcados como <b>sempre</b> são críticos de segurança/operação e ficam sempre ligados. Você só vê os dos módulos que acessa.</div>
+  <div id="notif-config-lista" style="max-height:56vh;overflow-y:auto;padding:4px 16px 8px"></div>
+  <div style="padding:12px 20px;border-top:1px solid var(--ios-sep)">
+    <button onclick="notifSalvar()" style="width:100%;border:none;border-radius:12px;background:var(--ios-blue);color:#fff;font-size:16px;font-weight:700;padding:13px;cursor:pointer;font-family:inherit">Salvar</button>
+  </div>
+</div>
 
 <!-- ══ ATALHOS DO CABEÇALHO ═══════════════════════════════════ -->
 <div class="ios-sheet-overlay" id="atalhos-overlay" onclick="atalhosConfigFechar()"></div>
@@ -1248,11 +1278,102 @@ function prefsServerSet(patch){
 // Puxa as preferências do servidor no início: se tiver atalhos salvos, usa e guarda em cache local
 function sincronizarPrefs(){
   prefsServerGet(function(prefs){
-    if(prefs && Object.prototype.toString.call(prefs.atalhos)==='[object Array]'){
+    if(!prefs) return;
+    if(Object.prototype.toString.call(prefs.atalhos)==='[object Array]'){
       try{ localStorage.setItem(_atalhosKey(), JSON.stringify(prefs.atalhos)); }catch(e){}
       renderAtalhos();
     }
+    if(prefs.notificacoes && typeof prefs.notificacoes==='object'){
+      try{ localStorage.setItem(_notifKey(), JSON.stringify(prefs.notificacoes)); }catch(e){}
+    }
   });
+}
+
+// ── NOTIFICAÇÕES (preferências por usuário; passo 1: tela + base) ─────
+// Catálogo por módulo/grupo. Evento crítico = sempre ligado; opcional = liga/desliga.
+// Novo módulo com avisos: é só acrescentar um grupo aqui.
+var NOTIF_CATALOGO = [
+  {chave:'manutencao', nome:'Manutenção', perm:'manutencao', eventos:[
+    {id:'manut_bloqueio',  nome:'Caminhão com item de segurança bloqueando carga', sub:'Freio, quinta roda, pneu ou iluminação', nivel:'critico'},
+    {id:'manut_nova_os',   nome:'Nova O.S. aberta pelo checklist', nivel:'opcional', padrao:true},
+    {id:'manut_preventiva',nome:'Preventiva vencendo', sub:'Troca de óleo por km', nivel:'opcional', padrao:true},
+    {id:'manut_reaberta',  nome:'O.S. reaberta', nivel:'opcional', padrao:false}
+  ]},
+  {chave:'status', nome:'Status Logístico', perm:'*', eventos:[
+    {id:'status_garagem', nome:'Caminhão voltando para a garagem', sub:'Para o programador aceitar e virar O.S.', nivel:'opcional', padrao:true}
+  ]},
+  {chave:'pneus', nome:'Pneus', perm:'pneus', eventos:[
+    {id:'pneus_vistoria', nome:'Vistoria de sulco pendente', nivel:'opcional', padrao:true},
+    {id:'pneus_critico',  nome:'Pneu em estado crítico', sub:'Sulco abaixo do limite', nivel:'critico'}
+  ]},
+  {chave:'compras', nome:'Compras', perm:'solicitacao_compra', eventos:[
+    {id:'compras_resposta', nome:'Pedido aprovado ou negado', nivel:'opcional', padrao:true}
+  ]},
+  {chave:'mural', nome:'Mural', perm:'*', eventos:[
+    {id:'mural_msg', nome:'Nova mensagem no mural', nivel:'opcional', padrao:true}
+  ]},
+  {chave:'conta', nome:'Segurança da conta', perm:'*', eventos:[
+    {id:'conta_aparelho', nome:'Novo aparelho entrou na sua conta', nivel:'critico'}
+  ]}
+];
+function _notifEvento(id){
+  for(var g=0;g<NOTIF_CATALOGO.length;g++){ var es=NOTIF_CATALOGO[g].eventos; for(var i=0;i<es.length;i++){ if(es[i].id===id) return es[i]; } }
+  return null;
+}
+function _notifGrupoVisivel(g){ return g.perm==='*' ? true : temPerm(g.perm); }
+function _notifKey(){ var u=getUser(); return 'twm_notif_'+((u&&u.email)||'anon'); }
+function getNotif(){ try{ return JSON.parse(localStorage.getItem(_notifKey())||'{}')||{}; }catch(e){ return {}; } }
+function setNotif(obj){ try{ localStorage.setItem(_notifKey(), JSON.stringify(obj)); }catch(e){} }
+// O resto do app consulta isto para saber se deve avisar (passo 2 usará)
+function notifAtivo(id){
+  var ev=_notifEvento(id); if(!ev) return false;
+  if(ev.nivel==='critico') return true;
+  var m=getNotif();
+  if(Object.prototype.hasOwnProperty.call(m,id)) return !!m[id];
+  return !!ev.padrao;
+}
+var _notifEdit = {};
+function _notifEstado(ev){
+  if(Object.prototype.hasOwnProperty.call(_notifEdit,ev.id)) return !!_notifEdit[ev.id];
+  return !!ev.padrao;
+}
+function notifConfigAbrir(){
+  var base=getNotif(); _notifEdit={};
+  Object.keys(base).forEach(function(k){ _notifEdit[k]=!!base[k]; });
+  notifRenderConfig();
+  document.getElementById('notif-overlay').classList.add('open');
+  document.getElementById('notif-sheet').classList.add('open');
+}
+function notifConfigFechar(){
+  document.getElementById('notif-overlay').classList.remove('open');
+  document.getElementById('notif-sheet').classList.remove('open');
+}
+function notifRenderConfig(){
+  var box=document.getElementById('notif-config-lista'); if(!box) return;
+  var html='';
+  NOTIF_CATALOGO.forEach(function(g){
+    if(!_notifGrupoVisivel(g)) return;
+    html += '<div class="ntf-grupo">'+g.nome+'</div>';
+    g.eventos.forEach(function(ev){
+      var sub = ev.sub ? '<div class="ntf-sub">'+ev.sub+'</div>' : '';
+      var dir = ev.nivel==='critico'
+        ? '<div class="ntf-sempre">🔒 sempre</div>'
+        : '<div class="ntf-sw'+(_notifEstado(ev)?' on':'')+'" onclick="notifToggle(\''+ev.id+'\')" role="switch" aria-label="'+ev.nome+'"></div>';
+      html += '<div class="ntf-item"><div class="ntf-txt"><div class="ntf-nome">'+ev.nome+'</div>'+sub+'</div>'+dir+'</div>';
+    });
+  });
+  box.innerHTML = html || '<div style="padding:10px;color:var(--ios-gray);font-size:13px">Sem notificações disponíveis para o seu acesso.</div>';
+}
+function notifToggle(id){
+  var ev=_notifEvento(id); if(!ev || ev.nivel==='critico') return;
+  _notifEdit[id] = !_notifEstado(ev);
+  notifRenderConfig();
+}
+function notifSalvar(){
+  setNotif(_notifEdit);
+  try{ prefsServerSet({notificacoes:_notifEdit}); }catch(e){}
+  notifConfigFechar();
+  try{ showToast('Notificações salvas'); }catch(e){}
 }
 
 // ── FROTA STATUS ──────────────────────────────────────────────
