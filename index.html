@@ -204,6 +204,44 @@
   .ios-navbar.compacto .ios-navbar-hero-title .hl1{margin-right:7px}
   .ios-navbar.compacto .ios-navbar-hero-desc{max-height:0;opacity:0;margin-top:0}
 
+  /* Faixa de atalhos do cabeçalho (cada usuário escolhe; vazia = some) */
+  .ios-navbar-atalhos{
+    display:flex;gap:8px;padding:2px 20px 11px;
+    overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  }
+  .ios-navbar-atalhos::-webkit-scrollbar{display:none}
+  .nav-atalho{
+    display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
+    border:none;cursor:pointer;font-family:inherit;
+    background:var(--ios-bg2);color:var(--ios-label);
+    border-radius:11px;padding:7px 12px;font-size:13px;font-weight:600;
+    box-shadow:0 1px 3px rgba(0,0,0,.06);transition:transform .1s ease,opacity .1s ease;
+  }
+  .nav-atalho:active{transform:scale(.96);opacity:.85}
+  .nav-atalho .at-ic-emoji{font-size:16px;line-height:1}
+  .nav-atalho .at-ic-svg{display:inline-flex}
+  .nav-atalho .at-ic-svg svg{width:18px;height:18px;display:block}
+  .nav-atalho .at-nome{white-space:nowrap}
+  /* Linhas da tela de configuração de atalhos */
+  .atcfg-item{
+    display:flex;align-items:center;gap:10px;
+    padding:10px 12px;border-radius:12px;background:var(--ios-bg);
+    margin-bottom:8px;
+  }
+  .atcfg-ic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+  .atcfg-ic svg{width:22px;height:22px}
+  .atcfg-nome{flex:1;font-size:15px;font-weight:600;color:var(--ios-label)}
+  .atcfg-btn{
+    width:30px;height:30px;border-radius:8px;border:none;cursor:pointer;
+    background:var(--ios-fill);color:var(--ios-label);font-size:15px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .atcfg-btn:active{opacity:.6}
+  .atcfg-btn.add{background:var(--ios-blue);color:#fff}
+  .atcfg-btn.rem{background:rgba(255,59,48,.14);color:var(--ios-red)}
+  .atcfg-btn[disabled]{opacity:.3;cursor:default}
+  .atcfg-sub{font-size:12px;font-weight:700;color:var(--ios-gray);text-transform:uppercase;letter-spacing:.5px;margin:6px 4px 8px}
+
   .ios-navbar-inner{display:flex;align-items:center;justify-content:space-between}
   .ios-page-title{font-size:17px;font-weight:600;color:var(--ios-label)}
   .ios-large-title{
@@ -592,6 +630,7 @@
         </button>
       </div>
     </div>
+    <div class="ios-navbar-atalhos" id="nav-atalhos" style="display:none"></div>
     <div class="ios-navbar-hero">
       <div class="ios-navbar-hero-label">Sistema de Gestão</div>
       <div class="ios-navbar-hero-title"><span class="hl1">CENTRAL DE</span><br><span class="hl2">OPERAÇÕES</span></div>
@@ -609,6 +648,10 @@
         <button class="ios-theme-opt" id="tbtn-escuro" onclick="setTema('escuro')">🌙</button>
       </div>
     </div>
+    <div class="ios-theme-sep"></div>
+    <button class="ios-theme-action" onclick="atalhosConfigAbrir();closeThemeMenu()">
+      ⚡ Atalhos do cabeçalho
+    </button>
     <div class="ios-theme-sep"></div>
     <button class="ios-theme-action danger" onclick="doLogout();closeThemeMenu()">
       🚪 Sair da conta
@@ -654,6 +697,21 @@
 
   <div style="height:16px"></div>
 </div><!-- /screen-main -->
+
+<!-- ══ ATALHOS DO CABEÇALHO ═══════════════════════════════════ -->
+<div class="ios-sheet-overlay" id="atalhos-overlay" onclick="atalhosConfigFechar()"></div>
+<div class="ios-sheet" id="atalhos-sheet">
+  <div class="ios-sheet-handle"></div>
+  <div style="padding:14px 20px 4px;display:flex;align-items:center;justify-content:space-between">
+    <div style="font-size:18px;font-weight:700;color:var(--ios-label)">⚡ Atalhos do cabeçalho</div>
+    <button onclick="atalhosConfigFechar()" style="border:none;background:none;color:var(--ios-blue);font-size:15px;font-weight:600;cursor:pointer;font-family:inherit">Fechar</button>
+  </div>
+  <div style="padding:0 20px 10px;font-size:12.5px;color:var(--ios-label2);line-height:1.4">Escolha os atalhos que aparecem no topo do app e a ordem deles. Sem nenhum marcado, o cabeçalho fica limpo.</div>
+  <div id="atalhos-config-lista" style="max-height:58vh;overflow-y:auto;padding:4px 16px 8px"></div>
+  <div style="padding:12px 20px;border-top:1px solid var(--ios-sep)">
+    <button onclick="atalhosSalvar()" style="width:100%;border:none;border-radius:12px;background:var(--ios-blue);color:#fff;font-size:16px;font-weight:700;padding:13px;cursor:pointer;font-family:inherit">Salvar</button>
+  </div>
+</div>
 
 <!-- ══ PROFILE SHEET ══════════════════════════════════════════ -->
 <div class="ios-sheet-overlay" id="profile-overlay" onclick="profileFechar()"></div>
@@ -1046,15 +1104,19 @@ function abrirModulo(href){
   window.location.href = href;
 }
 
+// Regra única de acesso a um módulo (usada nos módulos e nos atalhos; o servidor também confere)
+function podeAcessar(m){
+  if(m.perm==='admin_master') return !!getPerm().admin_master;
+  if(m.perm==='painel_executivo') return !!(getPerm().admin_master || getPerm().painel_executivo || getPerm().PAINEL_EXECUTIVO);
+  if(m.perm==='gestao_frota') return !!(getPerm().admin_master || getPerm().gestao_frota || getPerm().GESTAO_FROTA);
+  return temPerm(m.perm);
+}
 function renderMods(){
   var grid = document.getElementById('modules-grid');
   var html = '';
   var menu = [];   // lista para o menu lateral do visual novo (no computador)
   MODULOS.forEach(function(m){
-    if(m.perm==='admin_master' && !getPerm().admin_master) return;   // Segurança: só administrador master (o servidor também confere)
-    if(m.perm==='painel_executivo' && !(getPerm().admin_master || getPerm().painel_executivo || getPerm().PAINEL_EXECUTIVO)) return;   // Painel: master ou quem tem PAINEL_EXECUTIVO (o servidor também confere)
-    if(m.perm==='gestao_frota' && !(getPerm().admin_master || getPerm().gestao_frota || getPerm().GESTAO_FROTA)) return;   // Gestão de Frota: master ou quem tem GESTAO_FROTA (o servidor também confere)
-    if(!temPerm(m.perm)) return;
+    if(!podeAcessar(m)) return;
     menu.push([m.nome, m.href, m.icon, m.perm]);   // 4º item: a permissão, para o menu lateral conferir de novo ao desenhar
     var cls = 'ios-app-cell' + (m.wide?' wide':'');
     html += '<div class="'+cls+'" data-href="'+m.href+'" onclick="abrirModulo(this.dataset.href)" style="cursor:pointer">'
@@ -1070,7 +1132,76 @@ function renderMods(){
   grid.innerHTML = html || '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--ios-gray)">Sem módulos disponíveis.</div>';
   try{ localStorage.setItem('twm_menu2', JSON.stringify(menu)); localStorage.removeItem('twm_menu'); }catch(e){}
   try{ if(window.twmMenuAtualizar) window.twmMenuAtualizar(); }catch(e){}   // o menu lateral (computador) acompanha o login sem recarregar
+  try{ renderAtalhos(); }catch(e){}   // a faixa de atalhos acompanha as permissões (e some se estiver vazia)
 }
+
+// ── ATALHOS DO CABEÇALHO (cada usuário escolhe; vazio = cabeçalho limpo) ──
+// A lista de atalhos sai da própria lista de MÓDULOS filtrada por permissão.
+// Por isso TODO módulo novo que for criado entra sozinho aqui para o usuário escolher.
+function _atalhosKey(){ var u=getUser(); return 'twm_atalhos_'+((u&&u.email)||'anon'); }
+function _modById(id){ for(var i=0;i<MODULOS.length;i++){ if(MODULOS[i].id===id) return MODULOS[i]; } return null; }
+function getAtalhos(){ try{ return JSON.parse(localStorage.getItem(_atalhosKey())||'[]'); }catch(e){ return []; } }
+function setAtalhos(ids){ try{ localStorage.setItem(_atalhosKey(), JSON.stringify(ids)); }catch(e){} }
+function _atalhoIcone(m){ return m.iconHtml ? '<span class="at-ic-svg">'+m.iconHtml+'</span>' : '<span class="at-ic-emoji">'+m.icon+'</span>'; }
+
+function renderAtalhos(){
+  var row=document.getElementById('nav-atalhos'); if(!row) return;
+  var vis=[];
+  getAtalhos().forEach(function(id){ var m=_modById(id); if(m && podeAcessar(m)) vis.push(m); });
+  if(!vis.length){ row.style.display='none'; row.innerHTML=''; return; }   // nenhum: cabeçalho limpo
+  row.style.display='';
+  row.innerHTML = vis.map(function(m){
+    return '<button class="nav-atalho" data-href="'+m.href+'" onclick="abrirModulo(this.dataset.href)" title="'+m.nome+'">'
+      + _atalhoIcone(m) + '<span class="at-nome">'+m.nome+'</span></button>';
+  }).join('');
+}
+
+var _atalhosEdit = [];
+function atalhosConfigAbrir(){
+  _atalhosEdit = getAtalhos().filter(function(id){ var m=_modById(id); return m && podeAcessar(m); });
+  atalhosRenderConfig();
+  document.getElementById('atalhos-overlay').classList.add('open');
+  document.getElementById('atalhos-sheet').classList.add('open');
+}
+function atalhosConfigFechar(){
+  document.getElementById('atalhos-overlay').classList.remove('open');
+  document.getElementById('atalhos-sheet').classList.remove('open');
+}
+function atalhosRenderConfig(){
+  var box=document.getElementById('atalhos-config-lista'); if(!box) return;
+  var disp = MODULOS.filter(function(m){ return podeAcessar(m); });
+  var sel = {}; _atalhosEdit.forEach(function(id){ sel[id]=true; });
+  var html = '<div class="atcfg-sub">No cabeçalho'+(_atalhosEdit.length?(' ('+_atalhosEdit.length+')'):'')+'</div>';
+  if(!_atalhosEdit.length){
+    html += '<div style="padding:4px 8px 10px;font-size:13px;color:var(--ios-gray)">Nenhum atalho ainda — toque em + abaixo para adicionar.</div>';
+  }
+  _atalhosEdit.forEach(function(id,i){
+    var m=_modById(id); if(!m) return;
+    html += '<div class="atcfg-item">'
+      + '<div class="atcfg-ic" style="background:'+m.bg+'22">'+_atalhoIcone(m)+'</div>'
+      + '<div class="atcfg-nome">'+m.nome+'</div>'
+      + '<button class="atcfg-btn" onclick="atalhosMover('+i+',-1)" '+(i===0?'disabled':'')+' title="Subir">&#9650;</button>'
+      + '<button class="atcfg-btn" onclick="atalhosMover('+i+',1)" '+(i===_atalhosEdit.length-1?'disabled':'')+' title="Descer">&#9660;</button>'
+      + '<button class="atcfg-btn rem" onclick="atalhosRemover(\''+id+'\')" title="Tirar do cabeçalho">&#8211;</button>'
+      + '</div>';
+  });
+  var resto = disp.filter(function(m){ return !sel[m.id]; });
+  if(resto.length){
+    html += '<div class="atcfg-sub" style="margin-top:14px">Disponíveis</div>';
+    resto.forEach(function(m){
+      html += '<div class="atcfg-item">'
+        + '<div class="atcfg-ic" style="background:'+m.bg+'22">'+_atalhoIcone(m)+'</div>'
+        + '<div class="atcfg-nome">'+m.nome+'</div>'
+        + '<button class="atcfg-btn add" onclick="atalhosAdd(\''+m.id+'\')" title="Adicionar ao cabeçalho">+</button>'
+        + '</div>';
+    });
+  }
+  box.innerHTML = html;
+}
+function atalhosAdd(id){ if(_atalhosEdit.indexOf(id)<0) _atalhosEdit.push(id); atalhosRenderConfig(); }
+function atalhosRemover(id){ var i=_atalhosEdit.indexOf(id); if(i>=0) _atalhosEdit.splice(i,1); atalhosRenderConfig(); }
+function atalhosMover(i,dir){ var j=i+dir; if(j<0||j>=_atalhosEdit.length) return; var t=_atalhosEdit[i]; _atalhosEdit[i]=_atalhosEdit[j]; _atalhosEdit[j]=t; atalhosRenderConfig(); }
+function atalhosSalvar(){ setAtalhos(_atalhosEdit); renderAtalhos(); atalhosConfigFechar(); try{ showToast('Atalhos salvos'); }catch(e){} }
 
 // ── FROTA STATUS ──────────────────────────────────────────────
 var _frotaData = {};
