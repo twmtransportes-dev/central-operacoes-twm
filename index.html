@@ -256,6 +256,19 @@
   .ntf-sw.on{background:#34C759}
   .ntf-sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s ease}
   .ntf-sw.on::after{left:21px}
+  /* Sininho de notificações + painel */
+  .ios-sino-btn{position:relative;width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;background:var(--ios-fill);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;font-family:inherit}
+  .ios-sino-btn:active{opacity:.6}
+  .sino-badge{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#FF3B30;color:#fff;font-size:10px;font-weight:800;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--ios-bg,#fff)}
+  .ntfp-item{display:flex;gap:10px;padding:12px;border-radius:12px;background:var(--ios-bg);margin-bottom:8px;cursor:pointer;align-items:flex-start}
+  .ntfp-item.lido{opacity:.6}
+  .ntfp-dot{width:8px;height:8px;border-radius:50%;background:var(--ios-blue);margin-top:5px;flex-shrink:0}
+  .ntfp-item.crit .ntfp-dot{background:#FF3B30}
+  .ntfp-item.lido .ntfp-dot{background:transparent}
+  .ntfp-txt{flex:1;min-width:0}
+  .ntfp-tit{font-size:14px;font-weight:700;color:var(--ios-label);line-height:1.25}
+  .ntfp-desc{font-size:12.5px;color:var(--ios-label2);margin-top:2px;line-height:1.3}
+  .ntfp-time{font-size:11px;color:var(--ios-gray);margin-top:3px}
 
   .ios-navbar-inner{display:flex;align-items:center;justify-content:space-between}
   .ios-page-title{font-size:17px;font-weight:600;color:var(--ios-label)}
@@ -641,6 +654,7 @@
           <div class="nc-date" id="nc-date">--/--</div>
         </div>
         <div class="ios-navbar-online"><div class="ios-navbar-online-dot"></div>ONLINE</div>
+        <button class="ios-sino-btn" id="sino-btn" onclick="sinoAbrir()" title="Notificações" aria-label="Notificações">🔔<span class="sino-badge" id="sino-badge" style="display:none">0</span></button>
         <button class="ios-avatar-btn" id="nav-avatar" onclick="profileAbrir()">
           <span id="nav-avatar-txt">?</span>
         </button>
@@ -714,6 +728,20 @@
 
   <div style="height:16px"></div>
 </div><!-- /screen-main -->
+
+<!-- ══ PAINEL DE AVISOS (sininho) ═════════════════════════════ -->
+<div class="ios-sheet-overlay" id="sino-overlay" onclick="sinoFechar()"></div>
+<div class="ios-sheet" id="sino-sheet">
+  <div class="ios-sheet-handle"></div>
+  <div style="padding:14px 20px 6px;display:flex;align-items:center;justify-content:space-between">
+    <div style="font-size:18px;font-weight:700;color:var(--ios-label)">🔔 Avisos</div>
+    <div style="display:flex;gap:16px;align-items:center">
+      <button onclick="notifsLimpar()" style="border:none;background:none;color:var(--ios-red);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Limpar</button>
+      <button onclick="sinoFechar()" style="border:none;background:none;color:var(--ios-blue);font-size:15px;font-weight:600;cursor:pointer;font-family:inherit">Fechar</button>
+    </div>
+  </div>
+  <div id="sino-lista" style="max-height:62vh;overflow-y:auto;padding:8px 16px 16px"></div>
+</div>
 
 <!-- ══ NOTIFICAÇÕES ═══════════════════════════════════════════ -->
 <div class="ios-sheet-overlay" id="notif-overlay" onclick="notifConfigFechar()"></div>
@@ -964,6 +992,7 @@ async function verificarAlertaAparelho(){
   }catch(e){ /* sem internet ou script antigo: segue sem aviso */ }
 }
 function mostrarAlertaAparelho(a){
+  try{ notificar('conta_aparelho', {titulo:'Novo aparelho entrou na sua conta', texto:(a.nome||'Aparelho desconhecido')+' · '+(a.quando||''), chave:'aparelho_'+a.ts}); }catch(e){}
   if(document.getElementById('alerta-aparelho')) return;
   var box = document.createElement('div'); box.id='alerta-aparelho';
   box.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#7C2D12;color:#fff;padding:14px 16px;font-family:inherit;box-shadow:0 4px 20px rgba(0,0,0,.5)';
@@ -1080,6 +1109,14 @@ function initApp(){
   setTimeout(verificarAlertasSupabase, 2200);
   // Preferências do servidor (atalhos seguem o usuário em outro aparelho); se falhar, fica o local
   setTimeout(sincronizarPrefs, 500);
+  // Sininho: reflete os avisos guardados e dá um toque discreto se houver crítico não lido (aviso ao abrir)
+  try{ atualizarSino(); }catch(e){}
+  setTimeout(function(){
+    try{
+      var c=getNotifs().filter(function(n){return !n.lido && n.critico;}).length;
+      if(c>0 && !document.getElementById('alerta-aparelho')) showToast('🔔 '+c+' aviso'+(c>1?'s':'')+' crítico'+(c>1?'s':'')+' — toque no sino');
+    }catch(e){}
+  }, 1200);
 }
 
 function alertaInicio(msg){
@@ -1375,6 +1412,66 @@ function notifSalvar(){
   notifConfigFechar();
   try{ showToast('Notificações salvas'); }catch(e){}
 }
+
+// ── CENTRAL DE AVISOS (sininho): guarda, mostra e conta as notificações ──
+function _notifsKey(){ var u=getUser(); return 'twm_notifs_'+((u&&u.email)||'anon'); }
+function getNotifs(){ try{ return JSON.parse(localStorage.getItem(_notifsKey())||'[]')||[]; }catch(e){ return []; } }
+function setNotifs(a){ try{ localStorage.setItem(_notifsKey(), JSON.stringify(a.slice(0,50))); }catch(e){} }
+function _escNtf(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+// Qualquer parte do app chama: window.notificar(evento, {titulo, texto, href, chave})
+function notificar(ev, o){
+  o=o||{};
+  if(!notifAtivo(ev)) return;                 // respeita a preferência do usuário
+  var evDef=_notifEvento(ev), critico = !!(evDef && evDef.nivel==='critico');
+  var lista=getNotifs(), chave=o.chave||ev, achou=false;
+  for(var i=0;i<lista.length;i++){ if(lista[i].chave===chave && !lista[i].lido){ lista[i].ts=Date.now(); if(o.texto) lista[i].texto=o.texto; achou=true; break; } }
+  if(!achou){
+    lista.unshift({chave:chave, ev:ev, titulo:o.titulo||(evDef&&evDef.nome)||'Aviso', texto:o.texto||'', href:o.href||'', ts:Date.now(), lido:false, critico:critico});
+  }
+  setNotifs(lista);
+  atualizarSino();
+}
+window.notificar = notificar;
+function _naoLidas(){ var n=0, l=getNotifs(); for(var i=0;i<l.length;i++) if(!l[i].lido) n++; return n; }
+function atualizarSino(){
+  var b=document.getElementById('sino-badge'); if(!b) return;
+  var n=_naoLidas();
+  if(n>0){ b.textContent = n>9?'9+':String(n); b.style.display='flex'; }
+  else b.style.display='none';
+}
+function _tempoRel(ts){
+  var min=Math.floor((Date.now()-ts)/60000);
+  if(min<1) return 'agora'; if(min<60) return 'há '+min+' min';
+  var h=Math.floor(min/60); if(h<24) return 'há '+h+' h';
+  var dias=Math.floor(h/24); if(dias===1) return 'ontem'; if(dias<7) return 'há '+dias+' dias';
+  var dt=new Date(ts); return ('0'+dt.getDate()).slice(-2)+'/'+('0'+(dt.getMonth()+1)).slice(-2);
+}
+function renderSino(){
+  var box=document.getElementById('sino-lista'); if(!box) return;
+  var lista=getNotifs();
+  if(!lista.length){ box.innerHTML='<div style="padding:24px 8px;text-align:center;color:var(--ios-gray);font-size:14px">Nenhum aviso por aqui.</div>'; return; }
+  box.innerHTML = lista.map(function(n){
+    var cls='ntfp-item'+(n.lido?' lido':'')+(n.critico?' crit':'');
+    var onc = n.href ? ' onclick="abrirModulo(\''+_escNtf(n.href)+'\')"' : '';
+    return '<div class="'+cls+'"'+onc+'><div class="ntfp-dot"></div><div class="ntfp-txt">'
+      + '<div class="ntfp-tit">'+_escNtf(n.titulo)+'</div>'
+      + (n.texto?'<div class="ntfp-desc">'+_escNtf(n.texto)+'</div>':'')
+      + '<div class="ntfp-time">'+_tempoRel(n.ts)+'</div></div></div>';
+  }).join('');
+}
+function sinoAbrir(){
+  renderSino();
+  document.getElementById('sino-overlay').classList.add('open');
+  document.getElementById('sino-sheet').classList.add('open');
+  var l=getNotifs(), mudou=false;
+  l.forEach(function(n){ if(!n.lido){ n.lido=true; mudou=true; } });   // ao abrir, marca como lidas
+  if(mudou){ setNotifs(l); atualizarSino(); }
+}
+function sinoFechar(){
+  document.getElementById('sino-overlay').classList.remove('open');
+  document.getElementById('sino-sheet').classList.remove('open');
+}
+function notifsLimpar(){ setNotifs([]); renderSino(); atualizarSino(); }
 
 // ── FROTA STATUS ──────────────────────────────────────────────
 var _frotaData = {};
