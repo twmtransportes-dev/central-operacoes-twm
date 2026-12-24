@@ -226,6 +226,7 @@ body{
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
 <script src="twm-supabase.js"></script>
+<script src="twm-frota.js"></script>
 </head>
 <body>
 
@@ -520,6 +521,23 @@ function recalcularFrotaFiltrada(){
 }
 recalcularFrotaFiltrada();
 
+// Opções do campo "Carreta Reserva": vêm do cadastro único (todas as RB/RBL visíveis
+// no checklist). Se o cadastro não responder, usa a lista antiga — nunca fica vazio à toa.
+function carretasReservaOpcoes() {
+  try {
+    if (window.TWMFrota && TWMFrota.ativo()) {
+      var cars = TWMFrota.lista('CHECKLIST', { tipos: ['CARRETA'] }) || [];
+      var rb = cars.filter(function(it){ return /^(RB|RBL)/.test(String(it.frota||'').toUpperCase()); });
+      if (rb.length) {
+        rb.sort(function(a,b){ return (parseInt(String(a.frota||'').replace(/\D/g,''),10)||0) - (parseInt(String(b.frota||'').replace(/\D/g,''),10)||0); });
+        return rb.map(function(it){ return { vp: it.frota, placa: it.placa||'', reserva: String(it.status||'').toUpperCase()==='RESERVA' }; });
+      }
+    }
+  } catch(e) {}
+  return frotaFiltrada.filter(function(x){ return x.vp.startsWith('RB'); })
+                      .map(function(r){ return { vp: r.vp, placa: r.placa||'', reserva: false }; });
+}
+
 window.addEventListener('online', () => {
   enviarFilaOffline();
 });
@@ -687,6 +705,7 @@ function fecharPerfil() {
 
 function entrarNoApp(motorista) {
   carregarFrotaServidor();
+  try { if (window.TWMFrota) TWMFrota.pronto(); } catch(e) {}   // carrega o cadastro (carretas p/ o campo reserva)
   usuarioLogado = motorista;
   showPage('lista');
   renderLista();
@@ -1079,9 +1098,9 @@ function renderForm() {
     }
 
     if (campo.tipo === 'carreta-reserva') {
-      var rbList = frotaFiltrada.filter(function(x){ return x.vp.startsWith('RB'); });
+      var rbList = carretasReservaOpcoes();
       var opts = '<option value="">Deixar em branco</option>'
-        + rbList.map(function(r){ return '<option value="' + r.vp + '">' + r.vp + ' — ' + r.placa + '</option>'; }).join('');
+        + rbList.map(function(r){ return '<option value="' + r.vp + '">' + r.vp + ' — ' + r.placa + (r.reserva ? ' · reserva' : '') + '</option>'; }).join('');
       addFormCard('<div class="ios-field"><div class="ios-field-label">Carreta Reserva (opcional)</div>'
         + '<select id="f-carreta_reserva" style="font-size:17px;color:var(--ios-label);background:none;border:none;width:100%;outline:none;padding:2px 0;font-family:inherit">'
         + opts + '</select></div>');
