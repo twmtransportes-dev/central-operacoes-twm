@@ -1926,7 +1926,7 @@ function htmlFrota(){
   var d=S.dados; if(!d) return '<div class="vazio">Sem dados.</div>';
   var b=S.frotaBusca.toUpperCase();
   var lista=d.frota.map(function(v,i){ return {v:v,i:i}; }).filter(function(x){ return !b||(x.v.vp+' '+x.v.placa+' '+x.v.carreta+' '+x.v.modelo).toUpperCase().indexOf(b)>=0||(window.TWMCod&&TWMCod.casa(x.v.vp+' '+x.v.carreta,S.frotaBusca)); });
-  var h=htmlUltAtt()+'<input class="inp" id="busca-f" placeholder="Buscar frota, placa ou carreta" value="'+esc(S.frotaBusca)+'" style="margin-bottom:8px"><button class="btn green" id="nova-f">+ Nova frota</button><button class="btn" id="imp-f">📥 Importar do Excel</button>';
+  var h=htmlUltAtt()+'<input class="inp" id="busca-f" placeholder="Buscar frota, placa ou carreta" value="'+esc(S.frotaBusca)+'" style="margin-bottom:8px"><button class="btn green" id="nova-f">+ Nova frota</button><button class="btn" id="imp-f">📥 Importar do Excel</button><button class="btn" id="sync-f">🔄 Sincronizar Relação</button>';
   if(!lista.length) return h+'<div class="vazio">Nada encontrado.</div>';
   return h+lista.map(function(x){ var v=x.v;
     return '<div class="item '+(v.inativo?'off':'')+'" data-fi="'+x.i+'"><b>'+esc(v.vp)+'</b> <small style="display:inline">'+esc(v.placa)+' · '+esc(v.marca)+' '+esc(v.modelo)+' '+esc(v.ano)+'</small>'
@@ -1936,6 +1936,7 @@ function ligarFrota(c){
   var bf=$('busca-f'); if(bf) bf.oninput=function(){ S.frotaBusca=bf.value; var pos=bf.selectionStart; desenhar(); var n=$('busca-f'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} } };
   var nf=$('nova-f'); if(nf) nf.onclick=function(){ editarFrota(null); };
   var imf=$('imp-f'); if(imf) imf.onclick=impAbrir;
+  var syf=$('sync-f'); if(syf) syf.onclick=syncRelacao;
   var uf=$('ult-f'); if(uf) uf.onclick=function(){ histAbrir(0); };
   if(!S.hist && S.dados) histCarregar();
   Array.prototype.forEach.call(c.querySelectorAll('[data-fi]'),function(el){ el.onclick=function(){ menuFrota(+el.dataset.fi); }; });
@@ -2085,6 +2086,15 @@ async function apiPost(action, params){
   return j;
 }
 
+// Sincroniza o cadastro com a planilha "Relação de Equipamentos" (lê ao vivo, não apaga nada)
+async function syncRelacao(){
+  var ok=await confirmar('Sincronizar com a Relação','Lê a planilha <b>Relação de Equipamentos</b> e atualiza o cadastro (carretas, reservas e equipamentos novos). Nada é apagado, e o status (vendido, parado…) é preservado. Continuar?','Sincronizar','green');
+  if(!ok) return;
+  toast('Sincronizando com a Relação…');
+  var r=await api('cad_sync_relacao',{usuario:((user&&user())||{}).nome||'Config do Checklist'});
+  toast((r&&r.msg)||((r&&r.ok)?'Sincronizado':'Erro na sincronização'), (r&&r.ok)?'ok':'err');
+  if(r&&r.ok) recarregarTudo();
+}
 function impAbrir(){
   IMP={lendo:false, lista:null, avisos:[], info:null, arquivo:'', resumo:null, enviando:false};
   abrir('<h2>Importar frota do Excel<button data-x="1">×</button></h2>'
