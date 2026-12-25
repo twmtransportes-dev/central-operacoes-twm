@@ -555,31 +555,68 @@ function carretasReservaOpcoes() {
   return arr;
 }
 
-// ── Campo "Carreta Reserva": várias carretas (cavalo bitrem puxa 2) ──
+// ── Campo "Carreta Reserva": autocomplete, várias carretas (cavalo bitrem puxa 2) ──
+// Vazio = cavalo segue com as carretas de sempre. Preenchido = NAQUELE checklist o
+// cavalo roda com estas carretas no lugar das fixas (unidadesConjunto dá prioridade a
+// carreta_reserva), e a Solicitação de Manutenção se atualiza para o conjunto novo.
 var _crOpts = [], _crSel = [''];
-function _crOptionsHtml(val){
-  return '<option value="">Escolher carreta…</option>' + _crOpts.map(function(r){
-    return '<option value="'+r.vp+'"'+(r.vp===val?' selected':'')+'>'+r.vp+' — '+r.placa+(r.reserva?' · reserva':'')+'</option>';
-  }).join('');
+function _crNorm(s){ return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+function _crMatch(q){
+  q = _crNorm(q);
+  var base = _crOpts;
+  if (q) base = _crOpts.filter(function(r){ return _crNorm(r.vp).indexOf(q)>=0 || _crNorm(r.placa).indexOf(q)>=0; });
+  return base.slice(0, 40);
 }
 function _crSync(){
   var seen={}, vals=[];
-  _crSel.forEach(function(v){ v=(v||'').trim(); if(v && !seen[v]){ seen[v]=1; vals.push(v); } });
+  _crSel.forEach(function(v){
+    v = String(v||'').trim();
+    if (/^\d+$/.test(v)) v = 'RB-' + v;      // só o número → vira RB-xx
+    v = v.toUpperCase();
+    if (v && !seen[v]) { seen[v]=1; vals.push(v); }
+  });
   formDados.carreta_reserva = vals.join('/');
+}
+// Atualiza os chips da Solicitação de Manutenção para o conjunto atual (cavalo + carretas).
+function _crManut(){ try { if (typeof renderCamposManutencao==='function') renderCamposManutencao(); } catch(e){} }
+function _crSugHtml(i){
+  return _crMatch(_crSel[i]||'').map(function(r){
+    return '<div class="cr-op" data-cri="'+i+'" data-v="'+r.vp+'" style="padding:11px 12px;font-size:15px;color:var(--ios-label);cursor:pointer;border-top:1px solid var(--ios-sep)">'
+      + r.vp + ' <span style="color:var(--ios-gray);font-size:13px">' + r.placa + (r.reserva?' · reserva':'') + '</span></div>';
+  }).join('');
 }
 function renderCarretaReserva(){
   var w=document.getElementById('cr-wrap'); if(!w) return;
   w.innerHTML = _crSel.map(function(val,i){
-    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">'
-      + '<select data-cri="'+i+'" style="flex:1;min-width:0;font-size:16px;color:var(--ios-label);background:rgba(120,120,128,.12);border:none;border-radius:8px;outline:none;padding:10px;font-family:inherit">'+_crOptionsHtml(val)+'</select>'
-      + (_crSel.length>1 ? '<button type="button" data-crdel="'+i+'" style="background:none;border:none;color:#FF3B30;font-size:18px;cursor:pointer;padding:4px 8px;flex-shrink:0">✕</button>' : '')
+    return '<div style="position:relative;margin-bottom:6px">'
+      + '<div style="display:flex;align-items:center;gap:8px">'
+      +   '<input class="cr-inp" data-cri="'+i+'" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Digite o RB da carreta…" value="'+String(val||'').replace(/"/g,'&quot;')+'" style="flex:1;min-width:0;font-size:16px;color:var(--ios-label);background:rgba(120,120,128,.12);border:none;border-radius:8px;outline:none;padding:10px;font-family:inherit">'
+      +   (_crSel.length>1 ? '<button type="button" data-crdel="'+i+'" style="background:none;border:none;color:#FF3B30;font-size:18px;cursor:pointer;padding:4px 8px;flex-shrink:0">✕</button>' : '')
+      + '</div>'
+      + '<div class="cr-sug" data-cri="'+i+'" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:50;background:var(--ios-card,#1c1c1e);border:1px solid var(--ios-sep);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);max-height:240px;overflow:auto"></div>'
       + '</div>';
   }).join('');
-  Array.prototype.forEach.call(w.querySelectorAll('select[data-cri]'), function(s){
-    s.onchange=function(){ _crSel[+this.getAttribute('data-cri')]=this.value; _crSync(); };
+
+  Array.prototype.forEach.call(w.querySelectorAll('.cr-inp'), function(inp){
+    var i = +inp.getAttribute('data-cri');
+    var sug = w.querySelector('.cr-sug[data-cri="'+i+'"]');
+    function abrir(){ if(!sug) return; sug.innerHTML=_crSugHtml(i); sug.style.display = sug.innerHTML ? 'block':'none'; }
+    inp.addEventListener('focus', abrir);
+    inp.addEventListener('input', function(){ _crSel[i]=this.value; _crSync(); abrir(); });
+    inp.addEventListener('blur', function(){ setTimeout(function(){ if(sug) sug.style.display='none'; _crManut(); }, 150); });
+  });
+  Array.prototype.forEach.call(w.querySelectorAll('.cr-sug'), function(sug){
+    sug.addEventListener('mousedown', function(e){
+      var op = e.target.closest ? e.target.closest('.cr-op') : null;
+      if (!op && e.target && e.target.classList && e.target.classList.contains('cr-op')) op = e.target;
+      if (!op) return;
+      e.preventDefault();
+      _crSel[+op.getAttribute('data-cri')] = op.getAttribute('data-v');
+      _crSync(); renderCarretaReserva(); _crManut();
+    });
   });
   Array.prototype.forEach.call(w.querySelectorAll('[data-crdel]'), function(b){
-    b.onclick=function(){ _crSel.splice(+this.getAttribute('data-crdel'),1); if(!_crSel.length)_crSel=['']; _crSync(); renderCarretaReserva(); };
+    b.onclick=function(){ _crSel.splice(+this.getAttribute('data-crdel'),1); if(!_crSel.length)_crSel=['']; _crSync(); renderCarretaReserva(); _crManut(); };
   });
   _crSync();
 }
@@ -1150,7 +1187,7 @@ function renderForm() {
       }
       if (!_crSel.length) _crSel = [''];
       addFormCard('<div class="ios-field"><div class="ios-field-label">Carreta Reserva (opcional)</div>'
-        + '<div style="font-size:12px;color:var(--ios-label2);margin:-2px 0 8px">Deixe em branco se estiver com a carreta de sempre. Cavalo bitrem puxa 2 — use "+ carreta".</div>'
+        + '<div style="font-size:12px;color:var(--ios-label2);margin:-2px 0 8px">Deixe em branco se o cavalo estiver com as carretas de sempre. Trocou de carreta? Digite o RB (ex.: 175) e escolha na lista. Cavalo bitrem puxa 2 — use "+ carreta".</div>'
         + '<div id="cr-wrap"></div>'
         + '<button type="button" id="cr-add" style="background:none;border:none;color:var(--ios-blue);font-weight:600;font-size:15px;padding:6px 0;cursor:pointer;font-family:inherit">+ carreta</button></div>');
       renderCarretaReserva();
