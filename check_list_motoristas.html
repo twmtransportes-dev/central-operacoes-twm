@@ -533,13 +533,32 @@ recalcularFrotaFiltrada();
 
 // Opções do campo "Carreta Reserva": vêm do cadastro único (todas as RB/RBL visíveis
 // no checklist). Se o cadastro não responder, usa a lista antiga — nunca fica vazio à toa.
+// Normaliza o código da carreta: "154" → RB-154, "RB-176" → RB-176, "RBL-200" → RBL-200,
+// "RA-915" → RA-915. Lixo (ex.: "RB" sem número, datas, código de cavalo) → null (ignorado).
+function _crCanon(code){
+  var s = String(code||'').trim().toUpperCase().replace(/\s+/g,'');
+  if (!s || s==='-') return null;
+  var m = s.match(/^(R[A-Z]{1,2})?-?(\d{1,4})$/);   // prefixo R.. (RB/RBL/RA) ou número puro
+  if (!m) return null;
+  var pre = m[1] || 'RB';                            // número sozinho assume RB (par da dupla)
+  var num = parseInt(m[2], 10);
+  if (!num) return null;
+  return { vp: pre + '-' + num, key: (pre==='RBL'?'RB':pre) + num, num: num };  // RBL≡RB na chave
+}
+// Só mostra placa se parecer placa (3 letras + dígitos). Esconde data ou texto estranho.
+function _crPlaca(p){
+  var s = String(p||'').trim();
+  if (!s) return '';
+  var c = s.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  return (c.length>=6 && c.length<=8 && /^[A-Z]{3}[0-9]/.test(c)) ? s : '';
+}
 function carretasReservaOpcoes() {
   var mapa = {};
-  function add(vp, placa, reserva){
-    vp = String(vp||'').trim(); if(!vp || vp==='-') return;
-    var k = vp.toUpperCase().replace(/[^A-Z0-9]/g,'');
-    if(!mapa[k]) mapa[k] = { vp: vp, placa: placa||'', reserva: !!reserva };
-    else { if(!mapa[k].placa && placa) mapa[k].placa = placa; if(reserva) mapa[k].reserva = true; }
+  function add(code, placa, reserva){
+    var cn = _crCanon(code); if (!cn) return;
+    var pl = _crPlaca(placa);
+    if(!mapa[cn.key]) mapa[cn.key] = { vp: cn.vp, placa: pl, reserva: !!reserva, num: cn.num };
+    else { if(!mapa[cn.key].placa && pl) mapa[cn.key].placa = pl; if(reserva) mapa[cn.key].reserva = true; }
   }
   // 1) Cadastro único — todas as carretas (inclusive reservas). Lê direto dos dados,
   //    sem depender de o cadastro estar "ativo" (TWMFrota.lista trava quando não está).
@@ -561,7 +580,7 @@ function carretasReservaOpcoes() {
     });
   } catch(e) {}
   var arr = Object.keys(mapa).map(function(k){ return mapa[k]; });
-  arr.sort(function(a,b){ return (parseInt(String(a.vp).replace(/\D/g,''),10)||0) - (parseInt(String(b.vp).replace(/\D/g,''),10)||0); });
+  arr.sort(function(a,b){ return a.num - b.num; });
   return arr;
 }
 
