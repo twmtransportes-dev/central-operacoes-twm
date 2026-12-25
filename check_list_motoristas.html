@@ -524,17 +524,35 @@ recalcularFrotaFiltrada();
 // Opções do campo "Carreta Reserva": vêm do cadastro único (todas as RB/RBL visíveis
 // no checklist). Se o cadastro não responder, usa a lista antiga — nunca fica vazio à toa.
 function carretasReservaOpcoes() {
+  var mapa = {};
+  function add(vp, placa, reserva){
+    vp = String(vp||'').trim(); if(!vp || vp==='-') return;
+    var k = vp.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(!mapa[k]) mapa[k] = { vp: vp, placa: placa||'', reserva: !!reserva };
+    else { if(!mapa[k].placa && placa) mapa[k].placa = placa; if(reserva) mapa[k].reserva = true; }
+  }
+  // 1) Cadastro único — todas as carretas (inclusive reservas). Lê direto dos dados,
+  //    sem depender de o cadastro estar "ativo" (TWMFrota.lista trava quando não está).
   try {
-    if (window.TWMFrota && TWMFrota.ativo()) {
-      var cars = (TWMFrota.lista('CHECKLIST', { tipos: ['CARRETA'] }) || []).slice();
-      if (cars.length) {
-        cars.sort(function(a,b){ return (parseInt(String(a.frota||'').replace(/\D/g,''),10)||0) - (parseInt(String(b.frota||'').replace(/\D/g,''),10)||0); });
-        return cars.map(function(it){ return { vp: it.frota, placa: it.placa||'', reserva: String(it.status||'').toUpperCase()==='RESERVA' }; });
-      }
+    var d = (window.TWMFrota && TWMFrota.dados && TWMFrota.dados()) || null;
+    if (d && d.itens && d.itens.length) {
+      d.itens.forEach(function(it){
+        var t = String(it.tipo||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+        if (t.indexOf('CARRETA')>=0) add(it.frota, it.placa, String(it.status||'').toUpperCase()==='RESERVA');
+      });
     }
   } catch(e) {}
-  return frotaFiltrada.filter(function(x){ return /^(RB|RBL|RA)/.test(String(x.vp||'').toUpperCase()); })
-                      .map(function(r){ return { vp: r.vp, placa: r.placa||'', reserva: false }; });
+  // 2) Reforço: carretas já atreladas a qualquer cavalo (dado do próprio checklist) —
+  //    garante que a lista nunca fique vazia, mesmo com o cadastro ainda carregando.
+  try {
+    (FROTA||[]).forEach(function(f){
+      var c = f && f.carreta;
+      if (c && c !== '-') String(c).split('/').forEach(function(x){ add(x.trim(), '', false); });
+    });
+  } catch(e) {}
+  var arr = Object.keys(mapa).map(function(k){ return mapa[k]; });
+  arr.sort(function(a,b){ return (parseInt(String(a.vp).replace(/\D/g,''),10)||0) - (parseInt(String(b.vp).replace(/\D/g,''),10)||0); });
+  return arr;
 }
 
 // ── Campo "Carreta Reserva": várias carretas (cavalo bitrem puxa 2) ──
@@ -1138,6 +1156,16 @@ function renderForm() {
       renderCarretaReserva();
       var add = document.getElementById('cr-add');
       if (add) add.onclick = function(){ if (_crSel.length < 3) { _crSel.push(''); renderCarretaReserva(); } };
+      // Se o cadastro ainda não carregou, completa a lista quando chegar.
+      try {
+        if (window.TWMFrota && TWMFrota.pronto && !(TWMFrota.dados && TWMFrota.dados())) {
+          TWMFrota.pronto(9000).then(function(){
+            if (!document.getElementById('cr-wrap')) return;
+            var novo = carretasReservaOpcoes();
+            if (novo.length !== _crOpts.length) { _crOpts = novo; renderCarretaReserva(); }
+          });
+        }
+      } catch(e) {}
       return;
     }
 
