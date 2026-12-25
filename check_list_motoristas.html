@@ -611,6 +611,35 @@ function _crSugHtml(i){
       + r.vp + ' <small>' + r.placa + (r.reserva?' · reserva':'') + '</small></div>';
   }).join('');
 }
+// Encaixa a lista no espaço visível (acima do teclado). Abre pra cima se faltar espaço embaixo.
+function _crPos(sug, inp){
+  try{
+    var vv = window.visualViewport;
+    var vh = vv ? vv.height : window.innerHeight;
+    var r = inp.getBoundingClientRect();
+    var below = vh - r.bottom - 12;
+    var above = r.top - 12;
+    var teto = Math.round(vh * 0.6);
+    if (below >= 150 || below >= above) {
+      sug.style.top='100%'; sug.style.bottom='auto'; sug.style.marginTop='6px'; sug.style.marginBottom='0';
+      sug.style.maxHeight = Math.max(120, Math.min(below, teto)) + 'px';
+    } else {
+      sug.style.top='auto'; sug.style.bottom='100%'; sug.style.marginTop='0'; sug.style.marginBottom='6px';
+      sug.style.maxHeight = Math.max(120, Math.min(above, teto)) + 'px';
+    }
+  }catch(e){}
+}
+// Reposiciona a lista aberta quando o teclado entra/sai (uma vez só).
+if (!window._crVVbound && window.visualViewport) {
+  window._crVVbound = true;
+  var _crReposi = function(){
+    Array.prototype.forEach.call(document.querySelectorAll('.cr-sug'), function(s){
+      if (s.style.display==='block') { var slot=s.parentNode, inp=slot&&slot.querySelector('.cr-inp'); if(inp) _crPos(s,inp); }
+    });
+  };
+  window.visualViewport.addEventListener('resize', _crReposi);
+  window.visualViewport.addEventListener('scroll', _crReposi);
+}
 function renderCarretaReserva(){
   var w=document.getElementById('cr-wrap'); if(!w) return;
   w.innerHTML = _crSel.map(function(val,i){
@@ -626,7 +655,7 @@ function renderCarretaReserva(){
   Array.prototype.forEach.call(w.querySelectorAll('.cr-inp'), function(inp){
     var i = +inp.getAttribute('data-cri');
     var sug = w.querySelector('.cr-sug[data-cri="'+i+'"]');
-    function abrir(){ if(!sug) return; sug.innerHTML=_crSugHtml(i); sug.style.display = sug.innerHTML ? 'block':'none'; }
+    function abrir(){ if(!sug) return; sug.innerHTML=_crSugHtml(i); if(sug.innerHTML){ sug.style.display='block'; _crPos(sug, inp); } else { sug.style.display='none'; } }
     inp.addEventListener('focus', abrir);
     inp.addEventListener('input', function(){ _crSel[i]=this.value; _crSync(); abrir(); });
     inp.addEventListener('blur', function(){ setTimeout(function(){ if(sug) sug.style.display='none'; _crManut(); }, 150); });
