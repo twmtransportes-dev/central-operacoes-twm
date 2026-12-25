@@ -655,7 +655,7 @@ function renderCarretaReserva(){
     return '<div class="cr-slot">'
       + '<div style="display:flex;align-items:center;gap:8px">'
       +   '<input class="cr-inp" data-cri="'+i+'" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Digite o RB da carreta…" value="'+String(val||'').replace(/"/g,'&quot;')+'">'
-      +   (_crSel.length>1 ? '<button type="button" class="cr-del" data-crdel="'+i+'">✕</button>' : '')
+      +   ((_crSel.length>1 || String(val||'').trim()) ? '<button type="button" class="cr-del" data-crdel="'+i+'" aria-label="Remover carreta">✕</button>' : '')
       + '</div>'
       + '<div class="cr-sug" data-cri="'+i+'" style="display:none;position:fixed;z-index:9500"></div>'
       + '</div>';
@@ -680,7 +680,13 @@ function renderCarretaReserva(){
     });
   });
   Array.prototype.forEach.call(w.querySelectorAll('[data-crdel]'), function(b){
-    b.onclick=function(){ _crSel.splice(+this.getAttribute('data-crdel'),1); if(!_crSel.length)_crSel=['']; _crSync(); renderCarretaReserva(); _crManut(); };
+    b.onclick=function(){
+      var idx = +this.getAttribute('data-crdel');
+      if (_crSel.length > 1) _crSel.splice(idx, 1);   // várias: remove esta linha
+      else _crSel = [''];                              // só uma: limpa (volta pras carretas de sempre)
+      if (!_crSel.length) _crSel = [''];
+      _crSync(); renderCarretaReserva(); _crManut();
+    };
   });
   _crSync();
 }
