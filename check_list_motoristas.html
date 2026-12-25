@@ -247,7 +247,7 @@ html.twm-v .ios-field input.cr-inp, .ios-field input.cr-inp{flex:1;min-width:0;f
       Central
     </button>
     <span class="ios-nav-title">Check List</span>
-    <span style="display:flex;gap:14px;align-items:center"><button class="ios-nav-action" id="btn-cfg-chk" style="display:none" onclick="abrirConfigChecklist()">⚙️ Config</button><button class="ios-nav-action" onclick="mostrarHistoricoGeral()">Histórico</button></span>
+    <span style="display:flex;gap:14px;align-items:center"><button class="ios-nav-action" id="btn-carretas-chk" style="display:none" onclick="abrirCarretasAdmin()">🚛 Carretas</button><button class="ios-nav-action" id="btn-cfg-chk" style="display:none" onclick="abrirConfigChecklist()">⚙️ Config</button><button class="ios-nav-action" onclick="mostrarHistoricoGeral()">Histórico</button></span>
   </div>
   <div style="padding:12px 20px 0">
     <div class="ios-large-title">Caminhões</div>
@@ -567,7 +567,9 @@ function carretasReservaOpcoes() {
     if (d && d.itens && d.itens.length) {
       d.itens.forEach(function(it){
         var t = String(it.tipo||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
-        if (t.indexOf('CARRETA')>=0) add(it.frota, it.placa, String(it.status||'').toUpperCase()==='RESERVA');
+        var st = String(it.status||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+        var oculta = ['VENDIDO','VENDIDA','DESMOBILIZADO','DESMOBILIZADA','BAIXADO','BAIXADA','INATIVO','INATIVA','SUCATA','SUCATEADO','SUCATEADA'].indexOf(st)>=0;
+        if (t.indexOf('CARRETA')>=0 && !oculta) add(it.frota, it.placa, st==='RESERVA');
       });
     }
   } catch(e) {}
@@ -2639,6 +2641,149 @@ try{
   var b = document.getElementById('btn-cfg-chk');
   if(b && ehMaster()) b.style.display = '';
 }catch(e){}
+})();
+</script>
+
+<!-- ═══ Engrenagem de CARRETAS (só master) — gerencia carretas pelo app ═══ -->
+<script>
+(function(){
+  var CARR_URL = 'https://script.google.com/macros/s/AKfycbwAGLjEDNVAJk9nGujpVd6hTl3QY9Ss9Wl0Sm14TqCHBhdAFEPglhcXSzoN7ktSQjoa/exec';
+  function cuser(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
+  function cmaster(){ try{ return !!JSON.parse(localStorage.getItem('twm_permissoes')||'{}').admin_master; }catch(e){ return false; } }
+  function cesc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  async function carrApi(action, params){
+    var u=cuser(), q=new URLSearchParams();
+    q.set('action',action); q.set('email',u.email||''); q.set('token',u.sessionToken||''); q.set('_',Date.now());
+    Object.keys(params||{}).forEach(function(k){ if(params[k]!==null && params[k]!==undefined) q.set(k,params[k]); });
+    try{ var r=await fetch(CARR_URL+'?'+q.toString()); return await r.json(); }
+    catch(e){ return {ok:false,msg:'Sem conexão com o servidor. Tente de novo.'}; }
+  }
+  var ov=null, _carr=[], _busy=false, _tt=null;
+  function ctoast(m,t){ var e=document.getElementById('carr-toast'); if(!e)return; e.textContent=m; e.style.background=(t==='err'?'#C0392B':(t==='ok'?'#1E8E3E':'#333')); e.style.opacity='1'; e.style.transform='translateX(-50%) translateY(0)'; clearTimeout(_tt); _tt=setTimeout(function(){ e.style.opacity='0'; e.style.transform='translateX(-50%) translateY(20px)'; },3200); }
+
+  function montar(){
+    ov=document.createElement('div'); ov.id='carr-ov';
+    ov.style.cssText='position:fixed;inset:0;z-index:9800;background:var(--ios-bg,#f2f2f7);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch';
+    ov.innerHTML =
+      '<div style="position:sticky;top:0;z-index:2;background:var(--twm-azul,#3D63B8);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 16px">'
+      +  '<button id="carr-voltar" style="background:none;border:none;color:#fff;font-size:16px;cursor:pointer;font-family:inherit">‹ Checklist</button>'
+      +  '<div style="font-weight:700;font-size:17px">🚛 Carretas</div>'
+      +  '<button id="carr-add" style="background:rgba(255,255,255,.2);border:none;color:#fff;font-size:14px;font-weight:700;border-radius:10px;padding:7px 12px;cursor:pointer;font-family:inherit">+ Adicionar</button>'
+      +'</div>'
+      +'<div style="padding:10px 16px;font-size:13px;color:var(--ios-label2,#666)">As mudanças valem na hora: gravam no Cadastro, na Relação de Equipamentos e no banco (Supabase), com histórico.</div>'
+      +'<div id="carr-lista" style="padding:0 12px 40px"></div>'
+      +'<div id="carr-modal" style="display:none;position:fixed;inset:0;z-index:9850;background:rgba(0,0,0,.5);align-items:flex-end;justify-content:center"></div>'
+      +'<div id="carr-toast" style="position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:#333;color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;font-weight:600;z-index:9900;opacity:0;transition:.25s;max-width:90vw;text-align:center"></div>';
+    document.body.appendChild(ov);
+    document.getElementById('carr-voltar').onclick=fechar;
+    document.getElementById('carr-add').onclick=function(){ formCarreta(null); };
+    document.getElementById('carr-modal').onclick=function(e){ if(e.target===this){ this.style.display='none'; this.innerHTML=''; } };
+  }
+  function fechar(){ if(ov){ ov.style.display='none'; } document.body.style.overflow=''; }
+
+  function chip(txt,bg){ return '<span style="font-size:11px;font-weight:700;color:#fff;background:'+bg+';border-radius:8px;padding:3px 8px;white-space:nowrap">'+txt+'</span>'; }
+  function render(){
+    var box=document.getElementById('carr-lista'); if(!box) return;
+    if(!_carr.length){ box.innerHTML='<div style="text-align:center;color:var(--ios-label2,#888);padding:40px 10px">Nenhuma carreta encontrada.</div>'; return; }
+    var ativas=_carr.filter(function(c){return !c.oculta;}), fora=_carr.filter(function(c){return c.oculta;});
+    function card(c){
+      var st = c.oculta ? chip('DESMOBILIZADA','#8E8E93') : (String(c.status||'').toUpperCase()==='RESERVA'?chip('RESERVA','#FF9500'):chip('ATIVA','#1E8E3E'));
+      var atr = c.atrelada_a ? '<div style="font-size:12px;color:var(--ios-label2,#777);margin-top:2px">no cavalo '+cesc(c.atrelada_a)+'</div>' : '';
+      var btns = c.oculta
+        ? '<button data-acao="reativar" data-cod="'+cesc(c.frota)+'" style="background:var(--twm-azul,#3D63B8);border:none;color:#fff;font-size:13px;font-weight:700;border-radius:9px;padding:8px 12px;cursor:pointer;font-family:inherit">Reativar</button>'
+        : '<button data-acao="editar" data-cod="'+cesc(c.frota)+'" style="background:var(--ios-fill,#e9e9ec);border:none;color:var(--ios-label,#111);font-size:13px;font-weight:600;border-radius:9px;padding:8px 12px;cursor:pointer;font-family:inherit">Editar</button>'
+          +'<button data-acao="desmob" data-cod="'+cesc(c.frota)+'" style="background:none;border:1px solid #E8833A;color:#E8833A;font-size:13px;font-weight:600;border-radius:9px;padding:8px 12px;cursor:pointer;font-family:inherit">Desmobilizar</button>';
+      return '<div style="background:var(--ios-bg2,#fff);border-radius:14px;padding:12px 14px;margin-bottom:8px">'
+        +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:17px;font-weight:700;color:var(--ios-label,#111)">'+cesc(c.frota)+'</div>'+st+'</div>'
+        +'<div style="font-size:13px;color:var(--ios-label2,#777);margin-top:2px">'+(c.placa?('Placa '+cesc(c.placa)):'sem placa')+'</div>'+atr
+        +'<div style="display:flex;gap:8px;margin-top:10px">'+btns+'</div></div>';
+    }
+    var html='';
+    html+='<div style="font-size:12px;font-weight:700;color:var(--ios-gray,#999);text-transform:uppercase;letter-spacing:.5px;margin:14px 4px 8px">Na frota ('+ativas.length+')</div>';
+    html+=ativas.map(card).join('')||'<div style="color:var(--ios-label2,#888);padding:4px">Nenhuma ativa.</div>';
+    if(fora.length){ html+='<div style="font-size:12px;font-weight:700;color:var(--ios-gray,#999);text-transform:uppercase;letter-spacing:.5px;margin:18px 4px 8px">Desmobilizadas ('+fora.length+')</div>'+fora.map(card).join(''); }
+    box.innerHTML=html;
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-acao]'),function(b){
+      b.onclick=function(){ var cod=this.getAttribute('data-cod'), a=this.getAttribute('data-acao');
+        if(a==='editar'){ formCarreta(_carr.filter(function(x){return x.frota===cod;})[0]); }
+        else if(a==='desmob'){ confirmarDesmob(cod); }
+        else if(a==='reativar'){ formReativar(cod); }
+      };
+    });
+  }
+
+  function modalHTML(inner){
+    var m=document.getElementById('carr-modal');
+    m.innerHTML='<div style="background:var(--ios-bg,#fff);border-radius:18px 18px 0 0;width:100%;max-width:560px;padding:18px 16px 26px;max-height:90vh;overflow:auto">'+inner+'</div>';
+    m.style.display='flex';
+  }
+  function fecharModal(){ var m=document.getElementById('carr-modal'); if(m){ m.style.display='none'; m.innerHTML=''; } }
+
+  function campoHTML(id,label,val,ph){
+    return '<div style="margin-bottom:12px"><div style="font-size:12px;font-weight:600;color:var(--ios-gray,#888);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">'+label+'</div>'
+      +'<input id="'+id+'" value="'+cesc(val||'')+'" placeholder="'+cesc(ph||'')+'" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:100%;font-size:16px;padding:12px;border:1px solid var(--ios-sep,#ddd);border-radius:10px;background:var(--ios-bg2,#fff);color:var(--ios-label,#111);font-family:inherit;outline:none"></div>';
+  }
+  function formCarreta(c){
+    var novo=!c;
+    var inner='<div style="font-size:18px;font-weight:700;margin-bottom:14px;color:var(--ios-label,#111)">'+(novo?'Adicionar carreta':'Editar '+cesc(c.frota))+'</div>'
+      +campoHTML('carr-f-num','Número (ex.: RB-90, RBL-200, RA-915)', novo?'':c.frota, 'RB-___')
+      +campoHTML('carr-f-placa','Placa', novo?'':(c.placa||''), 'ABC-1D23')
+      +(novo?'<label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ios-label,#111);margin:4px 0 14px"><input type="checkbox" id="carr-f-res" style="width:20px;height:20px"> Entrar como reserva</label>':'')
+      +'<div style="display:flex;gap:10px;margin-top:6px">'
+      +'<button id="carr-f-ok" style="flex:1;background:var(--twm-azul,#3D63B8);border:none;color:#fff;font-size:16px;font-weight:700;border-radius:12px;padding:13px;cursor:pointer;font-family:inherit">Salvar</button>'
+      +'<button id="carr-f-cancel" style="background:var(--ios-fill,#e9e9ec);border:none;color:var(--ios-label,#111);font-size:16px;border-radius:12px;padding:13px 18px;cursor:pointer;font-family:inherit">Cancelar</button></div>';
+    modalHTML(inner);
+    document.getElementById('carr-f-cancel').onclick=fecharModal;
+    document.getElementById('carr-f-ok').onclick=function(){
+      var num=(document.getElementById('carr-f-num').value||'').trim();
+      var placa=(document.getElementById('carr-f-placa').value||'').trim();
+      if(!num){ ctoast('Informe o número da carreta.','err'); return; }
+      if(novo){ var res=document.getElementById('carr-f-res').checked; acao('adicionar',{frota:num,placa:placa,reserva:res?1:0}); }
+      else{ acao('editar',{frota:c.frota, novaFrota:num, placa:placa}); }
+    };
+  }
+  function confirmarDesmob(cod){
+    var inner='<div style="font-size:18px;font-weight:700;margin-bottom:8px;color:var(--ios-label,#111)">Desmobilizar '+cesc(cod)+'?</div>'
+      +'<div style="font-size:14px;color:var(--ios-label2,#666);margin-bottom:14px">Ela sai da lista do checklist, mas fica no histórico e pode ser reativada depois.</div>'
+      +campoHTML('carr-d-motivo','Motivo (opcional)','','ex.: vendida, oficina externa...')
+      +'<div style="display:flex;gap:10px;margin-top:6px">'
+      +'<button id="carr-d-ok" style="flex:1;background:#E8833A;border:none;color:#fff;font-size:16px;font-weight:700;border-radius:12px;padding:13px;cursor:pointer;font-family:inherit">Desmobilizar</button>'
+      +'<button id="carr-d-cancel" style="background:var(--ios-fill,#e9e9ec);border:none;color:var(--ios-label,#111);font-size:16px;border-radius:12px;padding:13px 18px;cursor:pointer;font-family:inherit">Cancelar</button></div>';
+    modalHTML(inner);
+    document.getElementById('carr-d-cancel').onclick=fecharModal;
+    document.getElementById('carr-d-ok').onclick=function(){ acao('desmobilizar',{frota:cod, motivo:(document.getElementById('carr-d-motivo').value||'').trim()}); };
+  }
+  function formReativar(cod){
+    var inner='<div style="font-size:18px;font-weight:700;margin-bottom:14px;color:var(--ios-label,#111)">Reativar '+cesc(cod)+'</div>'
+      +'<label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ios-label,#111);margin-bottom:16px"><input type="checkbox" id="carr-r-res" style="width:20px;height:20px"> Reativar como reserva</label>'
+      +'<div style="display:flex;gap:10px"><button id="carr-r-ok" style="flex:1;background:var(--twm-azul,#3D63B8);border:none;color:#fff;font-size:16px;font-weight:700;border-radius:12px;padding:13px;cursor:pointer;font-family:inherit">Reativar</button>'
+      +'<button id="carr-r-cancel" style="background:var(--ios-fill,#e9e9ec);border:none;color:var(--ios-label,#111);font-size:16px;border-radius:12px;padding:13px 18px;cursor:pointer;font-family:inherit">Cancelar</button></div>';
+    modalHTML(inner);
+    document.getElementById('carr-r-cancel').onclick=fecharModal;
+    document.getElementById('carr-r-ok').onclick=function(){ acao('reativar',{frota:cod, reserva:document.getElementById('carr-r-res').checked?1:0}); };
+  }
+
+  async function carregar(){
+    var box=document.getElementById('carr-lista'); if(box) box.innerHTML='<div style="text-align:center;color:var(--ios-label2,#888);padding:40px">Carregando…</div>';
+    var r=await carrApi('cad_carretas');
+    if(r && r.ok){ _carr=r.carretas||[]; render(); } else { if(box) box.innerHTML='<div style="text-align:center;color:#C0392B;padding:30px">'+cesc((r&&r.msg)||'Erro ao carregar.')+'</div>'; }
+  }
+  async function acao(ac, params){
+    if(_busy) return; _busy=true;
+    var btns=document.querySelectorAll('#carr-modal button'); Array.prototype.forEach.call(btns,function(b){ b.disabled=true; b.style.opacity='.6'; });
+    var r=await carrApi('cad_carreta', Object.assign({acao:ac}, params));
+    _busy=false;
+    if(r && r.ok){ if(r.carretas) _carr=r.carretas; fecharModal(); render(); ctoast(r.msg||'Pronto!','ok'); }
+    else { Array.prototype.forEach.call(btns,function(b){ b.disabled=false; b.style.opacity='1'; }); ctoast((r&&r.msg)||'Erro ao salvar.','err'); }
+  }
+
+  window.abrirCarretasAdmin=function(){
+    if(!cmaster()){ alert('Somente o administrador master pode gerenciar carretas.'); return; }
+    if(!ov) montar();
+    ov.style.display='block'; document.body.style.overflow='hidden';
+    carregar();
+  };
+  try{ var b=document.getElementById('btn-carretas-chk'); if(b && cmaster()) b.style.display=''; }catch(e){}
 })();
 </script>
 
