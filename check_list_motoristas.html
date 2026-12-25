@@ -2766,7 +2766,11 @@ try{
   async function carregar(){
     var box=document.getElementById('carr-lista'); if(box) box.innerHTML='<div style="text-align:center;color:var(--ios-label2,#888);padding:40px">Carregando…</div>';
     var r=await carrApi('cad_carretas');
-    if(r && r.ok){ _carr=r.carretas||[]; render(); } else { if(box) box.innerHTML='<div style="text-align:center;color:#C0392B;padding:30px">'+cesc((r&&r.msg)||'Erro ao carregar.')+'</div>'; }
+    if(r && r.ok){ _carr=r.carretas||[]; render(); }
+    else {
+      var hint = (r && /desconhecid|instalad|não foi/i.test(String(r.msg||''))) ? '<div style="font-size:13px;color:var(--ios-label2,#777);margin-top:8px">Publique a versão nova dos arquivos .gs no Script do Checklist e tente de novo.</div>' : '';
+      if(box) box.innerHTML='<div style="text-align:center;color:#C0392B;padding:30px">'+cesc((r&&r.msg)||'Erro ao carregar.')+hint+'</div>';
+    }
   }
   async function acao(ac, params){
     if(_busy) return; _busy=true;
