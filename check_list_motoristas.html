@@ -611,34 +611,43 @@ function _crSugHtml(i){
       + r.vp + ' <small>' + r.placa + (r.reserva?' · reserva':'') + '</small></div>';
   }).join('');
 }
-// Encaixa a lista no espaço visível (acima do teclado). Abre pra cima se faltar espaço embaixo.
+// A lista usa position:fixed p/ NÃO ser cortada pelo card (.ios-form tem overflow:hidden).
+// Encaixa no espaço visível (acima do teclado) e abre pra cima se faltar espaço embaixo.
 function _crPos(sug, inp){
   try{
     var vv = window.visualViewport;
-    var vh = vv ? vv.height : window.innerHeight;
+    var winH = window.innerHeight;
+    var vTop = vv ? vv.offsetTop : 0;
+    var visH = vv ? vv.height : winH;
     var r = inp.getBoundingClientRect();
-    var below = vh - r.bottom - 12;
-    var above = r.top - 12;
-    var teto = Math.round(vh * 0.6);
+    var below = (vTop + visH) - r.bottom - 12;
+    var above = r.top - vTop - 12;
+    var teto = Math.round(visH * 0.62);
+    sug.style.position='fixed';
+    sug.style.left = Math.round(r.left) + 'px';
+    sug.style.width = Math.round(r.width) + 'px';
+    sug.style.right = 'auto';
+    sug.style.marginTop='0'; sug.style.marginBottom='0';
     if (below >= 150 || below >= above) {
-      sug.style.top='100%'; sug.style.bottom='auto'; sug.style.marginTop='6px'; sug.style.marginBottom='0';
-      sug.style.maxHeight = Math.max(120, Math.min(below, teto)) + 'px';
+      sug.style.top = Math.round(r.bottom + 6) + 'px'; sug.style.bottom='auto';
+      sug.style.maxHeight = Math.max(140, Math.min(below, teto)) + 'px';
     } else {
-      sug.style.top='auto'; sug.style.bottom='100%'; sug.style.marginTop='0'; sug.style.marginBottom='6px';
-      sug.style.maxHeight = Math.max(120, Math.min(above, teto)) + 'px';
+      sug.style.top='auto'; sug.style.bottom = Math.round(winH - r.top + 6) + 'px';
+      sug.style.maxHeight = Math.max(140, Math.min(above, teto)) + 'px';
     }
   }catch(e){}
 }
-// Reposiciona a lista aberta quando o teclado entra/sai (uma vez só).
-if (!window._crVVbound && window.visualViewport) {
+// Reposiciona/fecha a lista aberta quando o teclado entra/sai ou a tela rola (uma vez só).
+if (!window._crVVbound) {
   window._crVVbound = true;
   var _crReposi = function(){
     Array.prototype.forEach.call(document.querySelectorAll('.cr-sug'), function(s){
       if (s.style.display==='block') { var slot=s.parentNode, inp=slot&&slot.querySelector('.cr-inp'); if(inp) _crPos(s,inp); }
     });
   };
-  window.visualViewport.addEventListener('resize', _crReposi);
-  window.visualViewport.addEventListener('scroll', _crReposi);
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', _crReposi); window.visualViewport.addEventListener('scroll', _crReposi); }
+  window.addEventListener('scroll', _crReposi, true);
+  window.addEventListener('resize', _crReposi);
 }
 function renderCarretaReserva(){
   var w=document.getElementById('cr-wrap'); if(!w) return;
@@ -648,7 +657,7 @@ function renderCarretaReserva(){
       +   '<input class="cr-inp" data-cri="'+i+'" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Digite o RB da carreta…" value="'+String(val||'').replace(/"/g,'&quot;')+'">'
       +   (_crSel.length>1 ? '<button type="button" class="cr-del" data-crdel="'+i+'">✕</button>' : '')
       + '</div>'
-      + '<div class="cr-sug" data-cri="'+i+'" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:6px;z-index:50"></div>'
+      + '<div class="cr-sug" data-cri="'+i+'" style="display:none;position:fixed;z-index:9500"></div>'
       + '</div>';
   }).join('');
 
