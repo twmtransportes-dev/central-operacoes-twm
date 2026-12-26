@@ -1557,29 +1557,65 @@ function _kmBox(html, cor, fundo){
   b.style.cssText='display:block;margin:6px 0 2px;padding:7px 9px;border-radius:9px;font-size:12.5px;line-height:1.35;color:'+cor+';background:'+fundo;
   b.innerHTML=html;
 }
+// Regra: com leitura boa e recente da Sascar, o KM fica TRAVADO no KM do rastreador.
+// O campo só libera para digitar quando a Sascar está com problema (leitura irreal/falha, sem leitura,
+// leitura parada há 12 h ou mais), quando o caminhão não tem rastreador, ou se não der para consultar
+// (sem internet, script antigo): o checklist NUNCA fica bloqueado.
+function _kmTravar(inp, travar){
+  if(!inp) return;
+  inp.readOnly = !!travar;
+  inp.style.color = travar ? '#1E3A8A' : 'var(--ios-label)';
+  inp.style.fontWeight = travar ? '700' : '';
+  var lab = inp.parentNode && inp.parentNode.querySelector('.ios-field-label');
+  if(lab) lab.innerHTML = travar ? 'KM Atual 🔒 <span style="font-weight:500;color:var(--ios-label2)">(rastreador)</span>' : (lab.getAttribute('data-orig') || lab.innerHTML);
+}
 function _kmSascar(frota){
   _kmSas = null;
+  var inp0=document.getElementById('f-km_atual');
+  var lab0 = inp0 && inp0.parentNode && inp0.parentNode.querySelector('.ios-field-label');
+  if(lab0 && !lab0.getAttribute('data-orig')) lab0.setAttribute('data-orig', lab0.innerHTML);
   var u={}; try{ u=JSON.parse(localStorage.getItem('twm_user_cache')||'{}')||{}; }catch(e){}
-  if(!frota || !u.email || !u.sessionToken || !KM_SAS_URL) return;
+  if(!frota || !u.email || !u.sessionToken || !KM_SAS_URL || !inp0) return;
   var x; try{ x=new XMLHttpRequest(); }catch(e){ return; }
+  var resolvido=false;
+  function manual(msg){
+    if(resolvido) return; resolvido=true;
+    var inp=document.getElementById('f-km_atual'); if(!inp) return;
+    _kmTravar(inp,false); inp.placeholder='KM Atual';
+    _kmBox(msg||'');
+  }
+  // enquanto consulta (no máximo ~9 s), segura o campo para o motorista não digitar por cima
+  inp0.readOnly=true; inp0.placeholder='Buscando KM do rastreador…';
+  _kmBox('📡 Buscando o KM no rastreador…', '#1E3A8A', '#EFF6FF');
+  setTimeout(function(){ manual('Não consegui buscar o KM do rastreador agora. Digite o KM do painel.'); }, 9500);
   x.timeout=8000;
+  x.ontimeout=function(){ manual('Não consegui buscar o KM do rastreador agora. Digite o KM do painel.'); };
+  x.onerror=function(){ manual('Sem conexão com o rastreador. Digite o KM do painel.'); };
   x.open('GET', KM_SAS_URL+'?action=sas_km&frota='+encodeURIComponent(frota)+'&email='+encodeURIComponent(u.email)+'&token='+encodeURIComponent(u.sessionToken)+'&_='+Date.now(), true);
   x.onload=function(){
+    if(resolvido) return;
     var j=null; try{ j=JSON.parse(x.responseText); }catch(e){}
     var inp=document.getElementById('f-km_atual');
-    if(!j || !j.ok || !j.achou || !inp || formDados.veiculo!==frota) return;   // script antigo / caminhão sem Sascar: campo manual
+    if(!inp || formDados.veiculo!==frota){ manual(''); return; }
+    if(!j || !j.ok || !j.achou){ manual(''); return; }             // script antigo / caminhão sem rastreador: manual como sempre
     _kmSas=j;
-    var idadeH = (Date.now()-_kmMs(j.km_em))/3600000, temKm = j.km!=='' && j.km!==null && +j.km>0, recente = temKm && idadeH < 12;
-    var vazio = !String(inp.value||'').trim();
-    if(vazio && recente){ inp.value=String(Math.round(+j.km)); formDados.km_atual=inp.value; }
-    if(j.status==='FALHA'){
-      _kmBox('⚠ <b>A última leitura de KM da Sascar não teve êxito</b> ('+String(j.motivo||'falha de leitura')+'). '
-        +(recente&&vazio?'Preenchido com o último KM válido ('+_kmQuando(j.km_em)+'). ':'')+'<b>Confira o painel e corrija se precisar.</b>', '#991B1B', '#FEF2F2');
-    } else if(recente){
-      _kmBox('📡 KM da Sascar: <b>'+_kmFmt(j.km)+'</b> (lido '+_kmQuando(j.km_em)+').'+(vazio?' Já preenchido —':'')+' confira o painel e corrija se estiver diferente.', '#1E3A8A', '#EFF6FF');
+    var idadeH=(Date.now()-_kmMs(j.km_em))/3600000, temKm=j.km!==''&&j.km!==null&&+j.km>0;
+    var problema='';
+    if(j.status==='FALHA') problema='a última leitura não teve êxito ('+String(j.motivo||'falha de leitura')+')';
+    else if(!temKm) problema='o rastreador ainda não mandou nenhum KM válido';
+    else if(!(idadeH<12)) problema='o KM do rastreador está parado desde '+_kmQuando(j.km_em);
+    if(problema){
+      inp.value=''; formDados.km_atual='';
+      manual('⚠ <b>KM do rastreador com problema</b>: '+problema+'. <b>Digite o KM do painel.</b>');
+      _kmBox('⚠ <b>KM do rastreador com problema</b>: '+problema+'. <b>Digite o KM do painel.</b>', '#991B1B', '#FEF2F2');
+      return;
     }
+    resolvido=true;
+    inp.value=String(Math.round(+j.km)); formDados.km_atual=inp.value; inp.placeholder='KM Atual';
+    _kmTravar(inp,true);
+    _kmBox('🔒 KM preenchido automaticamente pelo rastreador (Sascar), lido '+_kmQuando(j.km_em)+'. Se estiver diferente do painel, avise a manutenção.', '#1E3A8A', '#EFF6FF');
   };
-  try{ x.send(); }catch(e){}
+  try{ x.send(); }catch(e){ manual(''); }
 }
 // aviso (sem bloquear) quando o KM digitado fica muito longe do KM da Sascar
 function _kmConferir(){
