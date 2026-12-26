@@ -6,3 +6,7 @@ var TWM_PAINEL_URL = 'https://script.google.com/macros/s/AKfycbwDD9IzGouMXNOdEXT
 /* URL da implantação do script "Monitor Supabase" (termina em /exec). Vazia = monitor ainda não ligado
    (o módulo mostra o passo a passo e a tela inicial não procura alertas). */
 var TWM_SUPABASE_MONITOR_URL = 'https://script.google.com/macros/s/AKfycbwKY_LNggFvSq84HyHxaC7KxIhve7UucExnjslQNxPrzA_9Ho4HHk4PIvyePvIYz7CC6g/exec';
+
+/* URL da implantação do script "Integração Sascar" (termina em /exec). Vazia = integração ainda não ligada
+   (o módulo Rastreamento mostra o passo a passo). Usuário e senha da Sascar NUNCA ficam aqui: só no servidor. */
+var TWM_SASCAR_URL = '';

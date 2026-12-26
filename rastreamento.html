@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111827">
+<title>TWM — Rastreamento Sascar</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+(function(){var p='auto';try{p=localStorage.getItem('twm_tema')||'auto';}catch(e){}var h=new Date().getHours();var claro=p==='claro'||(p!=='escuro'&&h>=6&&h<18);if(claro)document.documentElement.classList.add('light');})();
+</script>
+<style>
+:root{--bg:#0A0A0F;--bg2:#0F0F18;--brd:rgba(255,255,255,.06);--brd2:rgba(255,255,255,.13);--tx:#F0EEF8;--mu:#7A7890;--blue2:#60A5FA;--azul:#3D63B8;--green:#10B981;--red:#EF4444;--amber:#F59E0B}
+.light{--bg:#F4F3FF;--bg2:#fff;--brd:rgba(0,0,0,.07);--brd2:rgba(0,0,0,.13);--tx:#1A1A2E;--mu:#6B6880;--blue2:#1D4ED8}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.hd{background:#111827;padding:0 14px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.hd-title{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#fff;white-space:nowrap}
+.hd-back{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.8);text-decoration:none;white-space:nowrap}
+.tabs{display:flex;gap:6px;padding:10px 14px 0;max-width:900px;margin:0 auto}
+.tabs button{flex:1;padding:10px;border:1px solid var(--brd2);border-radius:11px;background:var(--bg2);color:var(--tx);font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;cursor:pointer}
+.tabs button.on{background:var(--azul);border-color:var(--azul);color:#fff}
+.content{padding:12px 14px 40px;max-width:900px;margin:0 auto}
+.box{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:14px;margin-bottom:12px}
+.box h3{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.box h3 small{margin-left:auto;font-family:'Barlow',sans-serif;font-size:11px;font-weight:600;color:var(--mu);text-transform:none;letter-spacing:0}
+.box p{font-size:13px;color:var(--mu);line-height:1.45}
+.btn{display:inline-block;padding:10px 14px;border:none;border-radius:11px;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;background:var(--azul);color:#fff;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.55}.btn.sec{background:transparent;border:1px solid var(--brd2);color:var(--tx)}
+.st{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dot{width:14px;height:14px;border-radius:50%;flex:0 0 14px;background:var(--mu)}
+.dot.g{background:var(--green);box-shadow:0 0 0 5px rgba(16,185,129,.18)}.dot.a{background:var(--amber);box-shadow:0 0 0 5px rgba(245,158,11,.18)}.dot.r{background:var(--red);box-shadow:0 0 0 5px rgba(239,68,68,.2)}
+.st-txt{flex:1;min-width:160px}.st-txt b{display:block;font-size:16px}.st-txt span{font-size:12px;color:var(--mu)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.kpi{background:var(--bg2);border:1px solid var(--brd2);border-radius:12px;padding:10px}
+.kpi b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:900;line-height:1}
+.kpi span{display:block;font-size:10.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-top:4px}
+.busca{width:100%;padding:12px;border:1px solid var(--brd2);border-radius:11px;background:var(--bg2);color:var(--tx);font-size:16px;font-family:inherit;margin-bottom:10px;outline:none}
+.vc{background:var(--bg2);border:1px solid var(--brd2);border-radius:13px;padding:12px;margin-bottom:8px}
+.vc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vc-fr{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:900}
+.vc-pl{font-size:12px;color:var(--mu);font-weight:600}
+.tag{font-size:11px;font-weight:800;border-radius:7px;padding:3px 8px;color:#fff;white-space:nowrap}
+.vc-lin{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:13px}
+.vc-lin span{color:var(--mu)}.vc-lin b{font-weight:700}
+.vc-end{font-size:13px;color:var(--mu);margin-top:6px;line-height:1.35}
+.vc-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;flex-wrap:wrap}
+.vc-foot small{font-size:12px;color:var(--mu)}
+.mapa{font-size:13px;font-weight:700;color:var(--blue2);text-decoration:none}
+.cx{display:flex;align-items:flex-start;gap:10px;border-bottom:1px solid var(--brd);padding:11px 0}
+.cx:last-child{border-bottom:none}
+.cx-txt{flex:1;min-width:0}.cx-txt b{display:block;font-size:14px}.cx-txt span{display:block;font-size:12px;color:var(--mu);margin-top:2px;line-height:1.35}
+.sw{position:relative;width:50px;height:30px;flex:0 0 50px;border-radius:15px;background:rgba(122,120,144,.35);border:none;cursor:pointer;transition:.2s}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:var(--green)}.sw.on::after{left:23px}.sw:disabled{opacity:.5;cursor:default}
+.lock{font-size:12px;font-weight:800;color:var(--mu);white-space:nowrap;padding-top:4px}
+.info{font-size:12.5px;color:var(--mu);background:rgba(96,165,250,.08);border:1px solid rgba(96,165,250,.25);border-radius:10px;padding:9px 11px;margin-top:8px;line-height:1.45}
+.err{font-size:13px;color:var(--red);margin-top:6px}
+.hist{font-size:12px;border-bottom:1px solid var(--brd);padding:6px 2px;color:var(--mu)}.hist b{color:var(--tx);font-weight:600}
+.passos{font-size:13px;line-height:1.55;padding-left:18px}.passos li{margin-bottom:6px}
+.passos code{font-size:12px;background:rgba(122,120,144,.15);padding:1px 5px;border-radius:5px}
+.vazio{text-align:center;color:var(--mu);padding:26px 10px;font-size:14px}
+select{padding:9px;border-radius:10px;border:1px solid var(--brd2);background:var(--bg2);color:var(--tx);font-size:15px;font-family:inherit}
+@media(max-width:560px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<link rel="stylesheet" href="twm-visual.css">
+<script src="twm-visual.js"></script>
+<script src="twm-config.js"></script>
+</head>
+<body>
+<div class="hd"><a class="hd-back" href="index.html">‹ Início</a><div class="hd-title">🛰 Rastreamento</div><div style="width:50px"></div></div>
+<div class="tabs" id="tabs" style="display:none"><button id="t-frota" class="on">Frota</button><button id="t-cfg">⚙ Conexões</button></div>
+<div class="content" id="app"><div class="vazio">Carregando…</div></div>
+
+<script>
+// Rastreamento Sascar — os dados vêm do script "Integração Sascar" (servidor).
+// O celular NUNCA fala com a Sascar: pede ao servidor, que consulta no máximo 1x por minuto
+// (não importa quantas pessoas abram) e guarda o resultado para todos.
+var CACHE_KEY = 'twm_sascar_cache';
+var S = {aba:'frota', dados:null, cfg:null, busca:'', atualizando:false, erro:'', bloqueado:false, salvando:false, testando:false, teste:null};
+
+function URL_SAS(){ try { return String(window.TWM_SASCAR_URL || '').trim(); } catch(e){ return ''; } }
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function $(id){ return document.getElementById(id); }
+function user(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
+function perm(){ try{ return JSON.parse(localStorage.getItem('twm_permissoes')||'{}')||{}; }catch(e){ return {}; } }
+function ehMaster(){ return !!perm().admin_master; }
+// dataPacote vem em GMT (manual SasIntegra, campo dataPacote) → conta o "há X min" por ela
+function msData(txt, fuso){ var m=String(txt||'').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)/); if(!m) return 0; return new Date(m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':'+m[6]+(fuso||'Z')).getTime(); }
+function quando(ms){
+  if(!ms) return '—'; var d=Math.round((Date.now()-ms)/60000);
+  if(d<1) return 'agora'; if(d<60) return 'há '+d+' min'; if(d<1440) return 'há '+Math.floor(d/60)+' h '+(d%60)+' min';
+  var dt=new Date(ms); return dt.toLocaleDateString('pt-BR')+' '+String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
+}
+function num(x){ var n=+x; return isFinite(n) && x!=='' ? n.toLocaleString('pt-BR') : '—'; }
+function lerCache(){ try{ var c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null'); return (c && c.posicoes) ? c : null; }catch(e){ return null; } }
+function gravarCache(d){ try{ localStorage.setItem(CACHE_KEY, JSON.stringify(d)); }catch(e){} }
+
+async function api(acao, extra, tempo){
+  var u=user(), q=new URLSearchParams({action:acao, email:u.email||'', token:u.sessionToken||'', _:Date.now()});
+  Object.keys(extra||{}).forEach(function(k){ q.set(k, extra[k]); });
+  var ctrl=(typeof AbortController!=='undefined')?new AbortController():null, t=ctrl?setTimeout(function(){ ctrl.abort(); }, tempo||45000):null;
+  try{ var r=await fetch(URL_SAS()+'?'+q.toString(), ctrl?{signal:ctrl.signal}:{}); var j=await r.json(); return (j && typeof j==='object') ? j : {ok:false,msg:'Resposta inesperada.'}; }
+  catch(e){ return {ok:false, msg:'Sem conexão com o servidor. Mostrando a última leitura salva.'}; }
+  finally{ if(t) clearTimeout(t); }
+}
+function tratarNegado(j){ if(j && (j.codigo==='SESSAO_INVALIDA' || j.codigo==='SEM_PERMISSAO')){ S.bloqueado=true; S.erro=j.msg; return true; } return false; }
+
+// ── FROTA ──────────────────────────────────────────────────────────────
+async function carregarDados(atualizar){
+  if(!URL_SAS()) { desenhar(); return; }
+  if(S.atualizando) return;
+  S.atualizando=true; desenhar();
+  var j=await api('sas_dados', atualizar?{atualizar:'1'}:{}, 60000);
+  S.atualizando=false;
+  if(tratarNegado(j)){ desenhar(); return; }
+  if(j.ok){ S.dados=j; S.erro=''; gravarCache(j); }
+  else S.erro=j.msg||'Não foi possível ler os dados.';
+  desenhar();
+}
+function desenharFrota(){
+  var d=S.dados, h='';
+  if(!d){ return S.erro ? '<div class="box"><h3>⚠ Sem dados</h3><p>'+esc(S.erro)+'</p><p style="margin-top:10px"><button class="btn" onclick="carregarDados(true)">Tentar de novo</button></p></div>' : '<div class="vazio">Buscando posições…</div>'; }
+  var lista=(d.posicoes||[]).slice();
+  var agora=Date.now(), mov=0, lig=0, semSinal=0;
+  lista.forEach(function(p){ p._ms=msData(p.data_gps,'Z')||msData(p.data,'-03:00'); if(+p.vel>0) mov++; if(p.ignicao==='LIGADA') lig++; if(!p._ms || agora-p._ms>2*3600000) semSinal++; });
+  var dot='g', tit='Atualizado '+quando(d.atualizado_em), sub='';
+  if(!d.ligado){ dot='a'; tit='Conexão de posições desligada'; sub='Ligue em ⚙ Conexões.'; }
+  else if(d.erro && d.erro_em>(d.atualizado_em||0)){ dot='r'; tit='Última tentativa falhou'; sub=d.erro; }
+  else if(!d.atualizado_em){ dot='a'; tit='Ainda sem leitura'; }
+  else if(agora-d.atualizado_em>20*60000){ dot='a'; }
+  h+='<div class="box"><div class="st"><div class="dot '+dot+'"></div><div class="st-txt"><b>'+esc(tit)+'</b><span>Dados da Sascar · o servidor consulta no máximo 1 vez por minuto</span>'
+    +(sub?'<div class="err">'+esc(sub)+'</div>':'')+(S.erro?'<div class="err">'+esc(S.erro)+'</div>':'')+'</div>'
+    +'<button class="btn" '+(S.atualizando?'disabled':'')+' onclick="carregarDados(true)">'+(S.atualizando?'Atualizando…':'↻ Atualizar agora')+'</button></div></div>';
+  h+='<div class="grid"><div class="kpi"><b>'+lista.length+'</b><span>Veículos</span></div><div class="kpi"><b>'+mov+'</b><span>Em movimento</span></div>'
+    +'<div class="kpi"><b>'+lig+'</b><span>Ignição ligada</span></div><div class="kpi"><b style="color:'+(semSinal?'var(--amber)':'inherit')+'">'+semSinal+'</b><span>Sem sinal +2 h</span></div></div>';
+  h+='<input class="busca" id="busca" placeholder="Buscar frota, placa ou cidade…" value="'+esc(S.busca)+'">';
+  var q=S.busca.trim().toUpperCase().replace(/\s+/g,'');
+  if(q) lista=lista.filter(function(p){ return (String(p.frota)+String(p.placa)+String(p.cidade)+String(p.uf)).toUpperCase().replace(/[\s-]/g,'').indexOf(q.replace(/-/g,''))>=0; });
+  lista.sort(function(a,b){ return String(a.frota||'~'+a.placa).localeCompare(String(b.frota||'~'+b.placa), 'pt-BR', {numeric:true}); });
+  if(!lista.length) h+='<div class="vazio">'+(q?'Nada encontrado para "'+esc(S.busca)+'".':'Nenhuma posição ainda.')+'</div>';
+  lista.forEach(function(p){
+    var mv=+p.vel>0, velho=!p._ms || agora-p._ms>2*3600000;
+    var tag = velho ? '<span class="tag" style="background:#8E8E93">SEM SINAL</span>' : (mv ? '<span class="tag" style="background:var(--green)">EM MOVIMENTO</span>' : (p.ignicao==='LIGADA' ? '<span class="tag" style="background:var(--amber)">PARADO · LIGADO</span>' : '<span class="tag" style="background:#64748B">PARADO</span>'));
+    var end=[p.rua, p.cidade && (p.cidade+(p.uf?'/'+p.uf:''))].filter(Boolean).join(' · ');
+    var temGps = p.lat!=='' && p.lon!=='' && isFinite(+p.lat) && isFinite(+p.lon) && +p.lat!==0;
+    h+='<div class="vc"><div class="vc-top"><div class="vc-fr">'+esc(p.frota||p.placa||('#'+p.id))+'</div>'+(p.frota&&p.placa?'<div class="vc-pl">'+esc(p.placa)+'</div>':'')+tag+'</div>'
+      +'<div class="vc-lin"><div><span>Velocidade </span><b>'+num(p.vel)+' km/h</b></div><div><span>Odômetro </span><b>'+num(p.odometro)+'</b></div><div><span>Horímetro </span><b>'+num(p.horimetro)+'</b></div></div>'
+      +(end?'<div class="vc-end">📍 '+esc(end)+(p.ref?' — perto de '+esc(p.ref):'')+'</div>':'')
+      +'<div class="vc-foot"><small>Posição '+esc(quando(p._ms))+(p.gps==='NAO'?' · GPS fraco':'')+'</small>'
+      +(temGps?'<a class="mapa" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent((+p.lat)+','+(+p.lon))+'">Ver no mapa ›</a>':'')+'</div></div>';
+  });
+  return h;
+}
+
+// ── CONEXÕES (só master) ───────────────────────────────────────────────
+async function carregarCfg(){
+  var j=await api('sas_config');
+  if(tratarNegado(j)){ desenhar(); return; }
+  if(j.ok){ S.cfg=j; S.erro=''; } else S.erro=j.msg||'Não foi possível ler a configuração.';
+  desenhar();
+}
+async function salvarCfg(extra){
+  if(S.salvando) return; S.salvando=true; desenhar();
+  var j=await api('sas_config_salvar', extra);
+  S.salvando=false;
+  if(tratarNegado(j)){ desenhar(); return; }
+  if(j.ok){ S.cfg.conexoes=j.conexoes; S.cfg.intervaloMin=j.intervaloMin; S.msgCfg=j.msg; } else S.msgCfg='⚠ '+(j.msg||'Não salvou.');
+  desenhar(); carregarCfg();
+}
+async function testar(){
+  S.testando=true; S.teste=null; desenhar();
+  var j=await api('sas_testar', {}, 60000);
+  S.testando=false; if(tratarNegado(j)){ desenhar(); return; }
+  S.teste=j; desenhar(); carregarCfg();
+}
+function desenharCfg(){
+  var c=S.cfg;
+  if(!c) return S.erro ? '<div class="box"><p>'+esc(S.erro)+'</p></div>' : '<div class="vazio">Carregando configuração…</div>';
+  var e=c.estado||{}, h='';
+  h+='<div class="box"><h3>🔌 Conexão com a Sascar</h3>'
+    +'<div class="cx"><div class="cx-txt"><b>'+(c.credenciais?'✅ Usuário e senha configurados':'⚠ Faltam usuário e senha')+'</b><span>Ficam só no servidor (Propriedades do script). Nunca aparecem no app.</span></div></div>'
+    +'<div class="cx"><div class="cx-txt"><b>'+(e.erro && e.erro_em>(e.ok_em||0)?'🔴 Última tentativa falhou':(e.ok_em?'🟢 Última leitura '+esc(quando(e.ok_em)):'⚪ Ainda sem leitura'))+'</b><span>'+(e.erro && e.erro_em>(e.ok_em||0)?esc(e.erro):(e.veiculos_qtd?e.veiculos_qtd+' veículos no cadastro da Sascar · '+(e.posicoes_qtd||0)+' com posição':''))+'</span></div>'
+    +'<button class="btn sec" '+(S.testando?'disabled':'')+' onclick="testar()">'+(S.testando?'Testando…':'Testar')+'</button></div>'
+    +(S.teste?'<div class="info" style="border-color:'+(S.teste.conectou?'rgba(16,185,129,.4)':'rgba(239,68,68,.4)')+'">'+(S.teste.conectou?'✅ ':'❌ ')+esc(S.teste.msg)+(S.teste.ms?' ('+(S.teste.ms/1000).toFixed(1).replace('.',',')+' s)':'')+'</div>':'')
+    +'<div class="cx"><div class="cx-txt"><b>Atualização automática</b><span>'+(c.rotina?'Rotina ligada no servidor.':'Rotina ainda não instalada (rode sas_instalar).')+' Quem abre o módulo também atualiza, no máximo 1x por minuto.</span></div>'
+    +'<select '+(S.salvando?'disabled':'')+' onchange="salvarCfg({intervaloMin:this.value})">'+(c.intervalos||[5,10,15,30]).map(function(m){ return '<option value="'+m+'"'+(+m===+c.intervaloMin?' selected':'')+'>a cada '+m+' min</option>'; }).join('')+'</select></div>'
+    +'</div>';
+  h+='<div class="box"><h3>🧩 Conexões <small>só as gratuitas podem ser ligadas</small></h3>';
+  (c.catalogo||[]).forEach(function(k){
+    var on=!!(c.conexoes||{})[k.id], podeMexer=k.gratis && k.pronto;
+    var ctrl = podeMexer ? '<button class="sw'+(on?' on':'')+'" '+(S.salvando?'disabled':'')+' aria-label="'+esc(k.nome)+'" onclick="salvarCfg({conexao:\''+k.id+'\',ativo:\''+(on?'0':'1')+'\'})"></button>'
+                         : '<div class="lock">'+(k.gratis?'⏳ em breve':'🔒 travado')+'</div>';
+    h+='<div class="cx"><div class="cx-txt"><b>'+esc(k.nome)+'</b><span>'+esc(k.metodo)+'</span><span>'+esc(k.obs)+'</span></div>'+ctrl+'</div>';
+  });
+  h+=(S.msgCfg?'<div class="info">'+esc(S.msgCfg)+'</div>':'')+'</div>';
+  var lg=c.log||[];
+  h+='<div class="box"><h3>📜 Últimos registros</h3>'+(lg.length?lg.map(function(l){ return '<div class="hist">'+(l.res==='OK'?'✅':(l.res==='ERRO'?'❌':'•'))+' <b>'+esc(quando(l.em))+'</b> · '+esc(l.origem)+(l.res==='ERRO'?' — '+esc(l.det):'')+'</div>'; }).join(''):'<p>Sem registros ainda.</p>')+'</div>';
+  h+='<div class="box"><h3>ℹ Regras seguidas</h3><p>Manual SasIntegra v3.00: só leitura; consulta de posições por intervalo de datas (não mexe na fila de pacotes de outros sistemas); 1 consulta por vez; até 3.000 pacotes por consulta; dados de hoje e de ontem. Telemetria (manual 7.3 a 7.6) exige contratação à parte e fica travada.</p></div>';
+  return h;
+}
+
+// ── tela ───────────────────────────────────────────────────────────────
+function caixaSetup(){
+  return '<div class="box"><h3>⚙ Falta ligar a integração</h3><p>O módulo já está no app. Para começar a puxar os dados da Sascar:</p>'
+    +'<ol class="passos" style="margin-top:10px">'
+    +'<li>Criar um projeto novo no Apps Script chamado <b>Integração Sascar</b> e colar o arquivo <code>SASCAR_Codigo.gs</code>.</li>'
+    +'<li>Propriedades do script: <code>SASCAR_USUARIO</code> e <code>SASCAR_SENHA</code>.</li>'
+    +'<li>Executar <code>sas_instalar</code> e autorizar.</li>'
+    +'<li>Implantar como App da Web (executar como você, acesso: qualquer pessoa) e mandar a URL /exec para colocar no app.</li></ol></div>';
+}
+function desenhar(){
+  var app=$('app');
+  if(S.bloqueado){ $('tabs').style.display='none'; app.innerHTML='<div class="box"><h3>🔒 Acesso restrito</h3><p>'+esc(S.erro)+'</p><p style="margin-top:10px"><a class="btn" href="index.html">Voltar</a></p></div>'; return; }
+  if(!URL_SAS()){ $('tabs').style.display='none'; app.innerHTML=caixaSetup(); return; }
+  $('tabs').style.display = ehMaster() ? 'flex' : 'none';
+  $('t-frota').className = S.aba==='frota'?'on':''; $('t-cfg').className = S.aba==='cfg'?'on':'';
+  var foco = document.activeElement && document.activeElement.id==='busca', pos = foco ? document.activeElement.selectionStart : 0;
+  app.innerHTML = S.aba==='cfg' ? desenharCfg() : desenharFrota();
+  var b=$('busca');
+  if(b){ b.oninput=function(){ S.busca=this.value; desenhar(); }; if(foco){ b.focus(); try{ b.setSelectionRange(pos,pos); }catch(e){} } }
+}
+
+(function(){
+  var u=user();
+  if(!u.email || !u.sessionToken){ S.bloqueado=true; S.erro='Sessão não encontrada. Entre no app e abra este módulo de novo.'; desenhar(); return; }
+  $('t-frota').onclick=function(){ S.aba='frota'; desenhar(); };
+  $('t-cfg').onclick=function(){ S.aba='cfg'; desenhar(); if(!S.cfg) carregarCfg(); };
+  var c=lerCache(); if(c) S.dados=c;
+  desenhar();
+  carregarDados(true);   // ao abrir: pede leitura nova (o servidor decide se já tem uma recente)
+  setInterval(function(){ if(!document.hidden && S.aba==='frota') carregarDados(true); }, 2*60000);
+})();
+</script>
+</body>
+</html>
