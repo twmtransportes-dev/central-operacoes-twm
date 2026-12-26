@@ -528,7 +528,7 @@ function ficha(f){
   if(v.contrato) h+='<div class="ban '+(v.contrato.vigente?(v.contrato.vencendo?'av':'gar'):'ok')+'">📄 '+esc(v.contrato.txt)+'</div>';
   if(v.regra) h+='<div class="ban gar">ℹ️ '+esc(v.regra)+'</div>';
   if(v.obs) h+='<div class="ban av">'+esc(v.obs)+'</div>';
-  v.alertas.filter(function(a){ return a.tipo==='KM_CHECKLIST'||a.tipo==='REVISAO_6M'; }).forEach(function(a){ h+='<div class="ban er">⚠ '+esc(a.txt)+'</div>'; });
+  v.alertas.filter(function(a){ return a.tipo==='KM_CHECKLIST'||a.tipo==='KM_SASCAR'||a.tipo==='REVISAO_6M'; }).forEach(function(a){ h+='<div class="ban er">⚠ '+esc(a.txt)+'</div>'; });
   var jaOS=osAbertaPv(v.frota);
   h+='<div class="acoes" style="margin:8px 0">'+(jaOS.length?'<span class="chip gar" style="padding:6px 10px">🔧 na Manutenção · '+esc(jaOS[0].id)+'</span>':'<button class="btn pri pe" onclick="enviarManut(\''+esc(v.frota)+'\')">📤 Mandar para a Manutenção</button>')+'<button class="btn pe" onclick="lancar(\''+esc(v.frota)+'\')">＋ Lançar troca</button><button class="btn pe" onclick="atualizarKm(\''+esc(v.frota)+'\')">📍 Atualizar KM</button>'+(D.master?'<button class="btn pe" onclick="editarPlano(\''+esc(v.frota)+'\')">⚙ Editar plano</button>':'')+'</div>';
   h+='<div class="page-sub">KM atual: <b style="color:var(--tx)">'+km(v.km&&v.km.valor)+'</b>'+(v.km?' · '+esc(v.km.data)+' · fonte: '+esc(v.km.fonte):'')+'</div>';

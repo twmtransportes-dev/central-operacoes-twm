@@ -38,8 +38,15 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .busca{width:100%;padding:12px;border:1px solid var(--brd2);border-radius:11px;background:var(--bg2);color:var(--tx);font-size:16px;font-family:inherit;margin-bottom:10px;outline:none}
 .vc{background:var(--bg2);border:1px solid var(--brd2);border-radius:13px;padding:12px;margin-bottom:8px}
 .vc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.vc-fr{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:900}
+.vc-fr{font-family:'Barlow Condensed',sans-serif;font-size:24px;font-weight:900;line-height:1}
 .vc-pl{font-size:12px;color:var(--mu);font-weight:600}
+.kmal{margin-top:6px;padding:7px 9px;border-radius:9px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:12px;line-height:1.35}
+.kmal b{color:#B91C1C}
+.tk.kmx::after{content:'⚠';position:absolute;top:-9px;right:-7px;background:#DC2626;color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff}
+.idf{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1}
+.idf small{font-size:10px;font-weight:600;color:var(--mu);letter-spacing:.3px;margin-top:2px}
+.pp-id{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1;margin-right:6px;vertical-align:middle}
+.pp-id small{font:600 10px 'Barlow',sans-serif;color:#6B6880;margin-top:2px}
 .tag{font-size:11px;font-weight:800;border-radius:7px;padding:3px 8px;color:#fff;white-space:nowrap}
 .vc-lin{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:13px}
 .vc-lin span{color:var(--mu)}.vc-lin b{font-weight:700}
@@ -88,6 +95,7 @@ select{padding:9px;border-radius:10px;border:1px solid var(--brd2);background:va
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
 <script src="twm-config.js"></script>
+<script src="twm-frota.js"></script>
 </head>
 <body>
 <div class="hd"><a class="hd-back" href="index.html">‹ Início</a><div class="hd-title">🛰 Rastreamento</div><div style="width:50px"></div></div>
@@ -153,12 +161,55 @@ async function carregarDados(atualizar){
   else S.erro=j.msg||'Não foi possível ler os dados.';
   desenhar();
 }
+// ── identificação: frota em destaque, placa pequena embaixo à direita ──
+// A Sascar manda a placa com um final "-1"/"-2" (ex.: QUN8D89-2); tiro esse final.
+// Se o servidor (script antigo) não mandar a frota, procuro pela placa no cadastro do DataLink.
+function placaLimpa(pl){ return String(pl||'').trim().toUpperCase().replace(/-\d{1,2}$/,''); }
+function prepararId(p){
+  p.placa=placaLimpa(p.placa);
+  if(!p.frota && p.placa){ try{ var it=window.TWMFrota && TWMFrota.itemPorPlaca(p.placa); if(it && it.frota) p.frota=String(it.frota); }catch(e){} }
+}
+function idHtml(p, cls){
+  var principal=esc(p.frota||p.placa||('#'+p.id));
+  return '<span class="'+cls+'"><span>'+principal+'</span>'+(p.frota&&p.placa?'<small>'+esc(p.placa)+'</small>':'')+'</span>';
+}
+// O manual diz que a data do pacote vem em GMT, mas os dados reais chegam no horário de Brasília.
+// Descubro qual dos dois faz sentido olhando o caminhão com sinal mais recente.
+// ── KM conferido ──
+// Script novo: manda km (última leitura boa) + km_status/km_motivo. Script antigo: só o odômetro cru,
+// então aqui mesmo recuso número irreal (zero, vazio ou acima de 2.500.000 km).
+var KM_MAX=2500000;
+function kmInfo(p){
+  if(p.km_status!==undefined){
+    return {km:p.km, falha:p.km_status==='FALHA', motivo:p.km_motivo||'', em:p.km_em||''};
+  }
+  var o=+p.odometro;
+  if(p.odometro===''||p.odometro===null||!isFinite(o)||o<1) return {km:'', falha:true, motivo:'Sem leitura de KM do rastreador'};
+  if(o>KM_MAX) return {km:'', falha:true, motivo:'Leitura irreal ('+num(o)+' km)'};
+  return {km:o, falha:false, motivo:''};
+}
+function kmTexto(k){ return k.km!==''&&k.km!==undefined&&k.km!==null ? num(k.km) : '—'; }
+function kmAlerta(k){
+  if(!k.falha) return '';
+  return '<div class="kmal">⚠ <b>A última leitura de KM não teve êxito</b> — '+esc(k.motivo)+'.<br>'
+    +(k.km!==''&&k.km!==undefined?'Mantido o último KM válido: <b>'+num(k.km)+'</b>'+(k.em?' (lido em '+esc(dataBr(k.em))+')':'')+'.':'Ainda não há nenhuma leitura válida deste caminhão.')+'</div>';
+}
+function dataBr(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/); return m? m[3]+'/'+m[2]+' '+m[4]+':'+m[5] : t; }
+function fusoDados(lista){
+  var agora=Date.now(), melhor='Z', menor=Infinity;
+  ['Z','-03:00'].forEach(function(f){
+    var min=Infinity; lista.forEach(function(p){ var ms=msData(p.data_gps,f); if(ms){ var idade=agora-ms; if(idade>-10*60000 && idade<min) min=idade; } });
+    if(min<menor){ menor=min; melhor=f; }
+  });
+  return melhor;
+}
 function desenharFrota(){
   var d=S.dados, h='';
   if(!d){ return S.erro ? '<div class="box"><h3>⚠ Sem dados</h3><p>'+esc(S.erro)+'</p><p style="margin-top:10px"><button class="btn" onclick="carregarDados(true)">Tentar de novo</button></p></div>' : '<div class="vazio">Buscando posições…</div>'; }
   var lista=(d.posicoes||[]).slice();
   var agora=Date.now(), mov=0, lig=0, semSinal=0;
-  lista.forEach(function(p){ p._ms=msData(p.data_gps,'Z')||msData(p.data,'-03:00'); if(+p.vel>0) mov++; if(p.ignicao==='LIGADA') lig++; if(!p._ms || agora-p._ms>2*3600000) semSinal++; });
+  var fz=fusoDados(lista);
+  lista.forEach(function(p){ prepararId(p); p._km=kmInfo(p); p._ms=msData(p.data_gps,fz)||msData(p.data,'-03:00'); if(+p.vel>0) mov++; if(p.ignicao==='LIGADA') lig++; if(!p._ms || agora-p._ms>2*3600000) semSinal++; });
   var dot='g', tit='Atualizado '+quando(d.atualizado_em), sub='';
   if(!d.ligado){ dot='a'; tit='Conexão de posições desligada'; sub='Ligue em ⚙ Conexões.'; }
   else if(d.erro && d.erro_em>(d.atualizado_em||0)){ dot='r'; tit='Última tentativa falhou'; sub=d.erro; }
@@ -169,6 +220,10 @@ function desenharFrota(){
     +'<button class="btn" '+(S.atualizando?'disabled':'')+' onclick="carregarDados(true)">'+(S.atualizando?'Atualizando…':'↻ Atualizar agora')+'</button></div></div>';
   h+='<div class="grid"><div class="kpi"><b>'+lista.length+'</b><span>Veículos</span></div><div class="kpi"><b>'+mov+'</b><span>Em movimento</span></div>'
     +'<div class="kpi"><b>'+lig+'</b><span>Ignição ligada</span></div><div class="kpi"><b style="color:'+(semSinal?'var(--amber)':'inherit')+'">'+semSinal+'</b><span>Sem sinal +2 h</span></div></div>';
+  var kmRuins=lista.filter(function(p){ return p._km&&p._km.falha; });
+  if(kmRuins.length) h+='<div class="kmal" style="margin:0 0 10px">⚠ <b>'+kmRuins.length+(kmRuins.length>1?' caminhões com falha':' caminhão com falha')+' na leitura de KM:</b> '
+    +kmRuins.map(function(p){ return '<a href="#" style="color:#991B1B;font-weight:700" onclick="S.busca=\''+esc(String(p.frota||p.placa)).replace(/'/g,'')+'\';desenhar();return false">'+esc(p.frota||p.placa)+'</a>'; }).join(', ')
+    +'. O KM deles não é substituído pela leitura ruim (vale a última boa). Avise a Sascar se continuar.</div>';
   h+='<input class="busca" id="busca" placeholder="Buscar frota, placa ou cidade…" value="'+esc(S.busca)+'">';
   var q=S.busca.trim().toUpperCase().replace(/\s+/g,'');
   if(q) lista=lista.filter(function(p){ return (String(p.frota)+String(p.placa)+String(p.cidade)+String(p.uf)).toUpperCase().replace(/[\s-]/g,'').indexOf(q.replace(/-/g,''))>=0; });
@@ -180,8 +235,8 @@ function desenharFrota(){
     var tag = velho ? '<span class="tag" style="background:#8E8E93">SEM SINAL</span>' : (mv ? '<span class="tag" style="background:var(--green)">EM MOVIMENTO</span>' : (p.ignicao==='LIGADA' ? '<span class="tag" style="background:var(--amber)">PARADO · LIGADO</span>' : '<span class="tag" style="background:#64748B">PARADO</span>'));
     var end=[p.rua, p.cidade && (p.cidade+(p.uf?'/'+p.uf:''))].filter(Boolean).join(' · ');
     var temGps = p.lat!=='' && p.lon!=='' && isFinite(+p.lat) && isFinite(+p.lon) && +p.lat!==0;
-    h+='<div class="vc"><div class="vc-top"><div class="vc-fr">'+esc(p.frota||p.placa||('#'+p.id))+'</div>'+(p.frota&&p.placa?'<div class="vc-pl">'+esc(p.placa)+'</div>':'')+tag+'</div>'
-      +'<div class="vc-lin"><div><span>Velocidade </span><b>'+num(p.vel)+' km/h</b></div><div><span>KM (odômetro) </span><b>'+num(p.odometro)+'</b></div></div>'
+    h+='<div class="vc"><div class="vc-top"><div class="vc-fr">'+idHtml(p,'idf')+'</div>'+tag+'</div>'
+      +'<div class="vc-lin"><div><span>Velocidade </span><b>'+num(p.vel)+' km/h</b></div><div><span>KM (odômetro) </span><b'+(p._km.falha?' style="color:#B91C1C"':'')+'>'+kmTexto(p._km)+(p._km.falha?' ⚠':'')+'</b></div></div>'+kmAlerta(p._km)
       +(end?'<div class="vc-end">📍 '+esc(end)+(p.ref?' — perto de '+esc(p.ref):'')+'</div>':'')
       +'<div class="vc-foot"><small>Posição '+esc(quando(p._ms))+(p.gps==='NAO'?' · GPS fraco':'')+'</small>'
       +(temGps?'<span><a class="mapa" href="#" onclick="focarNoMapa('+(+p.id)+');return false">📍 No mapa</a> &nbsp; <a class="mapa" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent((+p.lat)+','+(+p.lon))+'">Google Maps ›</a></span>':'')+'</div></div>';
@@ -211,17 +266,17 @@ function iniciarMapa(){
 }
 function balao(p){
   var st=SIT[situacao(p)], end=[p.rua, p.cidade && (p.cidade+(p.uf?'/'+p.uf:''))].filter(Boolean).join(' · ');
-  return '<div class="pp-t">'+esc(p.frota||p.placa||('#'+p.id))+'<span class="pp-s" style="background:'+st[1]+'">'+st[0]+'</span></div>'
-    +(p.frota&&p.placa?'<div class="pp-l">Placa '+esc(p.placa)+'</div>':'')
+  return '<div class="pp-t">'+idHtml(p,'pp-id')+'<span class="pp-s" style="background:'+st[1]+'">'+st[0]+'</span></div>'
     +'<div><span class="pp-l">Velocidade:</span> <b>'+num(p.vel)+' km/h</b></div>'
     +'<div><span class="pp-l">Ignição:</span> <b>'+esc(p.ignicao==='LIGADA'?'Ligada':'Desligada')+'</b></div>'
-    +'<div><span class="pp-l">KM (odômetro):</span> <b>'+num(p.odometro)+'</b></div>'
+    +'<div><span class="pp-l">KM (odômetro):</span> <b'+(p._km&&p._km.falha?' style="color:#B91C1C"':'')+'>'+kmTexto(p._km||kmInfo(p))+(p._km&&p._km.falha?' ⚠':'')+'</b></div>'+(p._km&&p._km.falha?kmAlerta(p._km):'')
     +(end?'<div style="margin-top:3px">📍 '+esc(end)+(p.ref?'<br><span class="pp-l">perto de '+esc(p.ref)+'</span>':'')+'</div>':'')
     +'<div class="pp-l" style="margin-top:3px">Posição '+esc(quando(p._ms))+(p.gps==='NAO'?' · GPS fraco':'')+'</div>'
     +'<a class="pp-a" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent((+p.lat)+','+(+p.lon))+'">Abrir no Google Maps ›</a>';
 }
 function iconeCaminhao(p){
   var cls=situacao(p), nome=esc(p.frota||p.placa||('#'+p.id));
+  if(p._km&&p._km.falha) cls+=' kmx';
   return L.divIcon({html:'<div class="tk '+cls+'"><span>🚛</span>'+nome+'</div>', className:'', iconSize:[0,0], iconAnchor:[0,0], popupAnchor:[0,-14]});
 }
 function desenharMapa(lista){
@@ -332,6 +387,8 @@ function desenhar(){
     desenhar();
     carregarDados(true);   // ao abrir: pede leitura nova (o servidor decide se já tem uma recente)
   });
+  // cadastro do DataLink (frota pela placa): quando chegar, redesenha com os números de frota
+  try{ if(window.TWMFrota) TWMFrota.pronto(8000).then(function(d){ if(d && S.aba==='frota' && S.dados && !(document.activeElement && document.activeElement.id==='busca')) desenhar(); }); }catch(e){}
   setInterval(function(){ if(!document.hidden && S.aba==='frota') carregarDados(true); }, 2*60000);
 })();
 </script>

@@ -1320,7 +1320,8 @@ function renderForm() {
         + '<input id="f-' + campo.id + '" type="' + (campo.tipo==='number'?'number':'text') + '" placeholder="' + campo.label + '" value="' + def + '"'
         + ' style="font-size:17px;color:var(--ios-label);background:none;border:none;width:100%;outline:none;padding:2px 0;font-family:inherit"></div>');
       var inp = document.getElementById('f-' + campo.id);
-      if (inp) { (function(id){ inp.addEventListener('input', function(){ formDados[id] = this.value; }); })(campo.id); }
+      if (inp) { (function(id){ inp.addEventListener('input', function(){ formDados[id] = this.value; if (id === 'km_atual') _kmConferir(); }); })(campo.id); }
+      if (campo.id === 'km_atual' && inp) { inp.insertAdjacentHTML('afterend', '<div id="km-sascar" style="display:none"></div>'); try { _kmSascar(f.vp); } catch(e) {} }
       return;
     }
 
@@ -1542,6 +1543,52 @@ function unidadesConjunto() {
   return lista;
 }
 
+// ── KM automático pela Sascar ─────────────────────────────────────────────
+// Pergunta ao script "Integração Sascar" o último KM válido do cavalo e preenche o campo (o motorista pode corrigir).
+// Script antigo, sem internet ou Sascar fora: não faz nada, o campo continua manual como sempre.
+var _kmSas = null;
+var KM_SAS_URL = (typeof TWM_SASCAR_URL !== 'undefined' && TWM_SASCAR_URL) || 'https://script.google.com/macros/s/AKfycbxDoXS4NmT-6iC3bUCeaiY1-c7JpgDvLds50oCkXxZidpcA5BXnCCD_PdWQ2hlBBRcX/exec';
+function _kmFmt(n){ return String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+function _kmMs(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)/); return m ? new Date(m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':'+m[6]+'-03:00').getTime() : 0; }
+function _kmQuando(t){ var ms=_kmMs(t); if(!ms) return ''; var d=new Date(ms); return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+' às '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+function _kmBox(html, cor, fundo){
+  var b=document.getElementById('km-sascar'); if(!b) return;
+  if(!html){ b.style.display='none'; b.innerHTML=''; return; }
+  b.style.cssText='display:block;margin:6px 0 2px;padding:7px 9px;border-radius:9px;font-size:12.5px;line-height:1.35;color:'+cor+';background:'+fundo;
+  b.innerHTML=html;
+}
+function _kmSascar(frota){
+  _kmSas = null;
+  var u={}; try{ u=JSON.parse(localStorage.getItem('twm_user_cache')||'{}')||{}; }catch(e){}
+  if(!frota || !u.email || !u.sessionToken || !KM_SAS_URL) return;
+  var x; try{ x=new XMLHttpRequest(); }catch(e){ return; }
+  x.timeout=8000;
+  x.open('GET', KM_SAS_URL+'?action=sas_km&frota='+encodeURIComponent(frota)+'&email='+encodeURIComponent(u.email)+'&token='+encodeURIComponent(u.sessionToken)+'&_='+Date.now(), true);
+  x.onload=function(){
+    var j=null; try{ j=JSON.parse(x.responseText); }catch(e){}
+    var inp=document.getElementById('f-km_atual');
+    if(!j || !j.ok || !j.achou || !inp || formDados.veiculo!==frota) return;   // script antigo / caminhão sem Sascar: campo manual
+    _kmSas=j;
+    var idadeH = (Date.now()-_kmMs(j.km_em))/3600000, temKm = j.km!=='' && j.km!==null && +j.km>0, recente = temKm && idadeH < 12;
+    var vazio = !String(inp.value||'').trim();
+    if(vazio && recente){ inp.value=String(Math.round(+j.km)); formDados.km_atual=inp.value; }
+    if(j.status==='FALHA'){
+      _kmBox('⚠ <b>A última leitura de KM da Sascar não teve êxito</b> ('+String(j.motivo||'falha de leitura')+'). '
+        +(recente&&vazio?'Preenchido com o último KM válido ('+_kmQuando(j.km_em)+'). ':'')+'<b>Confira o painel e corrija se precisar.</b>', '#991B1B', '#FEF2F2');
+    } else if(recente){
+      _kmBox('📡 KM da Sascar: <b>'+_kmFmt(j.km)+'</b> (lido '+_kmQuando(j.km_em)+').'+(vazio?' Já preenchido —':'')+' confira o painel e corrija se estiver diferente.', '#1E3A8A', '#EFF6FF');
+    }
+  };
+  try{ x.send(); }catch(e){}
+}
+// aviso (sem bloquear) quando o KM digitado fica muito longe do KM da Sascar
+function _kmConferir(){
+  var j=_kmSas; if(!j || !(+j.km>0) || j.status==='FALHA') return;
+  var v=+String(formDados.km_atual||'').replace(/\D/g,''); if(!v) return;
+  var dif=Math.abs(v-(+j.km));
+  if(dif>300) _kmBox('⚠ O KM digitado ('+_kmFmt(v)+') está '+_kmFmt(dif)+' km diferente do KM da Sascar ('+_kmFmt(j.km)+', '+_kmQuando(j.km_em)+'). Confira se digitou certo.', '#92400E', '#FFFBEB');
+  else _kmBox('📡 KM da Sascar: <b>'+_kmFmt(j.km)+'</b> (lido '+_kmQuando(j.km_em)+'). Confere com o digitado.', '#1E3A8A', '#EFF6FF');
+}
 function renderCamposManutencao() {
   var wrap = document.getElementById('manut-wrap');
   if (!wrap) return;
