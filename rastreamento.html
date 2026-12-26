@@ -31,7 +31,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .dot{width:14px;height:14px;border-radius:50%;flex:0 0 14px;background:var(--mu)}
 .dot.g{background:var(--green);box-shadow:0 0 0 5px rgba(16,185,129,.18)}.dot.a{background:var(--amber);box-shadow:0 0 0 5px rgba(245,158,11,.18)}.dot.r{background:var(--red);box-shadow:0 0 0 5px rgba(239,68,68,.2)}
 .st-txt{flex:1;min-width:160px}.st-txt b{display:block;font-size:16px}.st-txt span{font-size:12px;color:var(--mu)}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .kpi{background:var(--bg2);border:1px solid var(--brd2);border-radius:12px;padding:10px}
 .kpi b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:900;line-height:1}
 .kpi span{display:block;font-size:10.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-top:4px}
@@ -68,7 +68,8 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 .passos code{font-size:12px;background:rgba(122,120,144,.15);padding:1px 5px;border-radius:5px}
 .vazio{text-align:center;color:var(--mu);padding:26px 10px;font-size:14px}
 select{padding:9px;border-radius:10px;border:1px solid var(--brd2);background:var(--bg2);color:var(--tx);font-size:15px;font-family:inherit}
-@media(max-width:560px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.vc-gar{margin-top:6px;font-size:12.5px;font-weight:600;color:#4338CA}
 </style>
 <!-- Mapa: mesma biblioteca e fundo do módulo Mapa (Leaflet + CARTO, OpenStreetMap de reserva) -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -195,6 +196,21 @@ function kmAlerta(k){
     +(k.km!==''&&k.km!==undefined?'Mantido o último KM válido: <b>'+num(k.km)+'</b>'+(k.em?' (lido em '+esc(dataBr(k.em))+')':'')+'.':'Ainda não há nenhuma leitura válida deste caminhão.')+'</div>';
 }
 function dataBr(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/); return m? m[3]+'/'+m[2]+' '+m[4]+':'+m[5] : t; }
+// ── garagem TWM (R. Mirafiori, 34 — Paulo Camilo, Betim) ──
+// Script novo manda na_garagem + horários de entrada/saída. Script antigo: confiro aqui pela posição (sem horários).
+var GAR_PADRAO = {nome:'Garagem TWM', poligono:[[-19.964157, -44.119638], [-19.963926, -44.119363], [-19.963837, -44.119193], [-19.963793, -44.119023], [-19.963801, -44.11889], [-19.96389, -44.118758], [-19.963979, -44.118644], [-19.964086, -44.118559], [-19.964211, -44.118512], [-19.964335, -44.118493], [-19.96446, -44.118502], [-19.964584, -44.118531], [-19.964709, -44.118587], [-19.964815, -44.118663], [-19.964887, -44.118758], [-19.964901, -44.118833], [-19.964833, -44.118928], [-19.964726, -44.11908], [-19.96462, -44.119231], [-19.964513, -44.119363], [-19.964442, -44.119439], [-19.964388, -44.119496], [-19.9643, -44.119609]]};
+function garPoligono(){ return (S.dados && S.dados.garagem && S.dados.garagem.poligono && S.dados.garagem.poligono.length>2) ? S.dados.garagem.poligono : GAR_PADRAO.poligono; }
+function dentroPol(lat,lon,pol){ var c=false; for(var i=0,j=pol.length-1;i<pol.length;j=i++){ var a=pol[i],b=pol[j]; if((a[0]>lat)!==(b[0]>lat) && lon<(b[1]-a[1])*(lat-a[0])/(b[0]-a[0])+a[1]) c=!c; } return c; }
+function naGaragem(p){
+  if(p.na_garagem===true||p.na_garagem===false) return p.na_garagem;
+  if(!temCoord(p)) return null;
+  return dentroPol(+p.lat,+p.lon,garPoligono());
+}
+function garLinha(p){
+  if(p._gar===true) return '🏠 Na garagem'+(p.garagem_desde?' desde '+esc(dataBr(p.garagem_desde)):'');
+  if(p._gar===false && p.ultima_saida) return '🚚 Saiu da garagem em '+esc(dataBr(p.ultima_saida));
+  return '';
+}
 function fusoDados(lista){
   var agora=Date.now(), melhor='Z', menor=Infinity;
   ['Z','-03:00'].forEach(function(f){
@@ -209,7 +225,8 @@ function desenharFrota(){
   var lista=(d.posicoes||[]).slice();
   var agora=Date.now(), mov=0, lig=0, semSinal=0;
   var fz=fusoDados(lista);
-  lista.forEach(function(p){ prepararId(p); p._km=kmInfo(p); p._ms=msData(p.data_gps,fz)||msData(p.data,'-03:00'); if(+p.vel>0) mov++; if(p.ignicao==='LIGADA') lig++; if(!p._ms || agora-p._ms>2*3600000) semSinal++; });
+  var naGar=0;
+  lista.forEach(function(p){ prepararId(p); p._km=kmInfo(p); p._gar=naGaragem(p); if(p._gar===true) naGar++; p._ms=msData(p.data_gps,fz)||msData(p.data,'-03:00'); if(+p.vel>0) mov++; if(p.ignicao==='LIGADA') lig++; if(!p._ms || agora-p._ms>2*3600000) semSinal++; });
   var dot='g', tit='Atualizado '+quando(d.atualizado_em), sub='';
   if(!d.ligado){ dot='a'; tit='Conexão de posições desligada'; sub='Ligue em ⚙ Conexões.'; }
   else if(d.erro && d.erro_em>(d.atualizado_em||0)){ dot='r'; tit='Última tentativa falhou'; sub=d.erro; }
@@ -219,7 +236,7 @@ function desenharFrota(){
     +(sub?'<div class="err">'+esc(sub)+'</div>':'')+(S.erro?'<div class="err">'+esc(S.erro)+'</div>':'')+'</div>'
     +'<button class="btn" '+(S.atualizando?'disabled':'')+' onclick="carregarDados(true)">'+(S.atualizando?'Atualizando…':'↻ Atualizar agora')+'</button></div></div>';
   h+='<div class="grid"><div class="kpi"><b>'+lista.length+'</b><span>Veículos</span></div><div class="kpi"><b>'+mov+'</b><span>Em movimento</span></div>'
-    +'<div class="kpi"><b>'+lig+'</b><span>Ignição ligada</span></div><div class="kpi"><b style="color:'+(semSinal?'var(--amber)':'inherit')+'">'+semSinal+'</b><span>Sem sinal +2 h</span></div></div>';
+    +'<div class="kpi"><b>'+lig+'</b><span>Ignição ligada</span></div><div class="kpi"><b style="color:'+(semSinal?'var(--amber)':'inherit')+'">'+semSinal+'</b><span>Sem sinal +2 h</span></div><div class="kpi" style="cursor:pointer" onclick="S.busca=\'\';S.soGaragem=!S.soGaragem;desenhar()"><b style="color:#4338CA">'+naGar+'</b><span>'+(S.soGaragem?'✓ ':'')+'Na garagem</span></div></div>';
   var kmRuins=lista.filter(function(p){ return p._km&&p._km.falha; });
   if(kmRuins.length) h+='<div class="kmal" style="margin:0 0 10px">⚠ <b>'+kmRuins.length+(kmRuins.length>1?' caminhões com falha':' caminhão com falha')+' na leitura de KM:</b> '
     +kmRuins.map(function(p){ return '<a href="#" style="color:#991B1B;font-weight:700" onclick="S.busca=\''+esc(String(p.frota||p.placa)).replace(/'/g,'')+'\';desenhar();return false">'+esc(p.frota||p.placa)+'</a>'; }).join(', ')
@@ -227,16 +244,18 @@ function desenharFrota(){
   h+='<input class="busca" id="busca" placeholder="Buscar frota, placa ou cidade…" value="'+esc(S.busca)+'">';
   var q=S.busca.trim().toUpperCase().replace(/\s+/g,'');
   if(q) lista=lista.filter(function(p){ return (String(p.frota)+String(p.placa)+String(p.cidade)+String(p.uf)).toUpperCase().replace(/[\s-]/g,'').indexOf(q.replace(/-/g,''))>=0; });
+  if(S.soGaragem) lista=lista.filter(function(p){ return p._gar===true; });
   lista.sort(function(a,b){ return String(a.frota||'~'+a.placa).localeCompare(String(b.frota||'~'+b.placa), 'pt-BR', {numeric:true}); });
   S._lista = lista;
   if(!lista.length) h+='<div class="vazio">'+(q?'Nada encontrado para "'+esc(S.busca)+'".':'Nenhuma posição ainda.')+'</div>';
   lista.forEach(function(p){
     var mv=+p.vel>0, velho=!p._ms || agora-p._ms>2*3600000;
-    var tag = velho ? '<span class="tag" style="background:#8E8E93">SEM SINAL</span>' : (mv ? '<span class="tag" style="background:var(--green)">EM MOVIMENTO</span>' : (p.ignicao==='LIGADA' ? '<span class="tag" style="background:var(--amber)">PARADO · LIGADO</span>' : '<span class="tag" style="background:#64748B">PARADO</span>'));
+    var tag = (p._gar===true && !velho) ? '<span class="tag" style="background:#4338CA">🏠 NA GARAGEM</span>' : velho ? '<span class="tag" style="background:#8E8E93">SEM SINAL</span>' : (mv ? '<span class="tag" style="background:var(--green)">EM MOVIMENTO</span>' : (p.ignicao==='LIGADA' ? '<span class="tag" style="background:var(--amber)">PARADO · LIGADO</span>' : '<span class="tag" style="background:#64748B">PARADO</span>'));
     var end=[p.rua, p.cidade && (p.cidade+(p.uf?'/'+p.uf:''))].filter(Boolean).join(' · ');
     var temGps = p.lat!=='' && p.lon!=='' && isFinite(+p.lat) && isFinite(+p.lon) && +p.lat!==0;
     h+='<div class="vc"><div class="vc-top"><div class="vc-fr">'+idHtml(p,'idf')+'</div>'+tag+'</div>'
       +'<div class="vc-lin"><div><span>Velocidade </span><b>'+num(p.vel)+' km/h</b></div><div><span>KM (odômetro) </span><b'+(p._km.falha?' style="color:#B91C1C"':'')+'>'+kmTexto(p._km)+(p._km.falha?' ⚠':'')+'</b></div></div>'+kmAlerta(p._km)
+      +(garLinha(p)?'<div class="vc-gar">'+garLinha(p)+'</div>':'')
       +(end?'<div class="vc-end">📍 '+esc(end)+(p.ref?' — perto de '+esc(p.ref):'')+'</div>':'')
       +'<div class="vc-foot"><small>Posição '+esc(quando(p._ms))+(p.gps==='NAO'?' · GPS fraco':'')+'</small>'
       +(temGps?'<span><a class="mapa" href="#" onclick="focarNoMapa('+(+p.id)+');return false">📍 No mapa</a> &nbsp; <a class="mapa" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent((+p.lat)+','+(+p.lon))+'">Google Maps ›</a></span>':'')+'</div></div>';
@@ -262,6 +281,7 @@ function iniciarMapa(){
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap', maxZoom:19}).addTo(M.map); });
   M.grupo = (typeof L.markerClusterGroup==='function') ? L.markerClusterGroup({showCoverageOnHover:false, maxClusterRadius:40, spiderfyOnMaxZoom:true}) : L.layerGroup();
   M.grupo.addTo(M.map);
+  try{ M.cerca=L.polygon(garPoligono(), {color:'#4338CA', weight:2, fillColor:'#6366F1', fillOpacity:.12, interactive:true}).bindTooltip('🏠 Garagem TWM', {sticky:true}).addTo(M.map); }catch(e){}
   return true;
 }
 function balao(p){
@@ -270,6 +290,7 @@ function balao(p){
     +'<div><span class="pp-l">Velocidade:</span> <b>'+num(p.vel)+' km/h</b></div>'
     +'<div><span class="pp-l">Ignição:</span> <b>'+esc(p.ignicao==='LIGADA'?'Ligada':'Desligada')+'</b></div>'
     +'<div><span class="pp-l">KM (odômetro):</span> <b'+(p._km&&p._km.falha?' style="color:#B91C1C"':'')+'>'+kmTexto(p._km||kmInfo(p))+(p._km&&p._km.falha?' ⚠':'')+'</b></div>'+(p._km&&p._km.falha?kmAlerta(p._km):'')
+    +(garLinha(p)?'<div style="margin-top:3px;color:#4338CA;font-weight:600">'+garLinha(p)+'</div>':'')
     +(end?'<div style="margin-top:3px">📍 '+esc(end)+(p.ref?'<br><span class="pp-l">perto de '+esc(p.ref)+'</span>':'')+'</div>':'')
     +'<div class="pp-l" style="margin-top:3px">Posição '+esc(quando(p._ms))+(p.gps==='NAO'?' · GPS fraco':'')+'</div>'
     +'<a class="pp-a" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent((+p.lat)+','+(+p.lon))+'">Abrir no Google Maps ›</a>';

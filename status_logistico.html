@@ -1288,6 +1288,43 @@ function carregarGPS() {
     .catch(function() { /* sem GPS: painel segue com o status da planilha */ });
 }
 
+// ── Garagem pela Sascar (rastreador do caminhão) ─────────────────
+// Script "Integração Sascar": quem está dentro da cerca da garagem (R. Mirafiori, Betim) e
+// os horários de entrada/saída. Se o script ainda for o antigo ou falhar, o painel segue igual.
+var SAS_GAR_URL = (typeof TWM_SASCAR_URL !== 'undefined' && TWM_SASCAR_URL) || 'https://script.google.com/macros/s/AKfycbxDoXS4NmT-6iC3bUCeaiY1-c7JpgDvLds50oCkXxZidpcA5BXnCCD_PdWQ2hlBBRcX/exec';
+var sasGarPorFrota = {};
+function carregarGaragemSascar() {
+  var u = {}; try { u = JSON.parse(localStorage.getItem('twm_user_cache') || '{}') || {}; } catch (e) {}
+  if (!u.email || !u.sessionToken) return Promise.resolve();
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var to = setTimeout(function(){ try { ctl && ctl.abort(); } catch (e) {} }, 9000);
+  return fetch(SAS_GAR_URL + '?action=sas_garagem&email=' + encodeURIComponent(u.email) + '&token=' + encodeURIComponent(u.sessionToken) + '&_=' + Date.now(),
+               ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+      clearTimeout(to);
+      if (!res || !res.ok || !res.veiculos) return;
+      var novo = {};
+      res.veiculos.forEach(function(g) { if (g.frota) novo[chaveFlex(g.frota)] = g; });
+      sasGarPorFrota = novo;
+    })
+    .catch(function() { clearTimeout(to); });
+}
+function sasMs(t) { var m = String(t || '').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/); return m ? new Date(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':00-03:00').getTime() : 0; }
+function sasHora(t) {
+  var ms = sasMs(t); if (!ms) return '';
+  var d = new Date(ms), z = function(n){ return String(n).padStart(2, '0'); }, hoje = new Date();
+  var hm = z(d.getHours()) + ':' + z(d.getMinutes());
+  return d.toDateString() === hoje.toDateString() ? 'hoje ' + hm : z(d.getDate()) + '/' + z(d.getMonth() + 1) + ' ' + hm;
+}
+function sasGarDoVeiculo(v) { return sasGarPorFrota[chaveFlex(frotaLabel(v.cavalo))] || sasGarPorFrota[chaveFlex(v.cavalo)] || null; }
+function sasGarTexto(g) {
+  if (!g) return '';
+  if (g.na_garagem === true) return '🏠 Na garagem' + (g.desde ? ' desde ' + sasHora(g.desde) : '');
+  if (g.na_garagem === false && g.ultima_saida && Date.now() - sasMs(g.ultima_saida) < 48 * 3600000) return '🚚 Saiu da garagem ' + sasHora(g.ultima_saida);
+  return '';
+}
+
 // Converte o status do GPS para a chave usada pelo painel
 function statusDoGps(g) {
   if (!g) return null;
@@ -1322,6 +1359,15 @@ function aplicarStatusGps() {
       v.status = k;
     }
   });
+  // Rastreador da Sascar dentro da cerca da garagem (posição de até 30 min) → NA GARAGEM
+  fleetData.forEach(function(v) {
+    var sg = sasGarDoVeiculo(v);
+    v.sasGar = sg;
+    if (!sg || sg.na_garagem !== true) return;
+    var ms = sasMs(sg.posicao_em);
+    if (!ms || Date.now() - ms > 30 * 60000) return;
+    if (v.status !== 'garagem') { if (!v.statusPlanilha) v.statusPlanilha = v.status; v.status = 'garagem'; }
+  });
 }
 
 // ── CARREGAR TUDO E SÓ ENTÃO RENDERIZAR ───────────────────────
@@ -1336,7 +1382,8 @@ function carregarTudo() {
     carregarMapeamentoFrota(),
     carregarManutencao(),
     carregarPendencias(),
-    carregarGPS()
+    carregarGPS(),
+    carregarGaragemSascar()
   ]).then(function() {
     aplicarStatusGps();
     var ls = document.getElementById('loadingState');
@@ -1603,6 +1650,7 @@ function renderDashboard() {
         + htmlCarretas(alertas)
         + (v.semViagem ? '<div class="truck-sem-viagem">sem viagem programada</div>' : '<div class="truck-driver">' + esc(shortName(v.motorista)) + '</div>')
         + gpsHtml
+        + (sasGarTexto(v.sasGar) ? '<div class="truck-gps" style="color:#4F46E5;font-weight:700">' + sasGarTexto(v.sasGar) + '</div>' : '')
         + (carreg ? '<div class="truck-load' + (urgente ? ' urgente' : '') + '">🕐 ' + carreg + '</div>' : '')
         + (alertHtml ? '<div class="truck-alerts">' + alertHtml + '</div>' : '');
       grid.appendChild(card);
@@ -1644,6 +1692,7 @@ function openModal(v) {
                  + '📍 ' + linhas.join(' &nbsp;·&nbsp; ') + quando + '</div>';
     }
   }
+  if (sasGarTexto(v.sasGar)) badgeHtml += '<div style="font-size:12px;color:#4F46E5;font-weight:700;margin-top:6px">' + sasGarTexto(v.sasGar) + ' <span style="color:#8E8E93;font-weight:500">(rastreador Sascar)</span></div>';
   document.getElementById('modalBadge').innerHTML = badgeHtml;
 
   var alertas = getAlertas(v);
