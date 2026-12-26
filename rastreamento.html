@@ -268,17 +268,32 @@ var M = {map:null, grupo:null, marcas:{}, enquadrado:false, toque:false};
 function situacao(p){ var velho=!p._ms || Date.now()-p._ms>2*3600000; if(velho) return 'sem'; if(+p.vel>0) return 'mov'; return p.ignicao==='LIGADA' ? 'lig' : 'par'; }
 var SIT = {mov:['EM MOVIMENTO','#10B981'], lig:['PARADO · LIGADO','#F59E0B'], par:['PARADO','#64748B'], sem:['SEM SINAL','#9CA3AF']};
 function temCoord(p){ return p.lat!=='' && p.lon!=='' && isFinite(+p.lat) && isFinite(+p.lon) && +p.lat!==0 && +p.lon!==0; }
+// Fundo do mapa. O CARTO passou a exigir chave (aparecia "API KEY REQUIRED"), então o padrão agora é o
+// OpenStreetMap, com botão para Satélite (Esri). Se o OSM falhar (firewall), troca sozinho para o mapa da Esri.
+function twmFundoMapa(mapa){
+  var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap', maxZoom:19});
+  var esriRua = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {attribution:'© Esri', maxZoom:19});
+  var sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {attribution:'© Esri, Maxar, Earthstar', maxZoom:19});
+  var ok=0, erro=0, trocado=false, rua=osm;
+  osm.on('tileload', function(){ ok++; });
+  osm.on('tileerror', function(){ erro++; if(trocado||ok>0||erro<4) return; trocado=true; rua=esriRua;
+    if(mapa.hasLayer(osm)){ try{ mapa.removeLayer(osm); }catch(e){} esriRua.addTo(mapa); } });
+  osm.addTo(mapa);
+  var Ctl = L.Control.extend({options:{position:'topright'}, onAdd:function(){
+    var b=L.DomUtil.create('button','twm-fundo-btn'); b.type='button'; b.textContent='🛰 Satélite';
+    b.style.cssText='background:#fff;border:2px solid rgba(0,0,0,.2);border-radius:8px;padding:5px 9px;font:700 12px sans-serif;cursor:pointer;color:#1E3A8A';
+    L.DomEvent.disableClickPropagation(b);
+    b.onclick=function(){ if(mapa.hasLayer(sat)){ mapa.removeLayer(sat); rua.addTo(mapa); b.textContent='🛰 Satélite'; } else { try{ mapa.removeLayer(rua); }catch(e){} sat.addTo(mapa); b.textContent='🗺 Mapa'; } };
+    return b; }});
+  mapa.addControl(new Ctl());
+}
 function iniciarMapa(){
   if(M.map) return true;
   var el=$('mini-mapa'); if(!el) return false;
   if(!window.L){ el.innerHTML='<div class="vazio">Não consegui carregar o mapa agora. A lista abaixo continua funcionando.</div>'; return false; }
   M.toque = ('ontouchstart' in window) || (navigator.maxTouchPoints>0);
   M.map = L.map(el, {zoomControl:true, attributionControl:true}).setView([-22.75,-47.15], 7);   // até chegar a 1ª leitura
-  var fundo = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {attribution:'© OpenStreetMap © CARTO', maxZoom:20, subdomains:'abcd'}).addTo(M.map);
-  var ok=0, erro=0, trocado=false;
-  fundo.on('tileload', function(){ ok++; });
-  fundo.on('tileerror', function(){ erro++; if(trocado||ok>0||erro<4) return; trocado=true; try{ M.map.removeLayer(fundo); }catch(e){}
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap', maxZoom:19}).addTo(M.map); });
+  twmFundoMapa(M.map);
   M.grupo = (typeof L.markerClusterGroup==='function') ? L.markerClusterGroup({showCoverageOnHover:false, maxClusterRadius:40, spiderfyOnMaxZoom:true}) : L.layerGroup();
   M.grupo.addTo(M.map);
   try{ M.cerca=L.polygon(garPoligono(), {color:'#4338CA', weight:2, fillColor:'#6366F1', fillOpacity:.12, interactive:true}).bindTooltip('🏠 Garagem TWM', {sticky:true}).addTo(M.map); }catch(e){}

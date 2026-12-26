@@ -350,10 +350,27 @@ var mostrarSemVp = false;  // filtro do admin master: mostra aparelhos sem VP
 var jaEnquadrou = false;   // evita o mapa "pular" a cada atualização
 var jaCentralizou = false; // idem para a centralização no GPS
 var frotaAtual = [];
-var TILE_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-var TILE_ATTR = '© OpenStreetMap © CARTO';
 var CENTRO_PADRAO = [-19.9668, -44.1985]; // Betim/MG (ajuste se quiser)
 
+// Fundo do mapa. O CARTO passou a exigir chave (aparecia "API KEY REQUIRED"), então o padrão agora é o
+// OpenStreetMap, com botão para Satélite (Esri). Se o OSM falhar (firewall), troca sozinho para o mapa da Esri.
+function twmFundoMapa(mapa){
+  var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap', maxZoom:19});
+  var esriRua = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {attribution:'© Esri', maxZoom:19});
+  var sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {attribution:'© Esri, Maxar, Earthstar', maxZoom:19});
+  var ok=0, erro=0, trocado=false, rua=osm;
+  osm.on('tileload', function(){ ok++; });
+  osm.on('tileerror', function(){ erro++; if(trocado||ok>0||erro<4) return; trocado=true; rua=esriRua;
+    if(mapa.hasLayer(osm)){ try{ mapa.removeLayer(osm); }catch(e){} esriRua.addTo(mapa); } });
+  osm.addTo(mapa);
+  var Ctl = L.Control.extend({options:{position:'topright'}, onAdd:function(){
+    var b=L.DomUtil.create('button','twm-fundo-btn'); b.type='button'; b.textContent='🛰 Satélite';
+    b.style.cssText='background:#fff;border:2px solid rgba(0,0,0,.2);border-radius:8px;padding:5px 9px;font:700 12px sans-serif;cursor:pointer;color:#1E3A8A';
+    L.DomEvent.disableClickPropagation(b);
+    b.onclick=function(){ if(mapa.hasLayer(sat)){ mapa.removeLayer(sat); rua.addTo(mapa); b.textContent='🛰 Satélite'; } else { try{ mapa.removeLayer(rua); }catch(e){} sat.addTo(mapa); b.textContent='🗺 Mapa'; } };
+    return b; }});
+  mapa.addControl(new Ctl());
+}
 function initMapaFrota(){
   if(!window.L){   // nenhuma fonte da biblioteca do mapa respondeu (internet/firewall): avisa em vez de travar
     var mm=document.getElementById('map'); if(mm) mm.innerHTML='<div style="padding:40px 20px;text-align:center;color:#888;font-family:sans-serif">🗺️ Não consegui carregar o mapa agora (sem acesso ao servidor do mapa).<br><br><button onclick="location.reload()" style="padding:10px 16px;border-radius:10px;border:1px solid #888;background:transparent;color:inherit">Tentar de novo</button></div>';
@@ -368,18 +385,7 @@ function initMapaFrota(){
     rotateControl:false       // sem botão de bússola (só o gesto)
   }).setView(CENTRO_PADRAO, 12);
   L.control.attribution({prefix:false, position:'bottomright'}).addTo(map);
-  // Fundo do mapa: CARTO (visual mais limpo). Se a rede bloquear o CARTO (firewall da empresa) e nenhum
-  // pedaço carregar, troca sozinho para o OpenStreetMap — o mapa nunca fica em branco.
-  var _fundo = L.tileLayer(TILE_URL, {attribution:TILE_ATTR, maxZoom:20, subdomains:'abcd'}).addTo(map);
-  var _fundoOk = 0, _fundoErro = 0, _fundoTrocado = false;
-  _fundo.on('tileload', function(){ _fundoOk++; });
-  _fundo.on('tileerror', function(){
-    _fundoErro++;
-    if (_fundoTrocado || _fundoOk > 0 || _fundoErro < 4) return;
-    _fundoTrocado = true;
-    try { map.removeLayer(_fundo); } catch (e) {}
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap', maxZoom:19}).addTo(map);
-  });
+  twmFundoMapa(map);
 
   // Agrupa marcadores próximos para não ficarem um sobre o outro.
   // Ao aproximar o zoom, eles se separam sozinhos.
