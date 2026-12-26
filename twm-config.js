@@ -9,4 +9,4 @@ var TWM_SUPABASE_MONITOR_URL = 'https://script.google.com/macros/s/AKfycbwKY_LNg
 
 /* URL da implantação do script "Integração Sascar" (termina em /exec). Vazia = integração ainda não ligada
    (o módulo Rastreamento mostra o passo a passo). Usuário e senha da Sascar NUNCA ficam aqui: só no servidor. */
-var TWM_SASCAR_URL = '';
+var TWM_SASCAR_URL = 'https://script.google.com/macros/s/AKfycbxDoXS4NmT-6iC3bUCeaiY1-c7JpgDvLds50oCkXxZidpcA5BXnCCD_PdWQ2hlBBRcX/exec';
