@@ -79,7 +79,18 @@ select{padding:9px;border-radius:10px;border:1px solid var(--brd2);background:va
 var CACHE_KEY = 'twm_sascar_cache';
 var S = {aba:'frota', dados:null, cfg:null, busca:'', atualizando:false, erro:'', bloqueado:false, salvando:false, testando:false, teste:null};
 
-function URL_SAS(){ try { return String(window.TWM_SASCAR_URL || '').trim(); } catch(e){ return ''; } }
+function URL_SAS(){ try { return String(window.TWM_SASCAR_URL || S.urlServidor || '').trim(); } catch(e){ return ''; } }
+// Se a configuração guardada (cache do app ou do GitHub) ainda não tem a URL, relê o twm-config.js
+// direto do servidor, sem cache. Assim ninguém precisa limpar cache depois de uma atualização.
+async function garantirUrl(){
+  if (URL_SAS()) return true;
+  try {
+    var r = await fetch('twm-config.js?v=' + Date.now(), {cache: 'no-store'});
+    var m = (await r.text()).match(/TWM_SASCAR_URL\s*=\s*'([^']*)'/);
+    if (m && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(m[1])) { S.urlServidor = m[1]; return true; }
+  } catch(e) {}
+  return false;
+}
 function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function $(id){ return document.getElementById(id); }
 function user(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
@@ -227,8 +238,10 @@ function desenhar(){
   $('t-frota').onclick=function(){ S.aba='frota'; desenhar(); };
   $('t-cfg').onclick=function(){ S.aba='cfg'; desenhar(); if(!S.cfg) carregarCfg(); };
   var c=lerCache(); if(c) S.dados=c;
-  desenhar();
-  carregarDados(true);   // ao abrir: pede leitura nova (o servidor decide se já tem uma recente)
+  garantirUrl().then(function(){
+    desenhar();
+    carregarDados(true);   // ao abrir: pede leitura nova (o servidor decide se já tem uma recente)
+  });
   setInterval(function(){ if(!document.hidden && S.aba==='frota') carregarDados(true); }, 2*60000);
 })();
 </script>
