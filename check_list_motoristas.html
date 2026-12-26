@@ -1386,7 +1386,7 @@ function renderForm() {
 
         var wrapManut = document.createElement('div');
         wrapManut.className = 'ios-form';
-        wrapManut.style.cssText = 'margin:0 16px 8px';
+        wrapManut.style.cssText = 'margin:14px 16px 12px;border:2px solid var(--twm-azul,#3D63B8);box-shadow:0 4px 16px rgba(61,99,184,.15)';
         wrapManut.id = 'manut-wrap';
         cont.appendChild(wrapManut);
 
@@ -1557,8 +1557,11 @@ function renderCamposManutencao() {
   var vpPadrao = caminhaoAtual ? caminhaoAtual.vp : '';
   var validas = unidades.map(function(u){ return u.val; });
 
-  var html = '<div class="ios-field-label" style="padding:12px 16px 4px">SOLICITAÇÃO DE MANUTENÇÃO</div>'
-    + (unidades.length > 1 ? '<div style="padding:0 16px 6px;font-size:12px;color:var(--ios-gray)">Toque nos equipamentos que precisam do serviço. Pode marcar mais de um: cada um fica com o seu registro.</div>' : '');
+  var html = '<div style="background:var(--twm-azul,#3D63B8);color:#fff;padding:12px 16px">'
+    +   '<div style="font-size:16px;font-weight:800;letter-spacing:.3px">🔧 SOLICITAÇÃO DE MANUTENÇÃO</div>'
+    +   '<div style="font-size:13px;opacity:.9;margin-top:2px">Encontrou algum problema? Descreva aqui — vira pedido para a oficina.</div>'
+    + '</div>'
+    + (unidades.length > 1 ? '<div style="padding:10px 16px 2px;font-size:13px;color:var(--ios-label2,#555)">Toque nos equipamentos que precisam do serviço. Pode marcar mais de um: cada um fica com o seu registro.</div>' : '');
   campos.forEach(function(valor, idx) {
     var sel = manutUnidadesDe(idx, validas, vpPadrao);
     formDados._manutFrotas[idx] = sel.join(',');
@@ -1579,23 +1582,29 @@ function renderCamposManutencao() {
       chips = chip(sel[0] || '', sel[0] || '—', true, ' disabled');
     }
 
-    html += '<div style="border-bottom:1px solid var(--ios-sep);padding:8px 16px">'
-      + '<div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:6px">'
+    html += '<div style="padding:10px 16px 12px' + (idx < campos.length - 1 ? ';border-bottom:1px solid var(--ios-sep)' : '') + '">'
+      + '<div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:8px">'
       + '<div style="flex:1;display:flex;flex-wrap:wrap;gap:6px">' + chips + '</div>'
       + '<button class="manut-del" data-idx="' + idx + '" style="background:none;border:none;color:var(--ios-red);font-size:18px;cursor:pointer;padding:2px 4px">✕</button>'
       + '</div>'
-      + '<input class="manut-input" data-idx="' + idx + '" type="text" placeholder="Ex: Trocar lâmpada de farol..." value="' + (valor||'').replace(/"/g,'&quot;') + '"'
-      + ' style="width:100%;background:none;border:none;outline:none;font-size:15px;color:var(--ios-label);font-family:inherit">'
+      + '<textarea class="manut-input" data-idx="' + idx + '" rows="3" placeholder="Descreva o problema. Ex: Lâmpada do farol esquerdo queimada..."'
+      + ' style="display:block;width:100%;box-sizing:border-box;min-height:84px;background:rgba(61,99,184,.06);border:1.5px solid rgba(61,99,184,.3);border-radius:12px;outline:none;padding:12px;font-size:16px;line-height:1.4;color:var(--ios-label);font-family:inherit;resize:none;overflow:hidden">'
+      + String(valor||'').replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</textarea>'
       + '</div>';
   });
   // Preview div appended after the dynamic content
   html += '<div id="manut-preview" style="display:none;margin:8px 0 4px;background:var(--ios-fill);border-radius:10px;"></div>';
-  html += '<button onclick="adicionarCampoManutencao()" style="display:block;width:calc(100% - 32px);margin:4px 16px 8px;padding:10px;background:none;border:1px dashed var(--ios-blue);border-radius:10px;color:var(--ios-blue);font-size:14px;cursor:pointer">＋ Adicionar outro problema</button>';
+  html += '<button onclick="adicionarCampoManutencao()" style="display:block;width:calc(100% - 32px);margin:4px 16px 14px;padding:13px;background:rgba(61,99,184,.08);border:1.5px dashed var(--twm-azul,#3D63B8);border-radius:12px;color:var(--twm-azul,#3D63B8);font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">＋ Adicionar outro problema</button>';
 
   wrap.innerHTML = html;
 
+  function _manutAutoAltura(el){ try { el.style.height = 'auto'; el.style.height = Math.max(84, el.scrollHeight + 2) + 'px'; } catch(e){} }
   wrap.querySelectorAll('.manut-input').forEach(function(inp) {
+    _manutAutoAltura(inp);
+    inp.addEventListener('focus', function(){ this.style.borderColor = 'var(--twm-azul,#3D63B8)'; this.style.background = 'var(--ios-bg2,#fff)'; });
+    inp.addEventListener('blur', function(){ this.style.borderColor = 'rgba(61,99,184,.3)'; this.style.background = 'rgba(61,99,184,.06)'; });
     inp.addEventListener('input', function() {
+      _manutAutoAltura(this);
       var idx = parseInt(this.dataset.idx);
       formDados._manutCampos[idx] = this.value;
       atualizarPreviewManutencao();
