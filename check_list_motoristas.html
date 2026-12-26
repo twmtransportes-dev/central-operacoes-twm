@@ -1583,8 +1583,10 @@ function _kmSascar(frota){
 }
 // aviso (sem bloquear) quando o KM digitado fica muito longe do KM da Sascar
 function _kmConferir(){
-  var j=_kmSas; if(!j || !(+j.km>0) || j.status==='FALHA') return;
-  var v=+String(formDados.km_atual||'').replace(/\D/g,''); if(!v) return;
+  var v=+String(formDados.km_atual||'').replace(/\D/g,'');
+  if(v>1500000){ _kmBox('⚠ KM '+_kmFmt(v)+' parece errado (acima de 1,5 milhão de km). Confira o painel.', '#991B1B', '#FEF2F2'); return; }
+  var j=_kmSas; if(!j || !(+j.km>0) || j.status==='FALHA'){ if(!j) _kmBox(''); return; }
+  if(!v) return;
   var dif=Math.abs(v-(+j.km));
   if(dif>300) _kmBox('⚠ O KM digitado ('+_kmFmt(v)+') está '+_kmFmt(dif)+' km diferente do KM da Sascar ('+_kmFmt(j.km)+', '+_kmQuando(j.km_em)+'). Confira se digitou certo.', '#92400E', '#FFFBEB');
   else _kmBox('📡 KM da Sascar: <b>'+_kmFmt(j.km)+'</b> (lido '+_kmQuando(j.km_em)+'). Confere com o digitado.', '#1E3A8A', '#EFF6FF');

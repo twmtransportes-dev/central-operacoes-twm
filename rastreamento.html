@@ -178,8 +178,8 @@ function idHtml(p, cls){
 // Descubro qual dos dois faz sentido olhando o caminhão com sinal mais recente.
 // ── KM conferido ──
 // Script novo: manda km (última leitura boa) + km_status/km_motivo. Script antigo: só o odômetro cru,
-// então aqui mesmo recuso número irreal (zero, vazio ou acima de 2.500.000 km).
-var KM_MAX=2500000;
+// então aqui mesmo recuso número irreal (zero, vazio ou acima de 1.500.000 km).
+var KM_MAX=1500000;
 function kmInfo(p){
   if(p.km_status!==undefined){
     return {km:p.km, falha:p.km_status==='FALHA', motivo:p.km_motivo||'', em:p.km_em||''};
