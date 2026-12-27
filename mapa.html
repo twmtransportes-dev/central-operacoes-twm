@@ -363,13 +363,86 @@ function twmFundoMapa(mapa){
   osm.on('tileerror', function(){ erro++; if(trocado||ok>0||erro<4) return; trocado=true; rua=esriRua;
     if(mapa.hasLayer(osm)){ try{ mapa.removeLayer(osm); }catch(e){} esriRua.addTo(mapa); } });
   osm.addTo(mapa);
-  var Ctl = L.Control.extend({options:{position:'topright'}, onAdd:function(){
+  var Ctl = L.Control.extend({options:{position:'topleft'}, onAdd:function(){
     var b=L.DomUtil.create('button','twm-fundo-btn'); b.type='button'; b.textContent='🛰 Satélite';
     b.style.cssText='background:#fff;border:2px solid rgba(0,0,0,.2);border-radius:8px;padding:5px 9px;font:700 12px sans-serif;cursor:pointer;color:#1E3A8A';
     L.DomEvent.disableClickPropagation(b);
     b.onclick=function(){ if(mapa.hasLayer(sat)){ mapa.removeLayer(sat); rua.addTo(mapa); b.textContent='🛰 Satélite'; } else { try{ mapa.removeLayer(rua); }catch(e){} sat.addTo(mapa); b.textContent='🗺 Mapa'; } };
     return b; }});
   mapa.addControl(new Ctl());
+}
+// ── Caminhões pelo rastreador da Sascar ─────────────────────────────
+// Camada própria (azul), separada das posições dos celulares. Só para quem tem acesso ao
+// Rastreamento (admin master ou permissão RASTREAMENTO); para os outros a camada não aparece.
+var SAS_MAPA_URL = (typeof TWM_SASCAR_URL !== 'undefined' && TWM_SASCAR_URL) || 'https://script.google.com/macros/s/AKfycbxDoXS4NmT-6iC3bUCeaiY1-c7JpgDvLds50oCkXxZidpcA5BXnCCD_PdWQ2hlBBRcX/exec';
+var SAS_EQUIP_SEDE = {'TWM0001':1};          // rastreador da sede (uso local): não é caminhão
+var sasPos = {}, sasCluster = null, sasMarcas = {}, sasUltima = 0, sasCarregando = false;
+function sasEsc(t){ return String(t==null?'':t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function sasNum(n){ return String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+function sasIso(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):?(\d\d)?/); return m ? m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':'+(m[6]||'00')+'-03:00' : ''; }
+function sasDataBr(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/); return m? m[3]+'/'+m[2]+' '+m[4]+':'+m[5] : ''; }
+function sasIcone(p){
+  var cor = +p.vel>0 ? '#2563EB' : (p.ignicao==='LIGADA' ? '#DC2626' : '#475569');
+  var nome = sasEsc(p.frota || p.placa);
+  return L.divIcon({className:'', iconSize:null, iconAnchor:[0,14], popupAnchor:[30,-14],
+    html:'<div style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:'+cor+';color:#fff;border:2px solid #fff;border-radius:14px;padding:3px 9px 3px 6px;font:800 12px var(--sfont,sans-serif);box-shadow:0 2px 6px rgba(0,0,0,.35)">🚛 '+nome+'</div>'});
+}
+function sasBalao(p){
+  var km = (p.km_status!==undefined) ? (p.km!==''&&p.km!=null ? sasNum(p.km) : '—') : sasNum(p.odometro);
+  var falha = p.km_status==='FALHA';
+  var gar = p.na_garagem===true ? '🏠 Na garagem'+(p.garagem_desde?' desde '+sasDataBr(p.garagem_desde):'') : (p.na_garagem===false && p.ultima_saida ? '🚚 Saiu da garagem em '+sasDataBr(p.ultima_saida) : '');
+  var end = [p.rua, p.cidade && (p.cidade+(p.uf?'/'+p.uf:''))].filter(Boolean).join(' · ');
+  return '<div style="min-width:190px;font-family:var(--sfont,sans-serif)">'
+    +'<div style="font-weight:800;font-size:15px">'+sasEsc(p.frota||p.placa)+(p.frota&&p.placa?' <span style="font-size:10px;color:#8E8E93;font-weight:600">'+sasEsc(p.placa)+'</span>':'')+'</div>'
+    +'<div>Velocidade: <b>'+(+p.vel||0)+' km/h</b> · Ignição: <b>'+(p.ignicao==='LIGADA'?'Ligada':'Desligada')+'</b></div>'
+    +'<div>KM: <b'+(falha?' style="color:#B91C1C"':'')+'>'+km+(falha?' ⚠':'')+'</b></div>'
+    +(falha?'<div style="color:#B91C1C;font-size:12px">Última leitura de KM sem êxito</div>':'')
+    +(gar?'<div style="color:#4338CA;font-weight:700">'+gar+'</div>':'')
+    +(end?'<div>📍 '+sasEsc(end)+'</div>':'')
+    +'<div style="color:#8E8E93;font-size:12px">Rastreador Sascar · '+tempoRelativo(p._iso)+'</div></div>';
+}
+// computador: abre com o mouse em cima e recolhe quando o mouse sai (do caminhão e do balão)
+function sasHover(m){
+  var t=null;
+  function fechar(){ clearTimeout(t); t=setTimeout(function(){ m.closePopup(); }, 250); }
+  function manter(){ clearTimeout(t); }
+  m.on('mouseover', function(){ manter(); if(!m.isPopupOpen()) m.openPopup(); });
+  m.on('mouseout', fechar);
+  m.on('popupopen', function(e){ var el=e.popup&&e.popup.getElement&&e.popup.getElement(); if(!el||el._twmHover) return; el._twmHover=1; el.addEventListener('mouseenter',manter); el.addEventListener('mouseleave',fechar); });
+}
+function carregarSascar(forcar){
+  if(!map || sasCarregando) return;
+  if(!forcar && Date.now()-sasUltima < 90000) return;   // no máximo a cada 1,5 min (o servidor guarda a última leitura)
+  var u={}; try{ u=JSON.parse(localStorage.getItem('twm_user_cache')||'{}')||{}; }catch(e){}
+  if(!u.email || !u.sessionToken) return;
+  sasCarregando = true; sasUltima = Date.now();
+  fetch(SAS_MAPA_URL+'?action=sas_dados&email='+encodeURIComponent(u.email)+'&token='+encodeURIComponent(u.sessionToken)+'&_='+Date.now(), {cache:'no-store'})
+    .then(function(r){ return r.json(); })
+    .then(function(d){ sasCarregando=false; if(d && d.ok && d.posicoes) desenharSascar(d.posicoes); })
+    .catch(function(){ sasCarregando=false; });
+}
+function desenharSascar(lista){
+  if(!sasCluster){
+    sasCluster = (typeof L.markerClusterGroup==='function') ? L.markerClusterGroup({maxClusterRadius:40, showCoverageOnHover:false, spiderfyOnMaxZoom:true,
+      iconCreateFunction:function(c){ return L.divIcon({className:'', iconSize:[36,36], html:'<div style="width:36px;height:36px;border-radius:50%;background:#3D63B8;color:#fff;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">'+c.getChildCount()+'</div>'}); }}) : L.layerGroup();
+    map.addLayer(sasCluster);
+  }
+  var hover=false; try{ hover=window.matchMedia('(hover: hover) and (pointer: fine)').matches; }catch(e){}
+  var vistos={}, novo={};
+  lista.forEach(function(p){
+    var placa=String(p.placa||'').toUpperCase().replace(/-\d{1,2}$/,''); p.placa=placa;
+    if(SAS_EQUIP_SEDE[placa]) return;
+    if(!p.frota){ var cad=null; equipamentos.forEach(function(e){ if(!cad && String(e.placa||'').toUpperCase().replace(/[^A-Z0-9]/g,'')===placa.replace(/[^A-Z0-9]/g,'')) cad=e; }); if(cad) p.frota=cad.frota; }
+    var lat=+p.lat, lon=+p.lon; if(!lat||!lon||isNaN(lat)||isNaN(lon)) return;
+    p._iso = sasIso(p.data_gps) || sasIso(p.data);
+    var id=String(p.id); vistos[id]=1;
+    if(p.frota) novo[chaveFrota(p.frota)] = p;
+    var m=sasMarcas[id];
+    if(m){ m.setLatLng([lat,lon]); m.setIcon(sasIcone(p)); m.setPopupContent(sasBalao(p)); }
+    else { m=L.marker([lat,lon],{icon:sasIcone(p), riseOnHover:true}).bindPopup(sasBalao(p),{maxWidth:260}); if(hover) sasHover(m); sasCluster.addLayer(m); sasMarcas[id]=m; }
+  });
+  Object.keys(sasMarcas).forEach(function(id){ if(!vistos[id]){ sasCluster.removeLayer(sasMarcas[id]); delete sasMarcas[id]; } });
+  sasPos = novo;
 }
 function initMapaFrota(){
   if(!window.L){   // nenhuma fonte da biblioteca do mapa respondeu (internet/firewall): avisa em vez de travar
@@ -625,6 +698,7 @@ var refreshTimer = null;
 
 function carregarFrota(){
   if(!_isAdmin()) return;
+  try { carregarSascar(); } catch(e){}
   apiGet('?action=getLocalizacoes&_t='+Date.now())
     .then(function(res){
       var lista = (res && res.ok && res.localizacoes) ? res.localizacoes : [];
@@ -953,6 +1027,8 @@ function posicaoDaFrota(frota){
   for(var i=0;i<frotaAtual.length;i++){
     if(chaveFrota(frotaAtual[i].frota)===k) return frotaAtual[i];
   }
+  var sp = sasPos[k];                       // sem celular compartilhando: usa o rastreador da Sascar
+  if(sp) return {frota: sp.frota, placa: sp.placa, lat: sp.lat, lng: sp.lon, ts: sp._iso};
   return null;
 }
 

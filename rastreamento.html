@@ -292,11 +292,25 @@ function twmFundoMapa(mapa){
     return b; }});
   mapa.addControl(new Ctl());
 }
+// Computador: o balão abre com o mouse em cima do caminhão e recolhe quando o mouse sai.
+// Dá para levar o mouse até o balão (ex.: "Abrir no Google Maps") sem ele sumir; saiu dos dois, fecha.
+function ligarHover(m){
+  var t=null;
+  function fechar(){ clearTimeout(t); t=setTimeout(function(){ m.closePopup(); }, 250); }
+  function manter(){ clearTimeout(t); }
+  m.on('mouseover', function(){ manter(); if(!m.isPopupOpen()) m.openPopup(); });
+  m.on('mouseout', fechar);
+  m.on('popupopen', function(e){
+    var el=e.popup && e.popup.getElement && e.popup.getElement(); if(!el || el._twmHover) return;
+    el._twmHover=1; el.addEventListener('mouseenter', manter); el.addEventListener('mouseleave', fechar);
+  });
+}
 function iniciarMapa(){
   if(M.map) return true;
   var el=$('mini-mapa'); if(!el) return false;
   if(!window.L){ el.innerHTML='<div class="vazio">Não consegui carregar o mapa agora. A lista abaixo continua funcionando.</div>'; return false; }
   M.toque = ('ontouchstart' in window) || (navigator.maxTouchPoints>0);
+  try{ M.hover = window.matchMedia('(hover: hover) and (pointer: fine)').matches; }catch(e){ M.hover = !M.toque; }
   M.map = L.map(el, {zoomControl:true, attributionControl:true}).setView([-22.75,-47.15], 7);   // até chegar a 1ª leitura
   twmFundoMapa(M.map);
   M.grupo = (typeof L.markerClusterGroup==='function') ? L.markerClusterGroup({showCoverageOnHover:false, maxClusterRadius:40, spiderfyOnMaxZoom:true}) : L.layerGroup();
@@ -329,7 +343,7 @@ function desenharMapa(lista){
     var m=M.marcas[id];
     if(!m){
       m=L.marker(ll, {icon:iconeCaminhao(p), riseOnHover:true}).bindPopup(balao(p), {autoPan:true, closeButton:true, maxWidth:260});
-      if(!M.toque){ m.on('mouseover', function(){ this.openPopup(); }); }     // computador: passar o mouse abre; celular: tocar abre
+      if(M.hover) ligarHover(m);     // computador: passar o mouse abre e tirar fecha; celular: tocar abre
       M.grupo.addLayer(m); M.marcas[id]=m;
     } else {
       m.setLatLng(ll); m.setIcon(iconeCaminhao(p)); m.setPopupContent(balao(p));
