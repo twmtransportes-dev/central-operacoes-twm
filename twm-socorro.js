@@ -203,6 +203,18 @@
 
   global.TWMSocorro = {
     iniciar: function (intervaloMs) {
+      var self = this;
+      // aparelho com configuração velha guardada: busca a atual uma vez antes de desistir
+      if (!URL && !self._releu) {
+        self._releu = true;
+        fetch('twm-config.js', {cache: 'no-store'}).then(function (r) { return r.text(); }).then(function (t) {
+          var m = t.match(/TWM_SOCORRO_URL\s*=\s*'([^']+)'/), k = t.match(/TWM_PUSH_PUBLICA\s*=\s*'([^']+)'/);
+          if (m) { URL = m[1]; global.TWM_SOCORRO_URL = m[1]; }
+          if (k) { PUB = k[1]; global.TWM_PUSH_PUBLICA = k[1]; }
+          if (URL) self.iniciar(intervaloMs);
+        }).catch(function () {});
+        return;
+      }
       if (!URL || !podeVer()) return;
       consultar();
       setTimeout(function () { inscreverPush(false); pintarAtivar(); }, 1500);

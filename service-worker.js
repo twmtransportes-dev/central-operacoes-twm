@@ -6,7 +6,7 @@
 // ══════════════════════════════════════════════════════════════════
 
 // ⚠️ IMPORTANTE: mude este número a cada deploy para forçar atualização
-const VERSION = 'v20261219-165';
+const VERSION = 'v20261219-166';
 const CACHE_HTML   = 'twm-html-'   + VERSION;
 const CACHE_ASSETS = 'twm-assets-' + VERSION;
 
@@ -62,6 +62,20 @@ self.addEventListener('fetch', function(event) {
           return resp;
         });
       })
+    );
+    return;
+  }
+
+  // 2b. CONFIGURAÇÃO e ALERTA DE SOCORRO → Network-First (nunca usar versão velha guardada no aparelho;
+  //     sem internet, usa a guardada). Evita, por exemplo, abrir o app com o link do script antigo.
+  if (/\/(twm-config|twm-socorro)\.js$/.test(url.pathname)) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' })
+        .then(function(resp) {
+          if (resp.ok) { const clone = resp.clone(); caches.open(CACHE_ASSETS).then(function(c){ c.put(event.request, clone); }); }
+          return resp;
+        })
+        .catch(function() { return caches.match(event.request); })
     );
     return;
   }
