@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#7F1D1D">
+<title>TWM — Emergência e Socorro</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+(function(){var p='auto';try{p=localStorage.getItem('twm_tema')||'auto';}catch(e){}var h=new Date().getHours();var claro=p==='claro'||(p!=='escuro'&&h>=6&&h<18);if(claro)document.documentElement.classList.add('light');})();
+</script>
+<style>
+:root{--bg:#0A0A0F;--bg2:#0F0F18;--brd2:rgba(255,255,255,.13);--tx:#F0EEF8;--mu:#7A7890;--azul:#3D63B8;--red:#DC2626;--red2:#B91C1C;--green:#10B981;--amber:#F59E0B}
+.light{--bg:#F4F3FF;--bg2:#fff;--brd2:rgba(0,0,0,.13);--tx:#1A1A2E;--mu:#6B6880}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.hd{background:#7F1D1D;padding:0 14px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.hd-title{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#fff}
+.hd-back{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.85);text-decoration:none}
+.content{padding:14px 14px 60px;max-width:640px;margin:0 auto}
+.box{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:14px;margin-bottom:12px}
+.box h3{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px}
+.box p,.mu{font-size:13px;color:var(--mu);line-height:1.45}
+label.lb{display:block;font-size:12px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 5px}
+input.in,textarea.in{width:100%;padding:12px;border:1px solid var(--brd2);border-radius:11px;background:var(--bg);color:var(--tx);font-size:16px;font-family:inherit;outline:none}
+textarea.in{min-height:110px;resize:vertical;line-height:1.4}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:9px 13px;border:1px solid var(--brd2);border-radius:20px;background:transparent;color:var(--tx);font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 16px;border:none;border-radius:12px;font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;background:var(--azul);color:#fff;cursor:pointer;text-decoration:none}
+.btn.sec{background:transparent;border:1px solid var(--brd2);color:var(--tx)}
+.btn.verde{background:var(--green)}.btn.verm{background:var(--red)}
+.btn:disabled{opacity:.5}
+.sos{display:flex;flex-direction:column;align-items:center;justify-content:center;width:210px;height:210px;margin:18px auto 8px;border-radius:50%;border:8px solid rgba(255,255,255,.85);background:radial-gradient(circle at 35% 30%,#F87171,#B91C1C 70%);color:#fff;font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:40px;letter-spacing:2px;cursor:pointer;box-shadow:0 0 0 10px rgba(220,38,38,.22),0 10px 30px rgba(185,28,28,.5);animation:pulso 1.8s infinite}
+.sos small{font-size:15px;letter-spacing:1px;font-weight:800;margin-top:2px}
+@keyframes pulso{0%{box-shadow:0 0 0 0 rgba(220,38,38,.55),0 10px 30px rgba(185,28,28,.5)}70%{box-shadow:0 0 0 26px rgba(220,38,38,0),0 10px 30px rgba(185,28,28,.5)}100%{box-shadow:0 0 0 0 rgba(220,38,38,0),0 10px 30px rgba(185,28,28,.5)}}
+.fala{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+.fala .av{flex:0 0 38px;height:38px;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:13px;font-family:'Barlow Condensed',sans-serif}
+.fala .tx{background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.25);border-radius:4px 14px 14px 14px;padding:10px 12px;font-size:15.5px;line-height:1.45}
+.fala.eu{flex-direction:row-reverse}.fala.eu .av{background:var(--azul)}.fala.eu .tx{background:rgba(61,99,184,.12);border-color:rgba(61,99,184,.3);border-radius:14px 4px 14px 14px}
+.mic{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--red);margin:6px 0}
+.mic i{width:12px;height:12px;border-radius:50%;background:var(--red);animation:pisca 1s infinite}
+@keyframes pisca{50%{opacity:.25}}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.acoes .btn{flex:1;min-width:130px}
+.info{font-size:13px;line-height:1.5}
+.info b{color:var(--tx)}
+.of{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--brd2)}
+.of:first-child{border-top:none}
+.of .n{flex:1;min-width:0}.of .n b{display:block;font-size:14px}.of .n span{font-size:12px;color:var(--mu)}
+.tel{padding:8px 12px;border-radius:10px;background:var(--green);color:#fff;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap}
+.aviso{padding:10px 12px;border-radius:11px;font-size:13px;line-height:1.4;margin-bottom:12px}
+.aviso.ok{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35)}
+.aviso.al{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4)}
+.aviso.er{background:rgba(220,38,38,.12);border:1px solid rgba(220,38,38,.4)}
+.spin{display:inline-block;width:16px;height:16px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite;vertical-align:-3px}
+@keyframes gira{to{transform:rotate(360deg)}}
+</style>
+<link rel="stylesheet" href="twm-visual.css">
+<script src="twm-visual.js"></script>
+</head>
+<body>
+<div class="hd"><a class="hd-back" href="index.html">‹ Início</a><div class="hd-title">🆘 Emergência e Socorro</div><div style="width:50px"></div></div>
+<div class="content" id="app"><div class="box"><p><span class="spin"></span> Carregando…</p></div></div>
+
+<script src="twm-config.js"></script>
+<script src="twm-frota.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   EMERGÊNCIA E SOCORRO — o motorista pede socorro, o app conversa por voz
+   (perguntas fixas + 1 extra da IA quando precisar), levanta local, posto
+   mais próximo na direção e oficinas diesel, e manda tudo para a equipe.
+   Nada aqui pode travar o motorista: sem voz → digita; sem GPS → segue;
+   sem internet → guarda e tenta de novo, e mostra os telefones para ligar.
+   ═══════════════════════════════════════════════════════════════════ */
+var URL_SOS = (typeof TWM_SOCORRO_URL!=='undefined' && TWM_SOCORRO_URL) || '';
+var LS_KEY = 'twm_socorro_atual';
+function $(id){ return document.getElementById(id); }
+function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function user(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'{}')||{}; }catch(e){ return {}; } }
+function primeiroNome(n){ n=String(n||'').trim().split(/\s+/)[0]||''; return n ? n.charAt(0).toUpperCase()+n.slice(1).toLowerCase() : ''; }
+function saudacao(){ var h=new Date().getHours(); return h<12?'Bom dia':(h<18?'Boa tarde':'Boa noite'); }
+function km(n){ return (Math.round(n*10)/10).toString().replace('.',','); }
+
+var S = {etapa:'inicio', id:'', cavalo:'', carretas:'', afetado:'', pos:null, posAnt:null, rumo:null, movimento:false,
+         endereco:'', posto:null, oficinas:[], buscouOficinas:false, respostas:{}, extras:[], ia:false, avisados:0,
+         fila:[], historico:[], paradoDesde:0, atualizouParado:false};
+function guardar(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({id:S.id, cavalo:S.cavalo, carretas:S.carretas, afetado:S.afetado, etapa:S.etapa, respostas:S.respostas, extras:S.extras, historico:S.historico, ts:Date.now()})); }catch(e){} }
+function esquecer(){ try{ localStorage.removeItem(LS_KEY); }catch(e){} }
+
+// ── servidor ──────────────────────────────────────────────────────────
+function api(acao, dados){
+  var u=user(), p=Object.assign({action:acao, email:u.email||'', token:u.sessionToken||''}, dados||{});
+  return fetch(URL_SOS, {method:'POST', body:JSON.stringify(p), cache:'no-store'}).then(function(r){ return r.json(); });
+}
+// atualizações vão para uma fila: se a internet falhar, tenta de novo a cada 15 s
+function enviar(dados){
+  if(!S.id){ S.fila.push(dados); return; }
+  api('sos_atualizar', Object.assign({id:S.id}, dados)).then(function(j){ if(!j||!j.ok) throw 0; }).catch(function(){ S.fila.push(dados); });
+}
+setInterval(function(){
+  if(!S.fila.length || !navigator.onLine) return;
+  if(!S.id){ abrirNoServidor(); return; }
+  var tudo={}; S.fila.splice(0).forEach(function(d){ Object.assign(tudo,d); });
+  enviar(tudo);
+}, 15000);
+
+// ── voz ───────────────────────────────────────────────────────────────
+var VOZ = window.speechSynthesis || null;
+var REC = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+var vozPt = null;
+function acharVoz(){ if(!VOZ) return; var vs=VOZ.getVoices()||[]; vozPt = vs.filter(function(v){ return /pt[-_]BR/i.test(v.lang); })[0] || vs.filter(function(v){ return /^pt/i.test(v.lang); })[0] || null; }
+if(VOZ){ acharVoz(); try{ VOZ.onvoiceschanged=acharVoz; }catch(e){} }
+var mudo = false;
+function falar(texto){
+  return new Promise(function(ok){
+    if(!VOZ || mudo){ ok(); return; }
+    try{
+      VOZ.cancel();
+      var u=new SpeechSynthesisUtterance(texto); u.lang='pt-BR'; if(vozPt) u.voice=vozPt; u.rate=1.02;
+      var fim=false, pronto=function(){ if(!fim){ fim=true; ok(); } };
+      u.onend=pronto; u.onerror=pronto;
+      setTimeout(pronto, Math.min(30000, 1500 + texto.length*85));   // garante que nunca fica preso
+      VOZ.speak(u);
+    }catch(e){ ok(); }
+  });
+}
+var rec=null, ouvindo=false;
+function ouvir(alvo){
+  if(!REC){ return false; }
+  try{ if(rec){ rec.onend=null; rec.abort(); } }catch(e){}
+  try{
+    rec=new REC(); rec.lang='pt-BR'; rec.continuous=true; rec.interimResults=true;
+    var base=alvo.value ? alvo.value.trim()+' ' : '', ultimo=Date.now(), silencio=null;
+    rec.onresult=function(ev){
+      var fin='', tmp='';
+      for(var i=0;i<ev.results.length;i++){ var t=ev.results[i][0].transcript; if(ev.results[i].isFinal) fin+=t+' '; else tmp+=t; }
+      var el=$('resp')||alvo; el.value=(base+fin+tmp).replace(/\s+/g,' ').trimStart();
+      ultimo=Date.now();
+    };
+    rec.onerror=function(){ pararOuvir(); };
+    rec.onend=function(){ ouvindo=false; clearInterval(silencio); marcarMic(false); };
+    rec.start(); ouvindo=true; marcarMic(true);
+    // para sozinho depois de 3,5 s de silêncio (se já falou alguma coisa) ou 25 s no total
+    var inicio=Date.now();
+    silencio=setInterval(function(){
+      if(!ouvindo){ clearInterval(silencio); return; }
+      var el=$('resp')||alvo;
+      if((el.value.trim() && Date.now()-ultimo>3500) || Date.now()-inicio>25000) pararOuvir();
+    }, 500);
+    return true;
+  }catch(e){ ouvindo=false; marcarMic(false); return false; }
+}
+function pararOuvir(){ try{ if(rec) rec.stop(); }catch(e){} ouvindo=false; marcarMic(false); }
+function marcarMic(on){ var m=$('mic'); if(m) m.style.display=on?'flex':'none'; var b=$('bt-falar'); if(b) b.textContent=on?'⏹ Parar':'🎤 Falar'; }
+
+// ── localização ───────────────────────────────────────────────────────
+function rumoEntre(a,b){
+  var r=Math.PI/180, y=Math.sin((b.lon-a.lon)*r)*Math.cos(b.lat*r),
+      x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos((b.lon-a.lon)*r);
+  return (Math.atan2(y,x)/r+360)%360;
+}
+function distKm(a,b){ var r=Math.PI/180, dLa=(b.lat-a.lat)*r, dLo=(b.lon-a.lon)*r, s=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)*Math.sin(dLo/2); return 6371*2*Math.atan2(Math.sqrt(s),Math.sqrt(1-s)); }
+var vigia=null;
+function iniciarGPS(){
+  return new Promise(function(ok){
+    if(!navigator.geolocation){ ok(false); return; }
+    var resolvido=false, fim=function(v){ if(!resolvido){ resolvido=true; ok(v); } };
+    setTimeout(function(){ fim(!!S.pos); }, 12000);
+    try{
+      vigia=navigator.geolocation.watchPosition(function(p){
+        var c=p.coords, novo={lat:c.latitude, lon:c.longitude, acc:Math.round(c.accuracy||0), vel:(c.speed!=null&&c.speed>=0)?c.speed*3.6:null, rumo:(c.heading!=null&&!isNaN(c.heading))?c.heading:null, ts:Date.now()};
+        if(S.pos && distKm(S.pos,novo)>0.03){ S.posAnt=S.pos; }
+        if(novo.vel==null && S.posAnt){ var dt=(novo.ts-S.posAnt.ts)/3600000; if(dt>0) novo.vel=distKm(S.posAnt,novo)/dt; }
+        if(novo.rumo==null && S.posAnt && distKm(S.posAnt,novo)>0.03) novo.rumo=rumoEntre(S.posAnt,novo);
+        S.pos=novo; if(novo.rumo!=null && (novo.vel||0)>5) S.rumo=novo.rumo;
+        var andando=(novo.vel||0)>8;
+        if(andando){ S.paradoDesde=0; S.atualizouParado=false; } else if(!S.paradoDesde) S.paradoDesde=Date.now();
+        S.movimento=andando;
+        fim(true);
+        verificarParou();
+      }, function(){ fim(false); }, {enableHighAccuracy:true, maximumAge:5000, timeout:20000});
+    }catch(e){ fim(false); }
+  });
+}
+// estava andando e parou (1 min sem andar): atualiza oficinas e avisa a equipe
+var estavaAndando=false;
+function verificarParou(){
+  if(!S.id) return;
+  if(S.movimento) estavaAndando=true;
+  if(estavaAndando && !S.movimento && S.paradoDesde && Date.now()-S.paradoDesde>60000 && !S.atualizouParado){
+    S.atualizouParado=true; estavaAndando=false;
+    buscarArredores().then(function(){ enviar(dadosLocal()); desenhar(); });
+  }
+}
+function dadosLocal(){
+  if(!S.pos) return {};
+  return {latitude:S.pos.lat, longitude:S.pos.lon, precisao_m:S.pos.acc, velocidade_kmh:Math.round(S.pos.vel||0), rumo_graus:S.rumo==null?'':Math.round(S.rumo),
+          em_movimento:S.movimento, endereco:S.endereco, posto_proximo:S.posto, oficinas:S.oficinas};
+}
+
+// endereço (OpenStreetMap / Nominatim) e arredores (Overpass: oficinas e postos)
+function buscarEndereco(){
+  if(!S.pos) return Promise.resolve();
+  return fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=pt-BR&lat='+S.pos.lat+'&lon='+S.pos.lon)
+    .then(function(r){ return r.json(); }).then(function(j){
+      var a=(j&&j.address)||{};
+      var rua=a.road||a.highway||a.pedestrian||'', cid=a.city||a.town||a.village||a.municipality||'', uf=(a['ISO3166-2-lvl4']||'').replace('BR-','')||a.state||'';
+      S.endereco=[rua, a.suburb||a.neighbourhood||'', cid&&(cid+(uf?'/'+uf:''))].filter(Boolean).join(' · ') || (j&&j.display_name)||'';
+    }).catch(function(){});
+}
+function overpass(q){
+  var corpo='data='+encodeURIComponent(q);
+  var tenta=function(url){ return fetch(url,{method:'POST', body:corpo, headers:{'Content-Type':'application/x-www-form-urlencoded'}}).then(function(r){ if(!r.ok) throw 0; return r.json(); }); };
+  return tenta('https://overpass-api.de/api/interpreter').catch(function(){ return tenta('https://overpass.kumi.systems/api/interpreter'); });
+}
+function telefoneDe(t){ return t.phone||t['contact:phone']||t['contact:mobile']||t.mobile||t['contact:whatsapp']||''; }
+function buscarArredores(){
+  if(!S.pos) return Promise.resolve();
+  var la=S.pos.lat, lo=S.pos.lon;
+  var q='[out:json][timeout:25];('
+    +'nwr(around:25000,'+la+','+lo+')["shop"~"car_repair|truck_repair|tyres"];'
+    +'nwr(around:25000,'+la+','+lo+')["craft"="mechanic"];'
+    +'nwr(around:25000,'+la+','+lo+')["service:vehicle:truck_repair"="yes"];'
+    +'nwr(around:40000,'+la+','+lo+')["amenity"="fuel"];'
+    +');out center tags 400;';
+  return overpass(q).then(function(j){
+    var ofs=[], postos=[];
+    (j.elements||[]).forEach(function(e){
+      var t=e.tags||{}, lat=e.lat||(e.center&&e.center.lat), lon=e.lon||(e.center&&e.center.lon); if(!lat||!lon) return;
+      var d=distKm({lat:la,lon:lo},{lat:lat,lon:lon});
+      if(t.amenity==='fuel'){ postos.push({nome:t.name||t.brand||'Posto de combustível', lat:lat, lon:lon, dist_km:Math.round(d*10)/10, telefone:telefoneDe(t), rumo:rumoEntre({lat:la,lon:lo},{lat:lat,lon:lon})}); return; }
+      var nome=t.name||t.brand||''; if(!nome) return;
+      var txt=(nome+' '+(t.description||'')+' '+(t['service:vehicle:truck_repair']||'')+' '+(t.shop||'')).toLowerCase();
+      var pesado=/diesel|caminh|truck|pesad|carreta|cavalo|scania|volvo|mercedes|iveco|daf|man |bomba injetora|turbina|eletric[ao] diesel|truck_repair|yes/.test(txt);
+      var end=[t['addr:street'],t['addr:housenumber'],t['addr:city']].filter(Boolean).join(', ');
+      ofs.push({nome:nome, telefone:telefoneDe(t), lat:lat, lon:lon, dist_km:Math.round(d*10)/10, endereco:end, tipo:pesado?'diesel / pesados':(t.shop==='tyres'?'borracharia':'mecânica'), _p:(pesado?0:1)*100+(telefoneDe(t)?0:20)+d});
+    });
+    ofs.sort(function(a,b){ return a._p-b._p; });
+    S.oficinas=ofs.slice(0,12).map(function(o){ delete o._p; return o; });
+    // próximo posto na direção em que o caminhão vai (±50°); parado ou sem rumo: o mais perto
+    postos.sort(function(a,b){ return a.dist_km-b.dist_km; });
+    var p=null;
+    if(S.rumo!=null){ p=postos.filter(function(x){ var dif=Math.abs(((x.rumo-S.rumo)+540)%360-180); return dif<=50 && x.dist_km>0.2; })[0]||null; if(p) p.na_direcao=true; }
+    if(!p) p=postos[0]||null;
+    if(p){ S.posto={nome:p.nome, dist_km:p.dist_km, lat:p.lat, lon:p.lon, na_direcao:!!p.na_direcao, telefone:p.telefone}; }
+    S.buscouOficinas=true;
+  }).catch(function(){ S.buscouOficinas=false; });
+}
+
+// ── abrir o socorro ───────────────────────────────────────────────────
+function abrirNoServidor(){
+  return api('sos_abrir', Object.assign({cavalo:S.cavalo, carretas:S.carretas, equipamento_afetado:S.afetado}, dadosLocal()))
+    .then(function(j){ if(j&&j.ok){ S.id=j.id; S.avisados=j.avisados||0; S.ia=!!j.ia; guardar(); return true; } S.erroAbrir=(j&&j.msg)||'Não consegui abrir o socorro.'; return false; })
+    .catch(function(){ S.erroAbrir='Sem internet no momento. Vou continuar tentando enviar.'; return false; });
+}
+function pedirSocorro(){
+  S.cavalo=($('cav')&&$('cav').value||'').trim().toUpperCase();
+  S.carretas=($('car')&&$('car').value||'').trim().toUpperCase();
+  try{ localStorage.setItem('twm_socorro_cavalo', S.cavalo); }catch(e){}
+  if(VOZ){ try{ var u=new SpeechSynthesisUtterance(' '); u.volume=0; VOZ.speak(u); }catch(e){} }   // libera a voz no iPhone (precisa do toque)
+  S.etapa='abrindo'; desenhar();
+  iniciarGPS().then(function(){
+    return Promise.all([abrirNoServidor(), Promise.race([Promise.all([buscarEndereco(), buscarArredores()]), new Promise(function(r){ setTimeout(r,9000); })])]);
+  }).then(function(){
+    if(S.id) enviar(dadosLocal());
+    conversar();
+  });
+}
+
+// ── conversa ──────────────────────────────────────────────────────────
+var PERG = [
+  {id:'o_que_aconteceu', texto:function(){ return 'Me responda: o que está acontecendo?'; }},
+  {id:'parou_ou_andando', texto:function(){
+    var t='O caminhão parou em rodovia ou continua andando? Na sua avaliação, tem condições de ir até o próximo posto sem causar prejuízo ao equipamento e sem pôr em risco a sua segurança?';
+    if(S.posto) t+=' O posto mais próximo'+(S.posto.na_direcao?' na direção em que você está indo':'')+' é '+S.posto.nome+', a '+km(S.posto.dist_km)+' quilômetros em linha reta.';
+    return t; }},
+  {id:'avaliacao_visual', texto:function(){ return 'Você já fez uma avaliação visual do problema? Se sim, descreva o que viu.'; }}
+];
+function dizer(texto, quem){ S.historico.push({q:quem||'ia', t:texto}); guardar(); desenhar(); }
+function conversar(){
+  S.etapa='conversa'; desenhar();
+  var nome=primeiroNome(user().nome);
+  var abertura=saudacao()+(nome?', '+nome:'')+'. Vou te fazer algumas perguntas e encaminhar para os responsáveis. ';
+  if(S.id) abertura+='Neste momento eles já foram notificados. ';
+  else abertura+='Estou sem conexão agora, mas vou enviar assim que o sinal voltar. Se puder, ligue para a TWM. ';
+  if(S.oficinas.length) abertura+='Eu já rastreei oficinas na região onde você se encontra e já enviei para eles. ';
+  else if(S.pos) abertura+='Estou buscando oficinas na região onde você se encontra e vou enviar para eles. ';
+  if(S.movimento) abertura+='Como você ainda está em deslocamento, vou passar essa informação para eles, porque o conjunto ainda não está parado. Assim que você parar, eu atualizo as oficinas.';
+  if(!S.historico.length) dizer(abertura);
+  falar(abertura).then(function(){ perguntar(proximaPergunta()); });
+}
+function proximaPergunta(){ for(var i=0;i<PERG.length;i++){ if(S.respostas[PERG[i].id]===undefined) return i; } return -1; }
+var atual=null;
+function perguntar(i){
+  if(i<0){ talvezExtra(); return; }
+  var p=PERG[i], t=p.texto(); atual={tipo:'fixa', i:i, texto:t};
+  dizer(t); desenharResposta();
+  falar(t).then(function(){ if(atual&&atual.texto===t) comecarOuvir(); });
+}
+function comecarOuvir(){ var a=$('resp'); if(!a) return; if(!ouvir(a)) a.focus(); }
+function responder(){
+  var a=$('resp'); if(!a||!atual) return;
+  var txt=a.value.trim(); if(!txt){ a.focus(); return; }
+  pararOuvir();
+  dizer(txt,'eu');
+  if(atual.tipo==='fixa'){
+    var id=PERG[atual.i].id; S.respostas[id]=txt; var d={}; d[id]=txt; enviar(d); guardar();
+    var prox=proximaPergunta(); atual=null; perguntar(prox);
+  } else {
+    S.extras.push({pergunta:atual.texto, resposta:txt}); enviar({perguntas_extras:S.extras}); atual=null; guardar(); encerrarConversa();
+  }
+}
+// a IA pode acrescentar UMA pergunta se faltar algo importante
+function talvezExtra(){
+  if(!S.id || !S.ia || S.extras.length){ encerrarConversa(); return; }
+  atual={tipo:'aguardando'}; desenharResposta();
+  var tempo=new Promise(function(r){ setTimeout(function(){ r(null); }, 9000); });
+  Promise.race([api('sos_ia_pergunta',{id:S.id}).catch(function(){ return null; }), tempo]).then(function(j){
+    var q=j&&j.ok&&j.pergunta;
+    if(!q){ atual=null; encerrarConversa(); return; }
+    atual={tipo:'extra', texto:q}; dizer(q); desenharResposta();
+    falar(q).then(function(){ if(atual&&atual.texto===q) comecarOuvir(); });
+  });
+}
+function encerrarConversa(){
+  var fim='Fica a seu critério fazer a ligação para os responsáveis da TWM, mas eu já os notifiquei e já passei todas as informações que solicitei a você. Neste momento eles já estão cuidando do socorro.';
+  if(!S.id) fim='Ainda não consegui enviar o socorro por falta de sinal. Vou continuar tentando sozinho, mas ligue para os responsáveis da TWM.';
+  atual=null; S.etapa='fim'; dizer(fim);
+  enviar(Object.assign({finalizar:true}, dadosLocal()));
+  carregarContatos();
+  falar(fim);
+}
+var contatos=null;
+function carregarContatos(){ api('sos_contatos',{}).then(function(j){ if(j&&j.ok){ contatos=j.contatos||[]; desenhar(); } }).catch(function(){}); }
+
+// ── telas ─────────────────────────────────────────────────────────────
+function mapsBusca(){ return S.pos ? 'https://www.google.com/maps/search/oficina+diesel/@'+S.pos.lat+','+S.pos.lon+',13z' : 'https://www.google.com/maps/search/oficina+diesel'; }
+function mapsPonto(la,lo){ return 'https://www.google.com/maps/search/?api=1&query='+la+','+lo; }
+function telLink(t){ return 'tel:'+String(t).replace(/[^\d+]/g,''); }
+function blocoArredores(){
+  var h='';
+  if(S.pos) h+='<div class="info">📍 <b>'+esc(S.endereco||'Local recebido do GPS')+'</b><br><span class="mu">'+S.pos.lat.toFixed(6)+', '+S.pos.lon.toFixed(6)+' · '+(S.movimento?'em deslocamento ('+Math.round(S.pos.vel||0)+' km/h)':'parado')+'</span></div>';
+  else h+='<p>Sem GPS no momento. Se puder, ative a localização do telefone.</p>';
+  if(S.posto) h+='<div class="info" style="margin-top:8px">⛽ Posto mais próximo'+(S.posto.na_direcao?' na sua direção':'')+': <b>'+esc(S.posto.nome)+'</b> · '+km(S.posto.dist_km)+' km <a href="'+mapsPonto(S.posto.lat,S.posto.lon)+'" target="_blank" rel="noopener">ver</a></div>';
+  return h;
+}
+function blocoOficinas(){
+  var h='<div class="box"><h3>🔧 Oficinas diesel na região</h3>';
+  if(S.oficinas.length) h+=S.oficinas.map(function(o){ return '<div class="of"><div class="n"><b>'+esc(o.nome)+'</b><span>'+esc(o.tipo)+' · '+km(o.dist_km)+' km'+(o.endereco?' · '+esc(o.endereco):'')+'</span></div>'+(o.telefone?'<a class="tel" href="'+telLink(o.telefone)+'">📞 Ligar</a>':'<a class="tel" style="background:var(--azul)" href="'+mapsPonto(o.lat,o.lon)+'" target="_blank" rel="noopener">Mapa</a>')+'</div>'; }).join('');
+  else h+='<p>'+(S.pos?'Não achei oficinas cadastradas no mapa aberto perto de você.':'Sem localização para buscar oficinas.')+'</p>';
+  h+='<div class="acoes"><a class="btn" href="'+mapsBusca()+'" target="_blank" rel="noopener">🗺 Ver oficinas diesel no Google Maps</a></div></div>';
+  return h;
+}
+function desenharConversa(){
+  return '<div class="box" id="conv">'+S.historico.map(function(m){ return '<div class="fala'+(m.q==='eu'?' eu':'')+'"><div class="av">'+(m.q==='eu'?'EU':'TWM')+'</div><div class="tx">'+esc(m.t)+'</div></div>'; }).join('')+'<div id="resp-area"></div></div>';
+}
+function desenharResposta(){
+  var area=$('resp-area'); if(!area) return;
+  if(!atual){ area.innerHTML=''; return; }
+  if(atual.tipo==='aguardando'){ area.innerHTML='<p><span class="spin"></span> Conferindo se falta alguma informação…</p>'; return; }
+  area.innerHTML='<div class="mic" id="mic" style="display:none"><i></i> Ouvindo… pode falar</div>'
+    +'<textarea class="in" id="resp" placeholder="'+(REC?'Fale a resposta ou digite aqui':'Digite a resposta (ou use o microfone do teclado)')+'"></textarea>'
+    +'<div class="acoes">'+(REC?'<button class="btn sec" id="bt-falar" onclick="ouvindo?pararOuvir():comecarOuvir()">🎤 Falar</button>':'')
+    +'<button class="btn sec" onclick="repetir()">🔁 Repetir pergunta</button><button class="btn verm" onclick="responder()">Enviar resposta ›</button></div>';
+  setTimeout(function(){ var c=$('conv'); if(c) c.scrollIntoView({block:'end', behavior:'smooth'}); }, 50);
+}
+function repetir(){ if(atual&&atual.texto){ pararOuvir(); falar(atual.texto).then(function(){ comecarOuvir(); }); } }
+function alternarMudo(){ mudo=!mudo; if(mudo&&VOZ) VOZ.cancel(); desenhar(); }
+function novoSocorro(){ esquecer(); location.reload(); }
+
+function desenhar(){
+  var app=$('app'), h='', guardado=$('resp')?$('resp').value:null;
+  if(!URL_SOS){ app.innerHTML='<div class="box"><h3>🆘 Emergência e Socorro</h3><p>O módulo está sendo instalado. Em caso de quebra, ligue agora para os responsáveis da TWM.</p></div>'; return; }
+  var u=user();
+  if(!u.email||!u.sessionToken){ app.innerHTML='<div class="box"><h3>Entre no DataLink</h3><p>Faça login na tela inicial para pedir socorro.</p><div class="acoes"><a class="btn" href="index.html">Ir para o login</a></div></div>'; return; }
+  if(S.etapa==='inicio'){
+    h+='<div class="box" style="text-align:center"><h3 style="text-align:center">O equipamento quebrou?</h3><p>Toque no botão. Os responsáveis são avisados na hora e eu vou te fazer algumas perguntas por voz.</p>'
+      +'<div class="sos" onclick="pedirSocorro()" role="button">SOCORRO<small>TOQUE AQUI</small></div></div>';
+    h+='<div class="box"><h3>🚛 Equipamento</h3><label class="lb">Cavalo / caminhão</label><input class="in" id="cav" value="'+esc(S.cavalo)+'" placeholder="Ex.: VP-184" oninput="sugerirCarretas()" autocapitalize="characters">'
+      +'<label class="lb">Carreta(s) engatada(s)</label><input class="in" id="car" value="'+esc(S.carretas)+'" placeholder="Ex.: RB-175 / RB-176" autocapitalize="characters">'
+      +'<label class="lb">Onde é o problema?</label><div class="chips">'+['Cavalo','Carreta','Os dois','Não sei'].map(function(x){ return '<button class="chip'+(S.afetado===x?' on':'')+'" onclick="S.afetado=\''+x+'\';desenhar()">'+x+'</button>'; }).join('')+'</div></div>';
+    if(S.pendente) h='<div class="aviso al">Você tem um socorro aberto (<b>'+esc(S.pendente.id)+'</b>, '+esc(String(S.pendente.aberto_em||'').slice(11,16))+'). <a href="#" onclick="retomar();return false">Continuar esse socorro</a></div>'+h;
+  } else if(S.etapa==='abrindo'){
+    h+='<div class="box" style="text-align:center"><h3 style="text-align:center"><span class="spin"></span> Avisando os responsáveis…</h3><p>Pegando sua localização e buscando oficinas e postos por perto.</p></div>';
+  } else {
+    h+=S.id ? '<div class="aviso ok">✅ Socorro <b>'+esc(S.id)+'</b> enviado'+(S.avisados?' · '+S.avisados+' responsáve'+(S.avisados>1?'is avisados':'l avisado'):'')+'.</div>'
+            : '<div class="aviso er">⚠ '+esc(S.erroAbrir||'Ainda não consegui enviar.')+' Continue respondendo; eu envio quando o sinal voltar.</div>';
+    h+='<div style="text-align:right;margin:-4px 0 8px"><a href="#" class="mu" onclick="alternarMudo();return false">'+(mudo?'🔈 Ligar a voz':'🔇 Silenciar a voz')+'</a></div>';
+    h+=desenharConversa();
+    h+='<div class="box"><h3>📍 Onde você está</h3>'+blocoArredores()+'</div>';
+    if(S.etapa==='fim'){
+      h+='<div class="box"><h3>📞 Responsáveis da TWM</h3>'+(contatos===null?'<p><span class="spin"></span> Carregando…</p>':(contatos.length?contatos.map(function(c){ return '<div class="of"><div class="n"><b>'+esc(c.nome)+'</b><span>'+esc(c.telefone)+'</span></div><a class="tel" href="'+telLink(c.telefone)+'">📞 Ligar</a></div>'; }).join(''):'<p>Nenhum telefone cadastrado.</p>'))+'</div>';
+      h+=blocoOficinas();
+      h+='<div class="acoes"><button class="btn sec" onclick="novoSocorro()">Fechar este pedido</button></div>';
+    }
+  }
+  app.innerHTML=h;
+  if(S.etapa==='conversa'){ desenharResposta(); if(guardado!==null && $('resp')) $('resp').value=guardado; marcarMic(ouvindo); }
+}
+// sugere as carretas engatadas pelo cadastro
+function sugerirCarretas(){
+  var c=$('cav'), r=$('car'); if(!c||!r||r.dataset.mexeu) return;
+  try{ var it=window.TWMFrota && TWMFrota.item(c.value); if(it && it.carretas && it.carretas.length) r.value=it.carretas.join(' / '); }catch(e){}
+}
+function retomar(){
+  var p=S.pendente; if(!p) return;
+  S.id=p.id; S.cavalo=p.cavalo||''; S.carretas=p.carretas||''; S.afetado=p.equipamento_afetado||'';
+  ['o_que_aconteceu','parou_ou_andando','avaliacao_visual'].forEach(function(k){ if(p[k]) S.respostas[k]=p[k]; });
+  try{ var g=JSON.parse(localStorage.getItem(LS_KEY)||'{}'); if(g.id===p.id && g.historico) S.historico=g.historico; }catch(e){}
+  S.pendente=null;
+  iniciarGPS().then(function(){ return Promise.race([Promise.all([buscarEndereco(),buscarArredores()]), new Promise(function(r){ setTimeout(r,9000); })]); })
+    .then(function(){ enviar(dadosLocal()); if(proximaPergunta()<0){ S.etapa='fim'; carregarContatos(); desenhar(); } else { S.etapa='conversa'; desenhar(); perguntar(proximaPergunta()); } });
+}
+
+(function iniciar(){
+  try{ S.cavalo=(localStorage.getItem('twm_vp_tablet')||localStorage.getItem('twm_socorro_cavalo')||'').toUpperCase(); }catch(e){}
+  desenhar();
+  setTimeout(sugerirCarretas, 50);
+  document.addEventListener('input', function(e){ if(e.target && e.target.id==='car') e.target.dataset.mexeu='1'; });
+  try{ if(window.TWMFrota) TWMFrota.pronto(6000).then(function(){ sugerirCarretas(); }); }catch(e){}
+  if(URL_SOS && user().sessionToken) api('sos_meu',{}).then(function(j){ if(j&&j.ok&&j.socorro&&S.etapa==='inicio'){ S.pendente=j.socorro; desenhar(); } }).catch(function(){});
+})();
+</script>
+</body>
+</html>

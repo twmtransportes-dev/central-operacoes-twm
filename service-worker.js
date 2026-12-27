@@ -6,7 +6,7 @@
 // ══════════════════════════════════════════════════════════════════
 
 // ⚠️ IMPORTANTE: mude este número a cada deploy para forçar atualização
-const VERSION = 'v20261219-160';
+const VERSION = 'v20261219-161';
 const CACHE_HTML   = 'twm-html-'   + VERSION;
 const CACHE_ASSETS = 'twm-assets-' + VERSION;
 
@@ -108,4 +108,17 @@ self.addEventListener('message', function(event) {
   if (event.data === 'SKIP_WAITING' || event.data === 'skipWaiting') {
     self.skipWaiting();
   }
+});
+
+// ── NOTIFICAÇÃO: tocar abre a tela certa (ex.: socorro na Manutenção) ──
+self.addEventListener('notificationclick', function(event) {
+  event.notification.close();
+  var alvo = (event.notification.data && event.notification.data.url) || 'index.html';
+  event.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(function(lista) {
+    for (var i = 0; i < lista.length; i++) {
+      var c = lista[i];
+      if ('focus' in c) { try { c.navigate(new URL(alvo, self.registration.scope).href); } catch (e) {} return c.focus(); }
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(alvo);
+  }));
 });

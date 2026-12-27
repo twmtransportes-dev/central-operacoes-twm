@@ -1,0 +1,178 @@
+/* ═══════════════════════════════════════════════════════════════════
+   TWM DataLink — ALERTA DE SOCORRO (equipe)
+   Usado na Manutenção (cards completos em #sos-box) e na tela inicial
+   (faixa vermelha no topo). Consulta o script do Socorro, toca sirene,
+   vibra e mostra notificação do telefone quando chega socorro novo.
+   Se o script não estiver instalado ou falhar, não aparece nada e nada trava.
+   ═══════════════════════════════════════════════════════════════════ */
+(function (global) {
+  'use strict';
+  var URL = (typeof TWM_SOCORRO_URL !== 'undefined' && TWM_SOCORRO_URL) || '';
+  var LS_VISTOS = 'twm_sos_vistos';
+  var lista = [], timer = null, ultimoToque = {}, audioCtx = null, ocupado = false;
+
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+  function user() { try { return JSON.parse(localStorage.getItem('twm_user_cache') || '{}') || {}; } catch (e) { return {}; } }
+  function perm() { try { return JSON.parse(localStorage.getItem('twm_permissoes') || '{}') || {}; } catch (e) { return {}; } }
+  function podeVer() { var p = perm(); return !!(p.admin_master || p.admin || p.socorro || p.manutencao); }
+  function vistos() { try { return JSON.parse(localStorage.getItem(LS_VISTOS) || '{}') || {}; } catch (e) { return {}; } }
+  function marcarVisto(id) { var v = vistos(); v[id] = Date.now(); try { localStorage.setItem(LS_VISTOS, JSON.stringify(v)); } catch (e) {} }
+  function ms(t) { var m = String(t || '').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):?(\d\d)?/); return m ? new Date(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + (m[6] || '00') + '-03:00').getTime() : 0; }
+  function ha(t) { var d = Math.round((Date.now() - ms(t)) / 60000); if (!ms(t)) return ''; if (d < 1) return 'agora'; if (d < 60) return 'há ' + d + ' min'; var h = Math.floor(d / 60); return 'há ' + h + ' h' + (d % 60 ? ' ' + (d % 60) + ' min' : ''); }
+  function km(n) { return (Math.round((+n || 0) * 10) / 10).toString().replace('.', ','); }
+  function tel(t) { return 'tel:' + String(t).replace(/[^\d+]/g, ''); }
+  function mapa(la, lo) { return 'https://www.google.com/maps/search/?api=1&query=' + la + ',' + lo; }
+
+  // ── servidor ──
+  function api(acao, dados) {
+    var u = user(), p = Object.assign({action: acao, email: u.email || '', token: u.sessionToken || ''}, dados || {});
+    return fetch(URL, {method: 'POST', body: JSON.stringify(p), cache: 'no-store'}).then(function (r) { return r.json(); });
+  }
+
+  // ── sirene, vibração e notificação ──
+  function destravarAudio() { try { if (!audioCtx) audioCtx = new (global.AudioContext || global.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {} }
+  document.addEventListener('click', destravarAudio, {once: false, passive: true});
+  document.addEventListener('touchstart', destravarAudio, {once: false, passive: true});
+  function sirene() {
+    try {
+      destravarAudio(); if (!audioCtx) return;
+      var t0 = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sawtooth'; o.connect(g); g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.05);
+      for (var i = 0; i < 4; i++) { o.frequency.setValueAtTime(650, t0 + i * 0.9); o.frequency.linearRampToValueAtTime(1250, t0 + i * 0.9 + 0.45); o.frequency.linearRampToValueAtTime(650, t0 + i * 0.9 + 0.9); }
+      g.gain.setValueAtTime(0.25, t0 + 3.5); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.7);
+      o.start(t0); o.stop(t0 + 3.75);
+    } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 800]); } catch (e) {}
+  }
+  function notificar(s) {
+    var titulo = '🆘 SOCORRO — ' + [s.cavalo, s.carretas].filter(Boolean).join(' + ');
+    var corpo = (s.motorista || '') + (s.endereco ? ' · ' + s.endereco : '') + (s.o_que_aconteceu ? '\n' + s.o_que_aconteceu : '');
+    try {
+      if (!('Notification' in global) || Notification.permission !== 'granted') return;
+      var op = {body: corpo, tag: 'sos-' + s.id, renotify: true, requireInteraction: true, icon: 'icone-192.png', badge: 'icone-192.png', vibrate: [400, 150, 400], data: {url: 'manutencao.html#socorro'}};
+      if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(function (reg) { reg.showNotification(titulo, op); }).catch(function () { new Notification(titulo, op); });
+      else new Notification(titulo, op);
+    } catch (e) {}
+  }
+  function pedirPermissao() {
+    try { if ('Notification' in global && Notification.permission === 'default') Notification.requestPermission().then(function () { desenhar(); }); } catch (e) {}
+  }
+
+  // ── consulta ──
+  function consultar() {
+    if (!URL || !podeVer() || ocupado || document.hidden && Date.now() - (consultar._ult || 0) < 120000) return;
+    var u = user(); if (!u.sessionToken) return;
+    ocupado = true; consultar._ult = Date.now();
+    api('sos_lista', {}).then(function (j) {
+      ocupado = false;
+      if (!j || !j.ok) return;
+      lista = j.socorros || [];
+      var v = vistos(), agora = Date.now();
+      lista.forEach(function (s) {
+        if (s.status === 'ENCERRADO') return;
+        var novo = !v[s.id];
+        // socorro sem ninguém assumir: lembra a cada 3 min
+        var lembrar = s.status === 'ABERTO' && (!ultimoToque[s.id] || agora - ultimoToque[s.id] > 180000);
+        if (novo || lembrar) { ultimoToque[s.id] = agora; sirene(); notificar(s); if (novo) marcarVisto(s.id); }
+      });
+      desenhar();
+    }).catch(function () { ocupado = false; });
+  }
+
+  // ── desenho: cards completos (Manutenção) ou faixa (outras telas) ──
+  function css() {
+    if (document.getElementById('sos-css')) return;
+    var st = document.createElement('style'); st.id = 'sos-css';
+    st.textContent = '.sos-card{border:2px solid #DC2626;border-radius:14px;background:linear-gradient(180deg,rgba(220,38,38,.10),rgba(220,38,38,.03));padding:12px 14px;margin:10px 0;box-shadow:0 0 0 0 rgba(220,38,38,.5);animation:sosPulse 1.6s infinite;color:inherit}'
+      + '.sos-card.at{animation:none;border-color:#F59E0B;background:linear-gradient(180deg,rgba(245,158,11,.10),rgba(245,158,11,.02))}'
+      + '.sos-card.enc{animation:none;border:1px solid rgba(127,127,127,.35);background:transparent;opacity:.75}'
+      + '@keyframes sosPulse{0%{box-shadow:0 0 0 0 rgba(220,38,38,.45)}70%{box-shadow:0 0 0 12px rgba(220,38,38,0)}100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}}'
+      + '.sos-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sos-top b{font-size:17px;font-weight:900}'
+      + '.sos-tag{background:#DC2626;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:900;letter-spacing:.5px}'
+      + '.sos-tag.at{background:#F59E0B}.sos-tag.enc{background:#6B7280}'
+      + '.sos-l{font-size:13px;line-height:1.45;margin-top:6px}.sos-l .k{font-weight:800}'
+      + '.sos-q{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.08);font-size:13px;line-height:1.4}.sos-q .k{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;opacity:.7}'
+      + '.sos-of{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(127,127,127,.18);font-size:13px}.sos-of:first-child{border-top:none}.sos-of .n{flex:1;min-width:0}'
+      + '.sos-bt{display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border-radius:9px;border:none;font-weight:800;font-size:13px;cursor:pointer;text-decoration:none;color:#fff;background:#3D63B8;font-family:inherit}'
+      + '.sos-bt.v{background:#10B981}.sos-bt.r{background:#DC2626}.sos-bt.a{background:#F59E0B}.sos-bt.s{background:transparent;border:1px solid rgba(127,127,127,.4);color:inherit}'
+      + '.sos-acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}'
+      + '.sos-faixa{position:fixed;left:10px;right:10px;top:10px;z-index:99999;background:#B91C1C;color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.4);display:flex;align-items:center;gap:10px;animation:sosPulse 1.6s infinite;font-family:inherit}'
+      + '.sos-faixa a{color:#fff;font-weight:900;text-decoration:none;background:rgba(255,255,255,.2);padding:8px 12px;border-radius:9px;white-space:nowrap}'
+      + '.sos-faixa .t{flex:1;min-width:0;font-size:14px;line-height:1.3}.sos-faixa .x{background:none;border:none;color:#fff;font-size:20px;cursor:pointer;padding:0 4px}';
+    document.head.appendChild(st);
+  }
+  function card(s) {
+    var cls = s.status === 'ENCERRADO' ? ' enc' : (s.status === 'EM ATENDIMENTO' ? ' at' : '');
+    var tag = s.status === 'ENCERRADO' ? '<span class="sos-tag enc">ENCERRADO</span>' : (s.status === 'EM ATENDIMENTO' ? '<span class="sos-tag at">EM ATENDIMENTO · ' + esc(s.atendido_por || '') + '</span>' : '<span class="sos-tag">🆘 SOCORRO · URGENTE</span>');
+    var temPos = s.latitude !== '' && s.latitude != null;
+    var h = '<div class="sos-card' + cls + '" id="sos-' + esc(s.id) + '"><div class="sos-top">' + tag + '<b>' + esc([s.cavalo, s.carretas].filter(Boolean).join(' + ') || 'Equipamento não informado') + '</b>'
+      + (s.equipamento_afetado ? '<span style="font-size:12px;font-weight:700">· problema no ' + esc(String(s.equipamento_afetado).toLowerCase()) + '</span>' : '')
+      + '<span style="margin-left:auto;font-size:12px;opacity:.75">' + esc(ha(s.aberto_em)) + '</span></div>';
+    h += '<div class="sos-l"><span class="k">Motorista:</span> ' + esc(s.motorista) + (s.telefone ? ' · <a href="' + tel(s.telefone) + '">📞 ' + esc(s.telefone) + '</a>' : '') + '</div>';
+    if (temPos) h += '<div class="sos-l"><span class="k">📍 Local:</span> ' + esc(s.endereco || 'endereço não identificado') + ' <span style="opacity:.7">(' + esc(s.latitude) + ', ' + esc(s.longitude) + ')</span> · <a href="' + mapa(s.latitude, s.longitude) + '" target="_blank" rel="noopener">abrir no mapa</a></div>'
+      + '<div class="sos-l"><span class="k">Situação:</span> ' + (s.em_movimento === 'SIM' ? '<b style="color:#B91C1C">EM DESLOCAMENTO</b> (' + esc(s.velocidade_kmh || 0) + ' km/h) — o conjunto ainda não parou' : 'parado') + ' <span style="opacity:.7">· atualizado ' + esc(ha(s.atualizado_em)) + '</span></div>';
+    else h += '<div class="sos-l"><span class="k">📍 Local:</span> sem GPS do celular do motorista</div>';
+    [['O que está acontecendo', s.o_que_aconteceu], ['Parou ou andando / dá para ir ao posto', s.parou_ou_andando], ['Avaliação visual', s.avaliacao_visual]].forEach(function (q) {
+      h += '<div class="sos-q"><span class="k">' + q[0] + '</span>' + (q[1] ? esc(q[1]) : '<i style="opacity:.6">aguardando resposta do motorista…</i>') + '</div>';
+    });
+    (s.perguntas_extras || []).forEach(function (x) { h += '<div class="sos-q"><span class="k">' + esc(x.pergunta) + '</span>' + esc(x.resposta || '—') + '</div>'; });
+    if (s.resumo_ia) h += '<div class="sos-q" style="background:rgba(61,99,184,.12)"><span class="k">Resumo</span>' + esc(s.resumo_ia) + '</div>';
+    if (s.posto_proximo && s.posto_proximo.nome) h += '<div class="sos-l"><span class="k">⛽ Posto mais próximo' + (s.posto_proximo.na_direcao ? ' na direção do caminhão' : '') + ':</span> ' + esc(s.posto_proximo.nome) + ' · ' + km(s.posto_proximo.dist_km) + ' km' + (s.posto_proximo.telefone ? ' · <a href="' + tel(s.posto_proximo.telefone) + '">📞 ' + esc(s.posto_proximo.telefone) + '</a>' : '') + '</div>';
+    var ofs = s.oficinas || [];
+    if (ofs.length || temPos) {
+      h += '<div class="sos-q"><span class="k">🔧 Oficinas diesel na região</span>';
+      h += ofs.length ? ofs.map(function (o) { return '<div class="sos-of"><div class="n"><b>' + esc(o.nome) + '</b> <span style="opacity:.7">· ' + esc(o.tipo || '') + ' · ' + km(o.dist_km) + ' km</span></div>' + (o.telefone ? '<a class="sos-bt v" href="' + tel(o.telefone) + '">📞 ' + esc(o.telefone) + '</a>' : '<a class="sos-bt s" href="' + mapa(o.lat, o.lon) + '" target="_blank" rel="noopener">mapa</a>') + '</div>'; }).join('') : '<div style="opacity:.7">Nenhuma oficina cadastrada no mapa aberto por perto.</div>';
+      if (temPos) h += '<div style="margin-top:6px"><a class="sos-bt" href="https://www.google.com/maps/search/oficina+diesel/@' + s.latitude + ',' + s.longitude + ',13z" target="_blank" rel="noopener">🗺 Mais oficinas diesel no Google Maps</a></div>';
+      h += '</div>';
+    }
+    if (s.status === 'ENCERRADO') h += '<div class="sos-l" style="opacity:.75">Encerrado por ' + esc(s.encerrado_por || '') + ' ' + esc(ha(s.encerrado_em)) + (s.obs ? ' · ' + esc(s.obs) : '') + '</div>';
+    else h += '<div class="sos-acoes">' + (s.status === 'ABERTO' ? '<button class="sos-bt a" onclick="TWMSocorro.status(\'' + esc(s.id) + '\',\'EM ATENDIMENTO\')">✋ Assumir o socorro</button>' : '')
+      + '<button class="sos-bt r" onclick="TWMSocorro.encerrar(\'' + esc(s.id) + '\')">✔ Encerrar</button>'
+      + (s.telefone ? '<a class="sos-bt v" href="' + tel(s.telefone) + '">📞 Ligar para o motorista</a>' : '') + '</div>';
+    return h + '</div>';
+  }
+  var fechouFaixa = {};
+  function desenhar() {
+    css();
+    var abertos = lista.filter(function (s) { return s.status !== 'ENCERRADO'; });
+    var box = document.getElementById('sos-box');
+    if (box) {
+      var enc = lista.filter(function (s) { return s.status === 'ENCERRADO'; });
+      var h = '';
+      if (abertos.length || enc.length) {
+        if ('Notification' in global && Notification.permission === 'default') h += '<div style="margin:8px 0;font-size:13px"><button class="sos-bt" onclick="TWMSocorro.permitir()">🔔 Ativar notificação de socorro neste aparelho</button></div>';
+        h += abertos.map(card).join('');
+        if (enc.length) h += '<details style="margin:6px 0 10px"><summary style="cursor:pointer;font-size:13px;opacity:.8">Socorros encerrados nas últimas 24 h (' + enc.length + ')</summary>' + enc.map(card).join('') + '</details>';
+      }
+      box.innerHTML = h;
+      if (location.hash === '#socorro' && abertos.length && !desenhar._rolou) { desenhar._rolou = true; box.scrollIntoView({behavior: 'smooth'}); }
+      return;
+    }
+    // outras telas: faixa vermelha
+    var f = document.getElementById('sos-faixa');
+    var mostrar = abertos.filter(function (s) { return !fechouFaixa[s.id + s.status]; });
+    if (!mostrar.length) { if (f) f.remove(); return; }
+    if (!f) { f = document.createElement('div'); f.id = 'sos-faixa'; f.className = 'sos-faixa'; document.body.appendChild(f); }
+    var s = mostrar[0];
+    f.innerHTML = '<div style="font-size:26px">🆘</div><div class="t"><b>SOCORRO' + (mostrar.length > 1 ? ' (' + mostrar.length + ')' : '') + ' — ' + esc([s.cavalo, s.carretas].filter(Boolean).join(' + ')) + '</b><br>' + esc(s.motorista || '') + ' · ' + esc(s.status === 'ABERTO' ? 'ninguém assumiu ainda' : 'em atendimento') + ' · ' + esc(ha(s.aberto_em)) + '</div>'
+      + '<a href="manutencao.html#socorro">Ver</a><button class="x" title="Fechar" onclick="TWMSocorro.fecharFaixa()">✕</button>';
+  }
+
+  global.TWMSocorro = {
+    iniciar: function (intervaloMs) {
+      if (!URL || !podeVer()) return;
+      consultar();
+      clearInterval(timer); timer = setInterval(consultar, intervaloMs || 30000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) consultar(); });
+    },
+    status: function (id, st, obs) {
+      var d = {id: id, status: st}; if (obs !== undefined) d.obs = obs;
+      return api('sos_status', d).then(function (j) { if (j && j.ok) { lista = lista.map(function (s) { return s.id === id ? j.socorro : s; }); desenhar(); } else alert((j && j.msg) || 'Não consegui atualizar.'); }).catch(function () { alert('Sem conexão. Tente de novo.'); });
+    },
+    encerrar: function (id) { var o = prompt('Encerrar o socorro. Como foi resolvido? (opcional)', ''); if (o === null) return; this.status(id, 'ENCERRADO', o); },
+    permitir: pedirPermissao,
+    fecharFaixa: function () { lista.forEach(function (s) { if (s.status !== 'ENCERRADO') fechouFaixa[s.id + s.status] = 1; }); desenhar(); },
+    lista: function () { return lista; }
+  };
+})(window);

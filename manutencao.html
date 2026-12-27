@@ -585,6 +585,9 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
   </div>
 </header>
 
+<!-- SOCORRO: cards de urgência (preenchidos por twm-socorro.js; vazio = nada aparece) -->
+<div id="sos-box" style="padding:0 12px"></div>
+
 <!-- TOOLBAR -->
 <div class="toolbar">
   <div class="search-wrap">
@@ -3534,5 +3537,8 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
+<script src="twm-config.js"></script>
+<script src="twm-socorro.js"></script>
+<script>try{ TWMSocorro.iniciar(30000); }catch(e){}</script>
 </body>
 </html>
