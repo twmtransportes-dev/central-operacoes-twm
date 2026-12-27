@@ -108,13 +108,20 @@ setInterval(function(){
 // ── voz ───────────────────────────────────────────────────────────────
 var VOZ = window.speechSynthesis || null;
 var REC = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+// No APK (Capacitor) o navegador interno não tem voz: usa os plugins nativos do app (os mesmos do Assistente IA).
+function noApp(){ try{ return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); }catch(e){ return false; } }
+function nativo(nome){ try{ var C=window.Capacitor; if(!noApp()||!C.Plugins) return null; if(C.isPluginAvailable && !C.isPluginAvailable(nome)) return null; return C.Plugins[nome]||null; }catch(e){ return null; } }
+var SRN = nativo('SpeechRecognition'), TTSN = nativo('TextToSpeech');
+var TEM_MIC = !!(REC || SRN);
 var vozPt = null;
 function acharVoz(){ if(!VOZ) return; var vs=VOZ.getVoices()||[]; vozPt = vs.filter(function(v){ return /pt[-_]BR/i.test(v.lang); })[0] || vs.filter(function(v){ return /^pt/i.test(v.lang); })[0] || null; }
 if(VOZ){ acharVoz(); try{ VOZ.onvoiceschanged=acharVoz; }catch(e){} }
 var mudo = false;
 function falar(texto){
   return new Promise(function(ok){
-    if(!VOZ || mudo){ ok(); return; }
+    if(mudo){ ok(); return; }
+    if(TTSN){ var f=false, pr=function(){ if(!f){ f=true; ok(); } }; setTimeout(pr, Math.min(30000, 2500+texto.length*90)); try{ TTSN.speak({text:texto, lang:'pt-BR', rate:1.0}).then(pr, pr); }catch(e){ pr(); } return; }
+    if(!VOZ){ ok(); return; }
     try{
       VOZ.cancel();
       var u=new SpeechSynthesisUtterance(texto); u.lang='pt-BR'; if(vozPt) u.voice=vozPt; u.rate=1.02;
@@ -126,8 +133,25 @@ function falar(texto){
   });
 }
 var rec=null, ouvindo=false;
+function ouvirNativo(alvo){
+  if(!SRN) return false;
+  ouvindo=true; marcarMic(true);
+  Promise.resolve().then(function(){ return SRN.checkPermissions(); })
+    .then(function(p){ return (p && p.speechRecognition==='granted') ? p : SRN.requestPermissions(); })
+    .then(function(p){
+      if(!p || p.speechRecognition!=='granted'){ alert('Libere o microfone: Configurações do celular → Apps → TWM DataLink → Permissões → Microfone.'); return null; }
+      return SRN.start({language:'pt-BR', maxResults:1, partialResults:false, popup:false});
+    })
+    .then(function(r){
+      ouvindo=false; marcarMic(false);
+      var t=(r && r.matches && r.matches[0]) ? String(r.matches[0]).trim() : '';
+      var el=$('resp')||alvo; if(t && el){ el.value=(el.value.trim()?el.value.trim()+' ':'')+t; }
+    })
+    .catch(function(){ ouvindo=false; marcarMic(false); });
+  return true;
+}
 function ouvir(alvo){
-  if(!REC){ return false; }
+  if(!REC){ return ouvirNativo(alvo); }
   try{ if(rec){ rec.onend=null; rec.abort(); } }catch(e){}
   try{
     rec=new REC(); rec.lang='pt-BR'; rec.continuous=true; rec.interimResults=true;
@@ -151,7 +175,7 @@ function ouvir(alvo){
     return true;
   }catch(e){ ouvindo=false; marcarMic(false); return false; }
 }
-function pararOuvir(){ try{ if(rec) rec.stop(); }catch(e){} ouvindo=false; marcarMic(false); }
+function pararOuvir(){ try{ if(rec) rec.stop(); }catch(e){} try{ if(SRN && ouvindo) SRN.stop(); }catch(e){} ouvindo=false; marcarMic(false); }
 function marcarMic(on){ var m=$('mic'); if(m) m.style.display=on?'flex':'none'; var b=$('bt-falar'); if(b) b.textContent=on?'⏹ Parar':'🎤 Falar'; }
 
 // ── localização ───────────────────────────────────────────────────────
@@ -363,13 +387,13 @@ function desenharResposta(){
   if(!atual){ area.innerHTML=''; return; }
   if(atual.tipo==='aguardando'){ area.innerHTML='<p><span class="spin"></span> Conferindo se falta alguma informação…</p>'; return; }
   area.innerHTML='<div class="mic" id="mic" style="display:none"><i></i> Ouvindo… pode falar</div>'
-    +'<textarea class="in" id="resp" placeholder="'+(REC?'Fale a resposta ou digite aqui':'Digite a resposta (ou use o microfone do teclado)')+'"></textarea>'
-    +'<div class="acoes">'+(REC?'<button class="btn sec" id="bt-falar" onclick="ouvindo?pararOuvir():comecarOuvir()">🎤 Falar</button>':'')
+    +'<textarea class="in" id="resp" placeholder="'+(TEM_MIC?'Fale a resposta ou digite aqui':'Digite a resposta (ou use o microfone do teclado)')+'"></textarea>'
+    +'<div class="acoes">'+(TEM_MIC?'<button class="btn sec" id="bt-falar" onclick="ouvindo?pararOuvir():comecarOuvir()">🎤 Falar</button>':'')
     +'<button class="btn sec" onclick="repetir()">🔁 Repetir pergunta</button><button class="btn verm" onclick="responder()">Enviar resposta ›</button></div>';
   setTimeout(function(){ var c=$('conv'); if(c) c.scrollIntoView({block:'end', behavior:'smooth'}); }, 50);
 }
 function repetir(){ if(atual&&atual.texto){ pararOuvir(); falar(atual.texto).then(function(){ comecarOuvir(); }); } }
-function alternarMudo(){ mudo=!mudo; if(mudo&&VOZ) VOZ.cancel(); desenhar(); }
+function alternarMudo(){ mudo=!mudo; if(mudo){ try{ if(VOZ) VOZ.cancel(); if(TTSN) TTSN.stop(); }catch(e){} } desenhar(); }
 function novoSocorro(){ esquecer(); location.reload(); }
 
 function desenhar(){

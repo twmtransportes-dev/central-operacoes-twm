@@ -56,6 +56,7 @@
     } catch (e) {}
   }
   function pedirPermissao() {
+    if (PN) { inscreverNativo(true); return; }
     try {
       if (!('Notification' in global)) return;
       if (Notification.permission === 'granted') { inscreverPush(true); return; }
@@ -66,8 +67,45 @@
   // ── Web Push: o aparelho recebe o aviso mesmo com o DataLink fechado ──
   var PUB = (typeof TWM_PUSH_PUBLICA !== 'undefined' && TWM_PUSH_PUBLICA) || '';
   function b64(u) { var p = '='.repeat((4 - u.length % 4) % 4), s = atob((u + p).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
-  function pushSuportado() { return !!(PUB && 'serviceWorker' in navigator && 'PushManager' in global && 'Notification' in global); }
+  // ── APK (Capacitor): aviso nativo do Android pelo Firebase (plugin PushNotifications do app 1.2+) ──
+  function noApp() { try { return !!(global.Capacitor && global.Capacitor.isNativePlatform && global.Capacitor.isNativePlatform()); } catch (e) { return false; } }
+  function pushNativo() { try { var C = global.Capacitor; if (!noApp() || !C.Plugins) return null; if (C.isPluginAvailable && !C.isPluginAvailable('PushNotifications')) return null; return C.Plugins.PushNotifications || null; } catch (e) { return null; } }
+  var PN = pushNativo(), pnPerm = 'prompt', pnOuvindo = false;
+  function nativoPermissao() { if (!PN) return Promise.resolve('negado'); return PN.checkPermissions().then(function (p) { pnPerm = (p && p.receive) || 'prompt'; return pnPerm; }).catch(function () { return 'prompt'; }); }
+  function inscreverNativo(pedir) {
+    if (!PN || !URL || !podeVer()) return Promise.resolve(false);
+    if (!pnOuvindo) {
+      pnOuvindo = true;
+      try {
+        PN.addListener('registration', function (t) {
+          var tok = t && t.value; if (!tok) return;
+          var marca = 'twm_push_ok', ult = {}; try { ult = JSON.parse(localStorage.getItem(marca) || '{}'); } catch (e) {}
+          if (ult.e === 'fcm:' + tok && ult.u === user().email && Date.now() - (ult.t || 0) < 86400000) { pintarAtivar(); return; }
+          api('sos_push_inscrever', {inscricao: {endpoint: 'fcm:' + tok, keys: {p256dh: 'fcm', auth: 'fcm'}}, aparelho: 'APK ' + navigator.userAgent.slice(0, 120)}).then(function (j) {
+            if (j && j.ok) { try { localStorage.setItem(marca, JSON.stringify({e: 'fcm:' + tok, u: user().email, t: Date.now()})); } catch (e) {} }
+            pintarAtivar();
+          }).catch(function () {});
+        });
+        // tocar na notificação abre a tela certa (ex.: socorro na Manutenção)
+        PN.addListener('pushNotificationActionPerformed', function (a) {
+          var u = a && a.notification && a.notification.data && a.notification.data.url;
+          if (u) location.href = u;
+        });
+        // com o app aberto, o aviso chega aqui: toca a sirene e atualiza a lista
+        PN.addListener('pushNotificationReceived', function () { sirene(); consultar._ult = 0; ocupado = false; consultar(); });
+        PN.createChannel({id: 'socorro', name: 'Socorro (urgente)', description: 'Pedido de socorro de motorista', importance: 5, visibility: 1, vibration: true, lights: true, lightColor: '#DC2626'}).catch(function () {});
+      } catch (e) {}
+    }
+    return nativoPermissao().then(function (st) {
+      if (st === 'granted') return PN.register().then(function () { return true; });
+      if (!pedir) return false;
+      return PN.requestPermissions().then(function (p) { pnPerm = (p && p.receive) || 'denied'; pintarAtivar(); return pnPerm === 'granted' ? PN.register().then(function () { return true; }) : false; });
+    }).catch(function () { return false; });
+  }
+
+  function pushSuportado() { return !!(PN || (PUB && 'serviceWorker' in navigator && 'PushManager' in global && 'Notification' in global)); }
   function inscreverPush(forcar) {
+    if (PN) return inscreverNativo(false);
     if (!URL || !pushSuportado() || !podeVer() || Notification.permission !== 'granted') return Promise.resolve(false);
     return navigator.serviceWorker.ready.then(function (reg) {
       return reg.pushManager.getSubscription().then(function (sub) {
@@ -91,11 +129,20 @@
     if (!URL || !podeVer()) { el.innerHTML = ''; return; }
     var ios = /iPhone|iPad|iPod/.test(navigator.userAgent), instalado = (global.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
     var h = '<div style="border:1.5px solid #DC2626;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.4"><b>🆘 Avisos de socorro neste aparelho</b><br>';
+    if (PN) {
+      var okN = false; try { var un = JSON.parse(localStorage.getItem('twm_push_ok') || '{}'); okN = un.u === user().email && /^fcm:/.test(un.e || ''); } catch (e) {}
+      if (pnPerm === 'denied') h += 'As notificações do app estão <b>bloqueadas</b>. Libere em Configurações do celular → Apps → TWM DataLink → Notificações, e volte aqui.';
+      else if (okN) h += '✅ Ativado neste app: você recebe o socorro mesmo com o app fechado. <a href="#" onclick="TWMSocorro.testarPush();return false">Mandar teste</a>';
+      else h += 'Receba o socorro mesmo com o app fechado e a tela bloqueada.<br><button onclick="TWMSocorro.permitir()" style="margin-top:6px;border:none;border-radius:9px;background:#DC2626;color:#fff;font-weight:800;padding:8px 12px;font-family:inherit;cursor:pointer">🔔 Ativar avisos de socorro</button>';
+      el.innerHTML = h + '</div>';
+      if (pnPerm === 'prompt') nativoPermissao().then(function (st) { if (st !== 'prompt') pintarAtivar(); });
+      return;
+    }
     if (!pushSuportado()) {
       var apk = !!(global.Capacitor && global.Capacitor.isNativePlatform && global.Capacitor.isNativePlatform());
       var falta = [!PUB ? 'chave' : '', !('serviceWorker' in navigator) ? 'sw' : '', !('PushManager' in global) ? 'push' : '', !('Notification' in global) ? 'notif' : ''].filter(Boolean).join(',');
       if (ios && !instalado) h += 'No iPhone, primeiro adicione o DataLink à <b>Tela de Início</b> (Compartilhar → Adicionar à Tela de Início) e abra por lá.';
-      else if (apk) h += 'Você está no <b>aplicativo instalado por APK</b>, que não recebe este tipo de aviso. Abra o DataLink pelo <b>Chrome</b> (twmtransportes-dev.github.io/central-operacoes-twm), toque nos 3 pontinhos → <b>Instalar app / Adicionar à tela inicial</b>, e ative aqui por esse ícone.';
+      else if (apk) h += 'Esta versão do <b>app (APK)</b> ainda não recebe o aviso com o app fechado. <b>Atualize o TWM DataLink para a versão 1.2</b> (ou mais nova) e ative aqui.';
       else h += 'Este navegador não recebe aviso com o app fechado. Abra o DataLink pelo <b>Chrome</b> e, se quiser, instale pelos 3 pontinhos → <b>Instalar app</b>.';
       h += '<br><span style="font-size:11px;opacity:.6">diagnóstico: ' + esc(falta || '?') + (apk ? ',apk' : '') + '</span>';
     }
