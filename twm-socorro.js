@@ -240,8 +240,8 @@
         h += abertos.map(card).join('');
         if (enc.length) h += '<details style="margin:6px 0 10px"><summary style="cursor:pointer;font-size:13px;opacity:.8">Socorros encerrados nas últimas 24 h (' + enc.length + ')</summary>' + enc.map(card).join('') + '</details>';
       }
-      box.innerHTML = '<div id="push-ativar"></div>' + h;
-      pintarAtivar();
+      // a caixa de ativar avisos fica só no sino da tela inicial (não na Manutenção)
+      box.innerHTML = h;
       if (location.hash === '#socorro' && abertos.length && !desenhar._rolou) { desenhar._rolou = true; box.scrollIntoView({behavior: 'smooth'}); }
       return;
     }
