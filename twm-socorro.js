@@ -91,7 +91,14 @@
     if (!URL || !podeVer()) { el.innerHTML = ''; return; }
     var ios = /iPhone|iPad|iPod/.test(navigator.userAgent), instalado = (global.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
     var h = '<div style="border:1.5px solid #DC2626;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.4"><b>🆘 Avisos de socorro neste aparelho</b><br>';
-    if (!pushSuportado()) h += ios && !instalado ? 'No iPhone, primeiro adicione o DataLink à <b>Tela de Início</b> (Compartilhar → Adicionar à Tela de Início) e abra por lá.' : 'Este navegador não recebe aviso com o app fechado. Use o Chrome (Android) ou o DataLink instalado.';
+    if (!pushSuportado()) {
+      var apk = !!(global.Capacitor && global.Capacitor.isNativePlatform && global.Capacitor.isNativePlatform());
+      var falta = [!PUB ? 'chave' : '', !('serviceWorker' in navigator) ? 'sw' : '', !('PushManager' in global) ? 'push' : '', !('Notification' in global) ? 'notif' : ''].filter(Boolean).join(',');
+      if (ios && !instalado) h += 'No iPhone, primeiro adicione o DataLink à <b>Tela de Início</b> (Compartilhar → Adicionar à Tela de Início) e abra por lá.';
+      else if (apk) h += 'Você está no <b>aplicativo instalado por APK</b>, que não recebe este tipo de aviso. Abra o DataLink pelo <b>Chrome</b> (twmtransportes-dev.github.io/central-operacoes-twm), toque nos 3 pontinhos → <b>Instalar app / Adicionar à tela inicial</b>, e ative aqui por esse ícone.';
+      else h += 'Este navegador não recebe aviso com o app fechado. Abra o DataLink pelo <b>Chrome</b> e, se quiser, instale pelos 3 pontinhos → <b>Instalar app</b>.';
+      h += '<br><span style="font-size:11px;opacity:.6">diagnóstico: ' + esc(falta || '?') + (apk ? ',apk' : '') + '</span>';
+    }
     else if (Notification.permission === 'denied') h += 'As notificações estão <b>bloqueadas</b> para o DataLink. Libere em Configurações do telefone → Apps → Chrome (ou DataLink) → Notificações, e volte aqui.';
     else if (Notification.permission === 'granted') {
       var ok = false; try { ok = JSON.parse(localStorage.getItem('twm_push_ok') || '{}').u === user().email; } catch (e) {}
