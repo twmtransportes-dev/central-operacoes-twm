@@ -1,6 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════
    TWM DataLink — ALERTA DE SOCORRO (equipe)
-   Usado na Manutenção (cards completos em #sos-box) e na tela inicial
+   Usado na Manutenção (card especial de socorro dentro do Board, junto das
+   O.S. abertas; em versão antiga da página, cards em #sos-box) e na tela inicial
    (faixa vermelha no topo). Consulta o script do Socorro, toca sirene,
    vibra e mostra notificação do telefone quando chega socorro novo.
    Se o script não estiver instalado ou falhar, não aparece nada e nada trava.
@@ -193,46 +194,94 @@
       + '.sos-bt{display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border-radius:9px;border:none;font-weight:800;font-size:13px;cursor:pointer;text-decoration:none;color:#fff;background:#3D63B8;font-family:inherit}'
       + '.sos-bt.v{background:#10B981}.sos-bt.r{background:#DC2626}.sos-bt.a{background:#F59E0B}.sos-bt.s{background:transparent;border:1px solid rgba(127,127,127,.4);color:inherit}'
       + '.sos-acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}'
+      + '.card.sos-b{border:2px solid #DC2626!important;background:linear-gradient(180deg,rgba(220,38,38,.10),rgba(220,38,38,.03))!important;animation:sosPulse 1.6s infinite;overflow:hidden}'
+      + '.card.sos-b.at{border-color:#F59E0B!important;background:linear-gradient(180deg,rgba(245,158,11,.10),rgba(245,158,11,.02))!important;animation:none}'
+      + '.card.sos-b .sos-in{padding:11px 12px 12px}.card.sos-b .sos-top b{font-size:16px}.card.sos-b .sos-q{font-size:12.5px}.card.sos-b .sos-bt{padding:7px 10px;font-size:12.5px}'
+      + '.sos-av{color:#B91C1C;font-weight:800}.sos-det summary{cursor:pointer;font-size:12px;font-weight:800;margin-top:8px;opacity:.85}'
       + '.sos-faixa{position:fixed;left:10px;right:10px;top:10px;z-index:99999;background:#B91C1C;color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.4);display:flex;align-items:center;gap:10px;animation:sosPulse 1.6s infinite;font-family:inherit}'
       + '.sos-faixa a{color:#fff;font-weight:900;text-decoration:none;background:rgba(255,255,255,.2);padding:8px 12px;border-radius:9px;white-space:nowrap}'
       + '.sos-faixa .t{flex:1;min-width:0;font-size:14px;line-height:1.3}.sos-faixa .x{background:none;border:none;color:#fff;font-size:20px;cursor:pointer;padding:0 4px}';
     document.head.appendChild(st);
   }
-  function card(s) {
-    var cls = s.status === 'ENCERRADO' ? ' enc' : (s.status === 'EM ATENDIMENTO' ? ' at' : '');
+  function minDe(t) { var m = ms(t); return m ? Math.max(0, Math.round((Date.now() - m) / 60000)) : null; }
+  function haMin(m) { if (m === null || m === undefined) return ''; if (m < 1) return 'agora'; if (m < 60) return 'há ' + m + ' min'; var h = Math.floor(m / 60); return 'há ' + h + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); }
+  function temNum(v) { return v !== '' && v !== null && v !== undefined && !isNaN(+v); }
+  // local do caminhão: RASTREADOR (Sascar) primeiro; GPS do celular do motorista depois
+  function locais(s) {
+    var r = s.rastreador && temNum(s.rastreador.lat) && temNum(s.rastreador.lon) ? s.rastreador : null;
+    var rMin = r ? minDe(r.em) : null, rAtual = r && rMin !== null && rMin <= 30;
+    var cel = temNum(s.latitude) && temNum(s.longitude), cMin = cel ? minDe(s.gps_em || s.atualizado_em) : null;
+    var melhor = rAtual ? {lat: r.lat, lon: r.lon} : (cel ? {lat: s.latitude, lon: s.longitude} : (r ? {lat: r.lat, lon: r.lon} : null));
+    return {r: r, rMin: rMin, rAtual: rAtual, cel: cel, cMin: cMin, melhor: melhor};
+  }
+  function localHtml(s) {
+    var L = locais(s), r = L.r, h = '', aberto = s.status !== 'ENCERRADO';
+    var linhaR = r ? '<div class="sos-l"><span class="k">📡 Rastreador' + (r.placa ? ' (' + esc(r.placa) + ')' : '') + ':</span> ' + esc(r.endereco || 'posição recebida') + ' · '
+      + (L.rAtual ? esc(haMin(L.rMin)) : '<b>última posição ' + esc(haMin(L.rMin)) + '</b>')
+      + (temNum(r.vel) && +r.vel > 3 ? ' · <b style="color:#B91C1C">' + esc(r.vel) + ' km/h</b>' : ' · parado') + (r.ignicao ? ' · ignição ' + esc(String(r.ignicao).toLowerCase()) : '')
+      + ' · <a href="' + mapa(r.lat, r.lon) + '" target="_blank" rel="noopener">mapa</a></div>' : '';
+    var linhaC = L.cel ? '<div class="sos-l"><span class="k">📱 GPS do celular:</span> ' + esc(s.endereco || 'posição recebida') + ' · ' + esc(haMin(L.cMin))
+      + ' · <a href="' + mapa(s.latitude, s.longitude) + '" target="_blank" rel="noopener">mapa</a></div>' : '';
+    h += L.rAtual ? linhaR + linhaC : linhaC + linhaR;
+    if (aberto && (!L.cel || L.cMin > 5)) h += '<div class="sos-l sos-av">⚠ GPS do celular ' + (L.cel ? 'sem atualizar ' + esc(haMin(L.cMin)) : 'desligado ou sem sinal') + (L.rAtual ? ' — usando o rastreador' : '') + '</div>';
+    if (!r && !L.cel) h += '<div class="sos-l"><span class="k">📍 Local:</span> sem rastreador e sem GPS do celular</div>';
+    var mov = L.rAtual ? (temNum(r.vel) && +r.vel > 3) : s.em_movimento === 'SIM';
+    if (r || L.cel) h += '<div class="sos-l"><span class="k">Situação:</span> ' + (mov ? '<b style="color:#B91C1C">EM DESLOCAMENTO</b> — o conjunto ainda não parou' : 'parado') + '</div>';
+    return h;
+  }
+  function conteudo(s, noBoard) {
     var tag = s.status === 'ENCERRADO' ? '<span class="sos-tag enc">ENCERRADO</span>' : (s.status === 'EM ATENDIMENTO' ? '<span class="sos-tag at">EM ATENDIMENTO · ' + esc(s.atendido_por || '') + '</span>' : '<span class="sos-tag">🆘 SOCORRO · URGENTE</span>');
-    var temPos = s.latitude !== '' && s.latitude != null;
-    var h = '<div class="sos-card' + cls + '" id="sos-' + esc(s.id) + '"><div class="sos-top">' + tag + '<b>' + esc([s.cavalo, s.carretas].filter(Boolean).join(' + ') || 'Equipamento não informado') + '</b>'
+    var L = locais(s);
+    var h = '<div class="sos-top">' + tag + '<b>' + esc([s.cavalo, s.carretas].filter(Boolean).join(' + ') || 'Equipamento não informado') + '</b>'
       + (s.equipamento_afetado ? '<span style="font-size:12px;font-weight:700">· problema no ' + esc(String(s.equipamento_afetado).toLowerCase()) + '</span>' : '')
       + '<span style="margin-left:auto;font-size:12px;opacity:.75">' + esc(ha(s.aberto_em)) + '</span></div>';
     h += '<div class="sos-l"><span class="k">Motorista:</span> ' + esc(s.motorista) + (s.telefone ? ' · <a href="' + tel(s.telefone) + '">📞 ' + esc(s.telefone) + '</a>' : '') + '</div>';
-    if (temPos) h += '<div class="sos-l"><span class="k">📍 Local:</span> ' + esc(s.endereco || 'endereço não identificado') + ' <span style="opacity:.7">(' + esc(s.latitude) + ', ' + esc(s.longitude) + ')</span> · <a href="' + mapa(s.latitude, s.longitude) + '" target="_blank" rel="noopener">abrir no mapa</a></div>'
-      + '<div class="sos-l"><span class="k">Situação:</span> ' + (s.em_movimento === 'SIM' ? '<b style="color:#B91C1C">EM DESLOCAMENTO</b> (' + esc(s.velocidade_kmh || 0) + ' km/h) — o conjunto ainda não parou' : 'parado') + ' <span style="opacity:.7">· atualizado ' + esc(ha(s.atualizado_em)) + '</span></div>';
-    else h += '<div class="sos-l"><span class="k">📍 Local:</span> sem GPS do celular do motorista</div>';
-    [['O que está acontecendo', s.o_que_aconteceu], ['Parou ou andando / dá para ir ao posto', s.parou_ou_andando], ['Avaliação visual', s.avaliacao_visual]].forEach(function (q) {
+    h += localHtml(s);
+    [['O que está acontecendo', s.o_que_aconteceu], ['Onde está (cidade / rodovia / referência)', s.local_informado], ['Parou ou andando / dá para ir ao posto', s.parou_ou_andando], ['Avaliação visual', s.avaliacao_visual]].forEach(function (q, i) {
+      if (i === 1 && !q[1] && s.status === 'ENCERRADO') return;
       h += '<div class="sos-q"><span class="k">' + q[0] + '</span>' + (q[1] ? esc(q[1]) : '<i style="opacity:.6">aguardando resposta do motorista…</i>') + '</div>';
     });
     (s.perguntas_extras || []).forEach(function (x) { h += '<div class="sos-q"><span class="k">' + esc(x.pergunta) + '</span>' + esc(x.resposta || '—') + '</div>'; });
     if (s.resumo_ia) h += '<div class="sos-q" style="background:rgba(61,99,184,.12)"><span class="k">Resumo</span>' + esc(s.resumo_ia) + '</div>';
     if (s.posto_proximo && s.posto_proximo.nome) h += '<div class="sos-l"><span class="k">⛽ Posto mais próximo' + (s.posto_proximo.na_direcao ? ' na direção do caminhão' : '') + ':</span> ' + esc(s.posto_proximo.nome) + ' · ' + km(s.posto_proximo.dist_km) + ' km' + (s.posto_proximo.telefone ? ' · <a href="' + tel(s.posto_proximo.telefone) + '">📞 ' + esc(s.posto_proximo.telefone) + '</a>' : '') + '</div>';
     var ofs = s.oficinas || [];
-    if (ofs.length || temPos) {
-      h += '<div class="sos-q"><span class="k">🔧 Oficinas diesel na região</span>';
-      h += ofs.length ? ofs.map(function (o) { return '<div class="sos-of"><div class="n"><b>' + esc(o.nome) + '</b> <span style="opacity:.7">· ' + esc(o.tipo || '') + ' · ' + km(o.dist_km) + ' km</span></div>' + (o.telefone ? '<a class="sos-bt v" href="' + tel(o.telefone) + '">📞 ' + esc(o.telefone) + '</a>' : '<a class="sos-bt s" href="' + mapa(o.lat, o.lon) + '" target="_blank" rel="noopener">mapa</a>') + '</div>'; }).join('') : '<div style="opacity:.7">Nenhuma oficina cadastrada no mapa aberto por perto.</div>';
-      if (temPos) h += '<div style="margin-top:6px"><a class="sos-bt" href="https://www.google.com/maps/search/oficina+diesel/@' + s.latitude + ',' + s.longitude + ',13z" target="_blank" rel="noopener">🗺 Mais oficinas diesel no Google Maps</a></div>';
-      h += '</div>';
+    if (ofs.length || L.melhor) {
+      var oh = ofs.length ? ofs.map(function (o) { return '<div class="sos-of"><div class="n"><b>' + esc(o.nome) + '</b> <span style="opacity:.7">· ' + esc(o.tipo || '') + ' · ' + km(o.dist_km) + ' km</span></div>' + (o.telefone ? '<a class="sos-bt v" href="' + tel(o.telefone) + '">📞 ' + esc(o.telefone) + '</a>' : '<a class="sos-bt s" href="' + mapa(o.lat, o.lon) + '" target="_blank" rel="noopener">mapa</a>') + '</div>'; }).join('') : '<div style="opacity:.7">Nenhuma oficina cadastrada no mapa aberto por perto.</div>';
+      if (L.melhor) oh += '<div style="margin-top:6px"><a class="sos-bt" href="https://www.google.com/maps/search/oficina+diesel/@' + L.melhor.lat + ',' + L.melhor.lon + ',13z" target="_blank" rel="noopener">🗺 Mais oficinas diesel no Google Maps</a></div>';
+      h += noBoard ? '<details class="sos-det"><summary>🔧 Oficinas diesel na região (' + ofs.length + ')</summary><div class="sos-q" style="margin-top:4px">' + oh + '</div></details>'
+                   : '<div class="sos-q"><span class="k">🔧 Oficinas diesel na região</span>' + oh + '</div>';
     }
     if (s.status === 'ENCERRADO') h += '<div class="sos-l" style="opacity:.75">Encerrado por ' + esc(s.encerrado_por || '') + ' ' + esc(ha(s.encerrado_em)) + (s.obs ? ' · ' + esc(s.obs) : '') + '</div>';
-    else h += '<div class="sos-acoes">' + (s.status === 'ABERTO' ? '<button class="sos-bt a" onclick="TWMSocorro.status(\'' + esc(s.id) + '\',\'EM ATENDIMENTO\')">✋ Assumir o socorro</button>' : '')
-      + '<button class="sos-bt r" onclick="TWMSocorro.encerrar(\'' + esc(s.id) + '\')">✔ Encerrar</button>'
+    else h += '<div class="sos-acoes">' + (s.status === 'ABERTO' ? '<button class="sos-bt a" onclick="event.stopPropagation();TWMSocorro.status(\'' + esc(s.id) + '\',\'EM ATENDIMENTO\')">✋ Assumir o socorro</button>' : '')
+      + '<button class="sos-bt r" onclick="event.stopPropagation();TWMSocorro.encerrar(\'' + esc(s.id) + '\')">✔ Encerrar</button>'
       + (s.telefone ? '<a class="sos-bt v" href="' + tel(s.telefone) + '">📞 Ligar para o motorista</a>' : '') + '</div>';
-    return h + '</div>';
+    return h;
   }
+  function card(s) {
+    var cls = s.status === 'ENCERRADO' ? ' enc' : (s.status === 'EM ATENDIMENTO' ? ' at' : '');
+    return '<div class="sos-card' + cls + '" id="sos-' + esc(s.id) + '">' + conteudo(s, false) + '</div>';
+  }
+  // card especial de socorro no Board da Manutenção (junto das O.S. abertas)
+  function cardBoard(s) {
+    var cls = s.status === 'EM ATENDIMENTO' ? ' at' : '';
+    var busca = [s.id, s.cavalo, s.carretas, s.motorista, 'socorro', s.o_que_aconteceu, s.local_informado, s.endereco, s.rastreador && s.rastreador.endereco].filter(Boolean).join(' ');
+    return '<div class="card sos-b' + cls + '" id="sos-' + esc(s.id) + '" data-oids="" data-nivel="1" data-sos="' + esc(s.id) + '" data-busca="' + esc(busca) + '"><div class="sos-in">' + conteudo(s, true) + '</div></div>';
+  }
+  function abertosLista() { return lista.filter(function (s) { return s.status !== 'ENCERRADO'; }); }
   var fechouFaixa = {};
   function desenhar() {
     css();
     var abertos = lista.filter(function (s) { return s.status !== 'ENCERRADO'; });
-    var box = document.getElementById('sos-box');
+    var box = document.getElementById('sos-box'), board = document.getElementById('board');
+    // Manutenção nova: o card de socorro entra no Board (junto das O.S. abertas); aqui só os encerrados, recolhidos
+    if (board && typeof global.TWMSocorroBoard === 'function') {
+      var sinal = JSON.stringify(abertos) + '|' + Math.floor(Date.now() / 300000);
+      if (sinal !== desenhar._sinal) { desenhar._sinal = sinal; try { global.TWMSocorroBoard(); } catch (e) {} }
+      var encs = lista.filter(function (s) { return s.status === 'ENCERRADO'; });
+      if (box) box.innerHTML = encs.length ? '<details style="margin:6px 0 4px;font-size:13px"><summary style="cursor:pointer;opacity:.8">🆘 Socorros encerrados nas últimas 24 h (' + encs.length + ')</summary>' + encs.map(card).join('') + '</details>' : '';
+      if (location.hash === '#socorro' && abertos.length && !desenhar._rolou) { var c1 = document.querySelector('#board .sos-b'); if (c1) { desenhar._rolou = true; c1.scrollIntoView({behavior: 'smooth', block: 'center'}); } }
+      return;
+    }
     if (box) {
       var enc = lista.filter(function (s) { return s.status === 'ENCERRADO'; });
       var h = '';
@@ -282,8 +331,16 @@
     encerrar: function (id) { var o = prompt('Encerrar o socorro. Como foi resolvido? (opcional)', ''); if (o === null) return; this.status(id, 'ENCERRADO', o); },
     permitir: pedirPermissao,
     pintarAtivar: pintarAtivar,
-    testarPush: function () { api('sos_push_testar', {}).then(function (j) { alert(j && j.ok ? (j.enviados ? 'Teste enviado para ' + j.enviados + ' aparelho(s). Pode fechar o app e esperar.' : 'Nenhum aparelho inscrito ainda.') : 'Não consegui mandar o teste: ' + ((j && j.msg) || 'erro')); }).catch(function () { alert('Sem conexão.'); }); },
+    testarPush: function () { api('sos_push_testar', {}).then(function (j) {
+      if (!j || !j.ok) { alert('Não consegui mandar o teste: ' + ((j && j.msg) || 'erro')); return; }
+      if (j.enviados) { alert('Teste enviado para ' + j.enviados + ' aparelho(s). Pode fechar o app e esperar.'); return; }
+      if (j.aparelhos) { alert('Este aparelho está cadastrado, mas o envio falhou' + (j.motivo ? ': ' + String(j.motivo).slice(0, 160) : '.') + ' Avise o administrador.'); return; }
+      alert('Nenhum aparelho inscrito ainda.');
+    }).catch(function () { alert('Sem conexão.'); }); },
     fecharFaixa: function () { lista.forEach(function (s) { if (s.status !== 'ENCERRADO') fechouFaixa[s.id + s.status] = 1; }); desenhar(); },
-    lista: function () { return lista; }
+    lista: function () { return lista; },
+    // Board da Manutenção: cards de socorro abertos e as unidades (para o contador de equipamentos)
+    cardsBoard: function () { css(); return abertosLista().map(cardBoard).join(''); },
+    abertos: function () { return abertosLista(); }
   };
 })(window);

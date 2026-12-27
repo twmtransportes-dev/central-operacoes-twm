@@ -72,6 +72,8 @@ textarea.in{min-height:110px;resize:vertical;line-height:1.4}
    mais próximo na direção e oficinas diesel, e manda tudo para a equipe.
    Nada aqui pode travar o motorista: sem voz → digita; sem GPS → segue;
    sem internet → guarda e tenta de novo, e mostra os telefones para ligar.
+   Enquanto o socorro estiver aberto, manda a localização a cada 1 minuto
+   (no app: GPS nativo em segundo plano). Sem GPS do celular, usa o rastreador.
    ═══════════════════════════════════════════════════════════════════ */
 var URL_SOS = (typeof TWM_SOCORRO_URL!=='undefined' && TWM_SOCORRO_URL) || '';
 var LS_KEY = 'twm_socorro_atual';
@@ -84,7 +86,7 @@ function km(n){ return (Math.round(n*10)/10).toString().replace('.',','); }
 
 var S = {etapa:'inicio', id:'', cavalo:'', carretas:'', afetado:'', pos:null, posAnt:null, rumo:null, movimento:false,
          endereco:'', posto:null, oficinas:[], buscouOficinas:false, respostas:{}, extras:[], ia:false, avisados:0,
-         fila:[], historico:[], paradoDesde:0, atualizouParado:false};
+         fila:[], historico:[], paradoDesde:0, atualizouParado:false, rast:null, encerrado:false, gpsAviso:false};
 function guardar(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({id:S.id, cavalo:S.cavalo, carretas:S.carretas, afetado:S.afetado, etapa:S.etapa, respostas:S.respostas, extras:S.extras, historico:S.historico, ts:Date.now()})); }catch(e){} }
 function esquecer(){ try{ localStorage.removeItem(LS_KEY); }catch(e){} }
 
@@ -96,7 +98,7 @@ function api(acao, dados){
 // atualizações vão para uma fila: se a internet falhar, tenta de novo a cada 15 s
 function enviar(dados){
   if(!S.id){ S.fila.push(dados); return; }
-  api('sos_atualizar', Object.assign({id:S.id}, dados)).then(function(j){ if(!j||!j.ok) throw 0; if(j.oficinas && j.oficinas.length){ S.oficinas=j.oficinas; if(S.etapa==='fim') desenhar(); } }).catch(function(){ S.fila.push(dados); });
+  api('sos_atualizar', Object.assign({id:S.id}, dados)).then(function(j){ if(!j||!j.ok) throw 0; if(j.rastreador) S.rast=j.rastreador; if(j.oficinas && j.oficinas.length){ S.oficinas=j.oficinas; if(S.etapa==='fim') desenhar(); } }).catch(function(){ S.fila.push(dados); });
 }
 setInterval(function(){
   if(!S.fila.length || !navigator.onLine) return;
@@ -185,28 +187,91 @@ function rumoEntre(a,b){
   return (Math.atan2(y,x)/r+360)%360;
 }
 function distKm(a,b){ var r=Math.PI/180, dLa=(b.lat-a.lat)*r, dLo=(b.lon-a.lon)*r, s=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)*Math.sin(dLo/2); return 6371*2*Math.atan2(Math.sqrt(s),Math.sqrt(1-s)); }
-var vigia=null;
+var vigia=null, vigiaDesde=0;
+// cada posição nova (do navegador ou do GPS nativo do app)
+function novaPosicao(c){
+  var novo={lat:c.latitude, lon:c.longitude, acc:Math.round(c.accuracy||0), vel:(c.speed!=null&&c.speed>=0)?c.speed*3.6:null, rumo:(c.heading!=null&&!isNaN(c.heading)&&c.heading>=0)?c.heading:null, ts:Date.now()};
+  if(!isFinite(novo.lat)||!isFinite(novo.lon)) return;
+  if(S.pos && distKm(S.pos,novo)>0.03){ S.posAnt=S.pos; }
+  if(novo.vel==null && S.posAnt){ var dt=(novo.ts-S.posAnt.ts)/3600000; if(dt>0) novo.vel=distKm(S.posAnt,novo)/dt; }
+  if(novo.rumo==null && S.posAnt && distKm(S.posAnt,novo)>0.03) novo.rumo=rumoEntre(S.posAnt,novo);
+  S.pos=novo; if(novo.rumo!=null && (novo.vel||0)>5) S.rumo=novo.rumo;
+  var andando=(novo.vel||0)>8;
+  if(andando){ S.paradoDesde=0; S.atualizouParado=false; } else if(!S.paradoDesde) S.paradoDesde=Date.now();
+  S.movimento=andando;
+  if(S.gpsAviso){ S.gpsAviso=false; desenhar(); }
+  verificarParou();
+}
 function iniciarGPS(){
   return new Promise(function(ok){
-    if(!navigator.geolocation){ ok(false); return; }
+    if(!navigator.geolocation){ ok(!!S.pos); return; }
     var resolvido=false, fim=function(v){ if(!resolvido){ resolvido=true; ok(v); } };
     setTimeout(function(){ fim(!!S.pos); }, 12000);
+    if(vigia!==null){ if(S.pos) fim(true); return; }      // já está ouvindo o GPS
     try{
-      vigia=navigator.geolocation.watchPosition(function(p){
-        var c=p.coords, novo={lat:c.latitude, lon:c.longitude, acc:Math.round(c.accuracy||0), vel:(c.speed!=null&&c.speed>=0)?c.speed*3.6:null, rumo:(c.heading!=null&&!isNaN(c.heading))?c.heading:null, ts:Date.now()};
-        if(S.pos && distKm(S.pos,novo)>0.03){ S.posAnt=S.pos; }
-        if(novo.vel==null && S.posAnt){ var dt=(novo.ts-S.posAnt.ts)/3600000; if(dt>0) novo.vel=distKm(S.posAnt,novo)/dt; }
-        if(novo.rumo==null && S.posAnt && distKm(S.posAnt,novo)>0.03) novo.rumo=rumoEntre(S.posAnt,novo);
-        S.pos=novo; if(novo.rumo!=null && (novo.vel||0)>5) S.rumo=novo.rumo;
-        var andando=(novo.vel||0)>8;
-        if(andando){ S.paradoDesde=0; S.atualizouParado=false; } else if(!S.paradoDesde) S.paradoDesde=Date.now();
-        S.movimento=andando;
-        fim(true);
-        verificarParou();
-      }, function(){ fim(false); }, {enableHighAccuracy:true, maximumAge:5000, timeout:20000});
+      vigiaDesde=Date.now();
+      vigia=navigator.geolocation.watchPosition(function(p){ novaPosicao(p.coords); fim(true); },
+        function(){ fim(!!S.pos); }, {enableHighAccuracy:true, maximumAge:5000, timeout:20000});
     }catch(e){ fim(false); }
   });
 }
+function reiniciarGPS(){ try{ if(vigia!==null) navigator.geolocation.clearWatch(vigia); }catch(e){} vigia=null; iniciarGPS(); }
+
+// ── acompanhamento: enquanto o socorro estiver aberto, manda a localização a cada 1 minuto ──
+// No app (APK) usa o GPS nativo em segundo plano: continua com a tela apagada ou o app minimizado.
+// No navegador, mantém a tela acesa (o navegador para o GPS com a tela apagada).
+var acomp={ligado:false, bg:null, bgId:null, tela:null, t1:null, t2:null, falhas:0};
+function pedirTelaAcesa(){ try{ if(navigator.wakeLock && !acomp.tela && !document.hidden) navigator.wakeLock.request('screen').then(function(l){ acomp.tela=l; l.addEventListener('release',function(){ acomp.tela=null; }); }).catch(function(){}); }catch(e){} }
+function acompanhar(){
+  if(acomp.ligado || !S.id || S.encerrado) return;
+  acomp.ligado=true;
+  iniciarGPS();
+  var BG=nativo('BackgroundGeolocation'); acomp.bg=BG;
+  if(BG){
+    try{
+      BG.addWatcher({backgroundTitle:'TWM — Socorro aberto', backgroundMessage:'Enviando sua localização para a TWM enquanto o socorro estiver aberto.', requestPermissions:true, stale:false, distanceFilter:0},
+        function(loc, err){
+          if(err){ if(err.code==='NOT_AUTHORIZED'){ S.gpsNegado=true; desenhar(); } return; }
+          if(loc){ S.gpsNegado=false; novaPosicao({latitude:loc.latitude, longitude:loc.longitude, accuracy:loc.accuracy, speed:loc.speed, heading:loc.bearing}); if(Date.now()-(acomp.ult||0)>60000) tickLocal(); }
+        }).then(function(id){ acomp.bgId=id; }).catch(function(){});
+    }catch(e){}
+  } else pedirTelaAcesa();
+  acomp.t1=setInterval(tickLocal, 60000);
+  acomp.t2=setInterval(conferirEncerrado, 120000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && acomp.ligado){ if(!acomp.bg) pedirTelaAcesa(); tickLocal(); conferirEncerrado(); } });
+}
+function pararAcompanhar(){
+  clearInterval(acomp.t1); clearInterval(acomp.t2); acomp.ligado=false;
+  try{ if(acomp.bg && acomp.bgId) acomp.bg.removeWatcher({id:acomp.bgId}); }catch(e){} acomp.bgId=null;
+  try{ if(acomp.tela) acomp.tela.release(); }catch(e){}
+  try{ if(vigia!==null) navigator.geolocation.clearWatch(vigia); }catch(e){} vigia=null;
+}
+function tickLocal(){
+  if(!S.id || S.encerrado) return;
+  acomp.ult=Date.now();
+  var semGps=!S.pos || (Date.now()-S.pos.ts)>90000;
+  if(semGps!==S.gpsAviso){
+    S.gpsAviso=semGps; desenhar();
+    if(semGps && !S.falouGps && S.etapa==='fim'){ S.falouGps=true; falar('Atenção: o GPS do seu celular está desligado ou sem sinal. Ligue a localização do celular para a TWM acompanhar onde você está.'); }
+  }
+  if(semGps){ if(++acomp.falhas%3===0) reiniciarGPS(); return; }   // tenta religar o GPS do navegador
+  acomp.falhas=0;
+  var d={latitude:S.pos.lat, longitude:S.pos.lon, precisao_m:S.pos.acc, velocidade_kmh:Math.round(S.pos.vel||0), rumo_graus:S.rumo==null?'':Math.round(S.rumo), em_movimento:S.movimento, gps_ts:S.pos.ts};
+  // andou mais de 500 m: atualiza o endereço antes de mandar
+  if(!S.endPos || distKm(S.endPos,S.pos)>0.5) Promise.race([buscarEndereco(), new Promise(function(r){ setTimeout(r,5000); })]).then(function(){ d.endereco=S.endereco; enviar(d); if(S.etapa!=='conversa') desenhar(); });
+  else { d.endereco=S.endereco; enviar(d); }
+}
+// o responsável encerrou o socorro: para de mandar a localização
+function conferirEncerrado(){
+  if(!S.id || S.encerrado || !navigator.onLine) return;
+  api('sos_meu',{}).then(function(j){
+    if(!j || !j.ok) return;
+    if(j.socorro && j.socorro.id===S.id){ if(j.socorro.rastreador) S.rast=j.socorro.rastreador; return; }
+    S.encerrado=true; S.pendente=null; pararAcompanhar(); esquecer(); desenhar();
+    if(S.etapa==='fim') falar('O responsável encerrou este socorro.');
+  }).catch(function(){});
+}
+function abrirConfigGps(){ try{ if(acomp.bg && acomp.bg.openSettings){ acomp.bg.openSettings(); return; } }catch(e){} alert('Ligue a localização: puxe a barra de cima do celular e toque em "Localização" (ou Configurações → Localização). Depois permita a localização para o navegador.'); }
 // estava andando e parou (1 min sem andar): atualiza oficinas e avisa a equipe
 var estavaAndando=false;
 function verificarParou(){
@@ -218,14 +283,17 @@ function verificarParou(){
   }
 }
 function dadosLocal(){
-  if(!S.pos) return {};
+  if(!S.pos){ return S.buscouOficinas ? {posto_proximo:S.posto, oficinas:S.oficinas} : {}; }
   return {latitude:S.pos.lat, longitude:S.pos.lon, precisao_m:S.pos.acc, velocidade_kmh:Math.round(S.pos.vel||0), rumo_graus:S.rumo==null?'':Math.round(S.rumo),
-          em_movimento:S.movimento, endereco:S.endereco, posto_proximo:S.posto, oficinas:S.oficinas};
+          em_movimento:S.movimento, endereco:S.endereco, posto_proximo:S.posto, oficinas:S.oficinas, gps_ts:S.pos.ts};
 }
 
+// posição para buscar oficinas e posto: GPS do celular; sem ele, a do rastreador do caminhão (vinda do servidor)
+function posBusca(){ if(S.pos) return S.pos; var r=S.rast; return (r && r.lat!=='' && r.lat!=null) ? {lat:+r.lat, lon:+r.lon} : null; }
 // endereço (OpenStreetMap / Nominatim) e arredores (Overpass: oficinas e postos)
 function buscarEndereco(){
   if(!S.pos) return Promise.resolve();
+  S.endPos={lat:S.pos.lat, lon:S.pos.lon};
   return fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=pt-BR&lat='+S.pos.lat+'&lon='+S.pos.lon)
     .then(function(r){ return r.json(); }).then(function(j){
       var a=(j&&j.address)||{};
@@ -242,8 +310,8 @@ function overpass(q){
 function mesclar(a, b){ var v={}, out=[]; (a||[]).concat(b||[]).forEach(function(o){ var k=String(o.nome||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'').slice(0,18); if(!k||v[k]) return; v[k]=1; out.push(o); }); return out.slice(0,15); }
 function telefoneDe(t){ return t.phone||t['contact:phone']||t['contact:mobile']||t.mobile||t['contact:whatsapp']||''; }
 function buscarArredores(){
-  if(!S.pos) return Promise.resolve();
-  var la=S.pos.lat, lo=S.pos.lon;
+  var pb=posBusca(); if(!pb) return Promise.resolve();
+  var la=pb.lat, lo=pb.lon;
   var q='[out:json][timeout:25];('
     +'nwr(around:25000,'+la+','+lo+')["shop"~"car_repair|truck_repair|tyres"];'
     +'nwr(around:25000,'+la+','+lo+')["craft"="mechanic"];'
@@ -278,7 +346,7 @@ function buscarArredores(){
 // ── abrir o socorro ───────────────────────────────────────────────────
 function abrirNoServidor(){
   return api('sos_abrir', Object.assign({cavalo:S.cavalo, carretas:S.carretas, equipamento_afetado:S.afetado}, dadosLocal()))
-    .then(function(j){ if(j&&j.ok){ S.id=j.id; S.avisados=j.avisados||0; S.ia=!!j.ia; if(j.oficinas && j.oficinas.length) S.oficinas=mesclar(j.oficinas, S.oficinas); guardar(); return true; } S.erroAbrir=(j&&j.msg)||'Não consegui abrir o socorro.'; return false; })
+    .then(function(j){ if(j&&j.ok){ S.id=j.id; S.avisados=j.avisados||0; S.ia=!!j.ia; if(j.rastreador) S.rast=j.rastreador; if(j.oficinas && j.oficinas.length) S.oficinas=mesclar(j.oficinas, S.oficinas); S.encerrado=false; guardar(); acompanhar(); return true; } S.erroAbrir=(j&&j.msg)||'Não consegui abrir o socorro.'; return false; })
     .catch(function(){ S.erroAbrir='Sem internet no momento. Vou continuar tentando enviar.'; return false; });
 }
 function pedirSocorro(){
@@ -290,6 +358,8 @@ function pedirSocorro(){
   iniciarGPS().then(function(){
     return Promise.all([abrirNoServidor(), Promise.race([Promise.all([buscarEndereco(), buscarArredores()]), new Promise(function(r){ setTimeout(r,9000); })])]);
   }).then(function(){
+    if(!S.pos && !S.buscouOficinas && posBusca()) return Promise.race([buscarArredores(), new Promise(function(r){ setTimeout(r,7000); })]);
+  }).then(function(){
     if(S.id) enviar(dadosLocal());
     conversar();
   });
@@ -298,6 +368,7 @@ function pedirSocorro(){
 // ── conversa ──────────────────────────────────────────────────────────
 var PERG = [
   {id:'o_que_aconteceu', texto:function(){ return 'Me responda: o que está acontecendo?'; }},
+  {id:'local_informado', texto:function(){ return 'Em que local você está agora? Me diga a cidade, a rodovia e, se souber, o quilômetro ou um ponto de referência.'; }},
   {id:'parou_ou_andando', texto:function(){
     var t='O caminhão parou em rodovia ou continua andando? Na sua avaliação, tem condições de ir até o próximo posto sem causar prejuízo ao equipamento e sem pôr em risco a sua segurança?';
     if(S.posto) t+=' O posto mais próximo'+(S.posto.na_direcao?' na direção em que você está indo':'')+' é '+S.posto.nome+', a '+km(S.posto.dist_km)+' quilômetros em linha reta.';
@@ -351,7 +422,7 @@ function talvezExtra(){
   });
 }
 function encerrarConversa(){
-  var fim='Fica a seu critério fazer a ligação para os responsáveis da TWM, mas eu já os notifiquei e já passei todas as informações que solicitei a você. Neste momento eles já estão cuidando do socorro.';
+  var fim='Bom, agora só aguarde novas instruções do responsável, ele entrará em contato com você o mais breve possível.';
   if(!S.id) fim='Ainda não consegui enviar o socorro por falta de sinal. Vou continuar tentando sozinho, mas ligue para os responsáveis da TWM.';
   atual=null; S.etapa='fim'; dizer(fim);
   enviar(Object.assign({finalizar:true}, dadosLocal()));
@@ -368,6 +439,7 @@ function telLink(t){ return 'tel:'+String(t).replace(/[^\d+]/g,''); }
 function blocoArredores(){
   var h='';
   if(S.pos) h+='<div class="info">📍 <b>'+esc(S.endereco||'Local recebido do GPS')+'</b><br><span class="mu">'+S.pos.lat.toFixed(6)+', '+S.pos.lon.toFixed(6)+' · '+(S.movimento?'em deslocamento ('+Math.round(S.pos.vel||0)+' km/h)':'parado')+'</span></div>';
+  else if(S.rast && S.rast.lat!=='' && S.rast.lat!=null) h+='<div class="info">📡 <b>'+esc(S.rast.endereco||'Posição do rastreador')+'</b><br><span class="mu">pelo rastreador do caminhão'+(S.rast.placa?' ('+esc(S.rast.placa)+')':'')+' · sem GPS do celular no momento</span></div>';
   else h+='<p>Sem GPS no momento. Se puder, ative a localização do telefone.</p>';
   if(S.posto) h+='<div class="info" style="margin-top:8px">⛽ Posto mais próximo'+(S.posto.na_direcao?' na sua direção':'')+': <b>'+esc(S.posto.nome)+'</b> · '+km(S.posto.dist_km)+' km <a href="'+mapsPonto(S.posto.lat,S.posto.lon)+'" target="_blank" rel="noopener">ver</a></div>';
   return h;
@@ -394,7 +466,7 @@ function desenharResposta(){
 }
 function repetir(){ if(atual&&atual.texto){ pararOuvir(); falar(atual.texto).then(function(){ comecarOuvir(); }); } }
 function alternarMudo(){ mudo=!mudo; if(mudo){ try{ if(VOZ) VOZ.cancel(); if(TTSN) TTSN.stop(); }catch(e){} } desenhar(); }
-function novoSocorro(){ esquecer(); location.reload(); }
+function novoSocorro(){ esquecer(); location.reload(); }   // o socorro continua aberto para a equipe; ao voltar, a localização segue sendo enviada
 
 function desenhar(){
   var app=$('app'), h='', guardado=$('resp')?$('resp').value:null;
@@ -413,6 +485,9 @@ function desenhar(){
   } else {
     h+=S.id ? '<div class="aviso ok">✅ Socorro <b>'+esc(S.id)+'</b> enviado'+(S.avisados?' · '+S.avisados+' responsáve'+(S.avisados>1?'is avisados':'l avisado'):'')+'.</div>'
             : '<div class="aviso er">⚠ '+esc(S.erroAbrir||'Ainda não consegui enviar.')+' Continue respondendo; eu envio quando o sinal voltar.</div>';
+    if(S.encerrado) h+='<div class="aviso ok">✅ O responsável <b>encerrou este socorro</b>. Sua localização não está mais sendo enviada.</div>';
+    else if(S.id && (S.gpsAviso || S.gpsNegado)) h+='<div class="aviso er"><b>⚠ '+(S.gpsNegado?'A localização do app está bloqueada.':'O GPS do celular está desligado ou sem sinal.')+'</b><br>Ligue a localização para a TWM acompanhar onde você está'+(S.rast&&S.rast.lat?' (por enquanto, usando o rastreador do caminhão)':'')+'.<div class="acoes" style="margin-top:8px"><button class="btn verm" onclick="abrirConfigGps()">📍 Ligar a localização</button></div></div>';
+    else if(S.id && acomp.ligado) h+='<div class="aviso ok" style="font-size:12.5px">📍 Enviando sua localização para a TWM a cada 1 minuto enquanto o socorro estiver aberto'+(acomp.bg?'':' (deixe esta tela aberta)')+'.</div>';
     h+='<div style="text-align:right;margin:-4px 0 8px"><a href="#" class="mu" onclick="alternarMudo();return false">'+(mudo?'🔈 Ligar a voz':'🔇 Silenciar a voz')+'</a></div>';
     h+=desenharConversa();
     h+='<div class="box"><h3>📍 Onde você está</h3>'+blocoArredores()+'</div>';
@@ -433,11 +508,12 @@ function sugerirCarretas(){
 function retomar(){
   var p=S.pendente; if(!p) return;
   S.id=p.id; S.cavalo=p.cavalo||''; S.carretas=p.carretas||''; S.afetado=p.equipamento_afetado||'';
-  ['o_que_aconteceu','parou_ou_andando','avaliacao_visual'].forEach(function(k){ if(p[k]) S.respostas[k]=p[k]; });
+  ['o_que_aconteceu','local_informado','parou_ou_andando','avaliacao_visual'].forEach(function(k){ if(p[k]) S.respostas[k]=p[k]; });
+  if(p.rastreador) S.rast=p.rastreador;
   try{ var g=JSON.parse(localStorage.getItem(LS_KEY)||'{}'); if(g.id===p.id && g.historico) S.historico=g.historico; }catch(e){}
   S.pendente=null;
   iniciarGPS().then(function(){ return Promise.race([Promise.all([buscarEndereco(),buscarArredores()]), new Promise(function(r){ setTimeout(r,9000); })]); })
-    .then(function(){ enviar(dadosLocal()); if(proximaPergunta()<0){ S.etapa='fim'; carregarContatos(); desenhar(); } else { S.etapa='conversa'; desenhar(); perguntar(proximaPergunta()); } });
+    .then(function(){ enviar(dadosLocal()); acompanhar(); if(proximaPergunta()<0){ S.etapa='fim'; carregarContatos(); desenhar(); } else { S.etapa='conversa'; desenhar(); perguntar(proximaPergunta()); } });
 }
 
 (function iniciar(){
@@ -446,7 +522,13 @@ function retomar(){
   setTimeout(sugerirCarretas, 50);
   document.addEventListener('input', function(e){ if(e.target && e.target.id==='car') e.target.dataset.mexeu='1'; });
   try{ if(window.TWMFrota) TWMFrota.pronto(6000).then(function(){ sugerirCarretas(); }); }catch(e){}
-  if(URL_SOS && user().sessionToken) api('sos_meu',{}).then(function(j){ if(j&&j.ok&&j.socorro&&S.etapa==='inicio'){ S.pendente=j.socorro; desenhar(); } }).catch(function(){});
+  if(URL_SOS && user().sessionToken) api('sos_meu',{}).then(function(j){
+    if(j&&j.ok&&j.socorro&&S.etapa==='inicio'){
+      S.pendente=j.socorro; desenhar();
+      // socorro ainda aberto: volta a mandar a localização na hora
+      if(!S.id){ S.id=j.socorro.id; if(j.socorro.rastreador) S.rast=j.socorro.rastreador; acompanhar(); }
+    }
+  }).catch(function(){});
 })();
 </script>
 </body>
