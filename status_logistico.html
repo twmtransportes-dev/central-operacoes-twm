@@ -1458,7 +1458,18 @@ function renderDashboard() {
   document.getElementById('kpiViagem').textContent  = totais.viagem;
   document.getElementById('kpiDesc').textContent    = totais.desc;
   document.getElementById('kpiRetorno').textContent = totais.retorno;
-  document.getElementById('kpiGaragem').textContent = totais.garagem;
+  // Caminhões da TWM parados na garagem pelo rastreador (Sascar) que não estão na programação do dia
+  var garExtra = [];
+  try {
+    Object.keys(sasGarPorFrota).forEach(function(k) {
+      var g = sasGarPorFrota[k];
+      if (!g || g.na_garagem !== true || programados[k]) return;
+      var ms = sasMs(g.posicao_em); if (!ms || Date.now() - ms > 12 * 3600000) return;   // posição velha demais: não conta
+      garExtra.push(g);
+    });
+    garExtra.sort(function(a, b) { var na = +(String(a.frota).match(/\d+/) || [0])[0], nb = +(String(b.frota).match(/\d+/) || [0])[0]; return na - nb; });
+  } catch (e) { garExtra = []; }
+  document.getElementById('kpiGaragem').textContent = totais.garagem + garExtra.length;
 
   // Destaque do KPI usado como filtro
   document.querySelectorAll('.kpi-card').forEach(function(el) {
@@ -1517,10 +1528,16 @@ function renderDashboard() {
   if (filtroStatus) desc.push(STATUS_META[filtroStatus].label);
   if (filtroManut)  desc.push('com manutenção');
   if (busca)        desc.push('"' + busca + '"');
+  var garVis = garExtra.filter(function(g) {
+    if (filtroManut) return false;
+    if (filtroStatus && filtroStatus !== 'garagem') return false;
+    if (busca) { var a3 = (g.frota + ' ' + (g.placa || '')).toLowerCase(); return a3.indexOf(busca) >= 0 || (window.TWMCod && TWMCod.casa(a3, busca)); }
+    return filtroStatus === 'garagem';   // sem filtro: não enche a tela inicial com os parados
+  });
   if (desc.length) {
     fa.style.display = 'flex';
     document.getElementById('filtroAtivoTxt').textContent =
-      'Filtrando: ' + desc.join(' · ') + ' — ' + vis.length + ' de ' + itens.length;
+      'Filtrando: ' + desc.join(' · ') + ' — ' + (vis.length + garVis.length) + ' de ' + (itens.length + garExtra.length);
   } else {
     fa.style.display = 'none';
   }
@@ -1533,6 +1550,22 @@ function renderDashboard() {
   sections.innerHTML = '';
 
   visSV.sort(function(a, b) { return b.nAlertas - a.nAlertas; });
+  if (garVis.length) {
+    var secG = document.createElement('div');
+    secG.className = 'section';
+    secG.innerHTML = '<div class="section-header"><div class="section-label"><span class="section-dot dot-garagem"></span>NA GARAGEM — RASTREADOR</div><span class="section-count">' + garVis.length + '</span></div>'
+      + '<div class="section-nota">Caminhões da TWM dentro da garagem (cerca da Sascar) que não estão na programação de hoje.</div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px">' + garVis.map(function(g) {
+          return '<div style="background:var(--card,#fff);border:1px solid rgba(127,127,127,.25);border-radius:12px;padding:8px 11px;min-width:96px">'
+            + '<div style="font-weight:800;font-size:15px">🏠 ' + esc(g.frota) + '</div>'
+            + '<div style="font-size:11px;opacity:.7">' + esc(g.placa || '') + (g.desde ? ' · desde ' + esc(sasHora(g.desde)) : '') + '</div></div>';
+        }).join('') + '</div>';
+    sections.appendChild(secG);
+  }
+  if (!vis.length && !visSV.length && garVis.length) {
+    document.getElementById('timestamp').textContent = 'Última atualização: ' + new Date().toLocaleString('pt-BR');
+    return;
+  }
   if (!vis.length && !visSV.length) {
     sections.innerHTML = '<div class="empty-state"><div class="big-icon">🔍</div>'
       + '<h3>Nenhum caminhão encontrado</h3><p>Ajuste os filtros para ver mais resultados.</p></div>';
