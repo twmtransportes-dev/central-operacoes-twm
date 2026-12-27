@@ -96,7 +96,7 @@ function api(acao, dados){
 // atualizações vão para uma fila: se a internet falhar, tenta de novo a cada 15 s
 function enviar(dados){
   if(!S.id){ S.fila.push(dados); return; }
-  api('sos_atualizar', Object.assign({id:S.id}, dados)).then(function(j){ if(!j||!j.ok) throw 0; }).catch(function(){ S.fila.push(dados); });
+  api('sos_atualizar', Object.assign({id:S.id}, dados)).then(function(j){ if(!j||!j.ok) throw 0; if(j.oficinas && j.oficinas.length){ S.oficinas=j.oficinas; if(S.etapa==='fim') desenhar(); } }).catch(function(){ S.fila.push(dados); });
 }
 setInterval(function(){
   if(!S.fila.length || !navigator.onLine) return;
@@ -214,6 +214,8 @@ function overpass(q){
   var tenta=function(url){ return fetch(url,{method:'POST', body:corpo, headers:{'Content-Type':'application/x-www-form-urlencoded'}}).then(function(r){ if(!r.ok) throw 0; return r.json(); }); };
   return tenta('https://overpass-api.de/api/interpreter').catch(function(){ return tenta('https://overpass.kumi.systems/api/interpreter'); });
 }
+// junta as oficinas do Google (vindas do servidor) com as do mapa aberto, sem repetir nome
+function mesclar(a, b){ var v={}, out=[]; (a||[]).concat(b||[]).forEach(function(o){ var k=String(o.nome||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'').slice(0,18); if(!k||v[k]) return; v[k]=1; out.push(o); }); return out.slice(0,15); }
 function telefoneDe(t){ return t.phone||t['contact:phone']||t['contact:mobile']||t.mobile||t['contact:whatsapp']||''; }
 function buscarArredores(){
   if(!S.pos) return Promise.resolve();
@@ -237,7 +239,8 @@ function buscarArredores(){
       ofs.push({nome:nome, telefone:telefoneDe(t), lat:lat, lon:lon, dist_km:Math.round(d*10)/10, endereco:end, tipo:pesado?'diesel / pesados':(t.shop==='tyres'?'borracharia':'mecânica'), _p:(pesado?0:1)*100+(telefoneDe(t)?0:20)+d});
     });
     ofs.sort(function(a,b){ return a._p-b._p; });
-    S.oficinas=ofs.slice(0,12).map(function(o){ delete o._p; return o; });
+    var doMapa=ofs.slice(0,12).map(function(o){ delete o._p; return o; });
+    S.oficinas=mesclar(S.oficinas.filter(function(o){ return o.tipo==='Google'; }), doMapa);
     // próximo posto na direção em que o caminhão vai (±50°); parado ou sem rumo: o mais perto
     postos.sort(function(a,b){ return a.dist_km-b.dist_km; });
     var p=null;
@@ -251,7 +254,7 @@ function buscarArredores(){
 // ── abrir o socorro ───────────────────────────────────────────────────
 function abrirNoServidor(){
   return api('sos_abrir', Object.assign({cavalo:S.cavalo, carretas:S.carretas, equipamento_afetado:S.afetado}, dadosLocal()))
-    .then(function(j){ if(j&&j.ok){ S.id=j.id; S.avisados=j.avisados||0; S.ia=!!j.ia; guardar(); return true; } S.erroAbrir=(j&&j.msg)||'Não consegui abrir o socorro.'; return false; })
+    .then(function(j){ if(j&&j.ok){ S.id=j.id; S.avisados=j.avisados||0; S.ia=!!j.ia; if(j.oficinas && j.oficinas.length) S.oficinas=mesclar(j.oficinas, S.oficinas); guardar(); return true; } S.erroAbrir=(j&&j.msg)||'Não consegui abrir o socorro.'; return false; })
     .catch(function(){ S.erroAbrir='Sem internet no momento. Vou continuar tentando enviar.'; return false; });
 }
 function pedirSocorro(){

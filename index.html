@@ -1559,12 +1559,55 @@ function _processarFrota(dados){
     var st=normStatus(_frotaVmap[cav][COL.STATUS]);
     if(counts[st]!==undefined) counts[st]++;
   });
-  document.getElementById('s1').textContent=counts['EM VIAGEM']||0;
-  document.getElementById('s2').textContent=counts['DESCARREGANDO']||0;
-  document.getElementById('s3').textContent=counts['RETORNO GARAGEM']||0;
-  document.getElementById('s4').textContent=counts['NA GARAGEM']||0;
+  _frotaCounts=counts;
+  _pintarContadores();
   _frotaData={list:_frotaVlist,map:_frotaVmap};
+  _garagemSascar();
   renderSidebar();
+}
+
+// ── Garagem pela Sascar: soma no contador os caminhões da TWM dentro da cerca da garagem ──
+// (mesma regra do Status Logístico). Sem o script ou sem internet, fica só a conta da planilha.
+var _frotaCounts=null, _sasGar=null, _sasGarTs=0;
+function _chaveVeic(v){ return String(v||'').toUpperCase().replace(/-\d{1,2}$/,'').replace(/[^A-Z0-9]/g,'').replace(/^VPL/,'VP').replace(/^RBL/,'RB'); }
+function _msBr(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/); return m? new Date(m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':00-03:00').getTime() : 0; }
+function _pintarContadores(){
+  if(!_frotaCounts) return;
+  var c={}; Object.keys(_frotaCounts).forEach(function(k){ c[k]=_frotaCounts[k]; });
+  if(_sasGar && _frotaVlist){
+    var dentro={}, todos={};
+    _sasGar.forEach(function(g){
+      var ks=[_chaveVeic(g.frota), _chaveVeic(g.placa)].filter(Boolean), ms=_msBr(g.posicao_em);
+      ks.forEach(function(k){ todos[k]=g; });
+      if(g.na_garagem===true && ms && Date.now()-ms<30*60000) ks.forEach(function(k){ dentro[k]=g; });
+    });
+    var naPlanilha={};
+    _frotaVlist.forEach(function(cav){
+      var k=_chaveVeic(cav), st=normStatus(_frotaVmap[cav][COL.STATUS]);
+      var g=todos[k]; if(g){ naPlanilha[_chaveVeic(g.frota)]=1; naPlanilha[_chaveVeic(g.placa)]=1; } naPlanilha[k]=1;
+      if(dentro[k] && st!=='NA GARAGEM' && c[st]!==undefined){ c[st]--; c['NA GARAGEM']++; }   // rastreador diz que está na garagem
+    });
+    _sasGar.forEach(function(g){
+      var ms=_msBr(g.posicao_em);
+      if(g.na_garagem!==true || !ms || Date.now()-ms>12*3600000) return;
+      if(naPlanilha[_chaveVeic(g.frota)] || naPlanilha[_chaveVeic(g.placa)]) return;
+      c['NA GARAGEM']++;                                                                          // na garagem, fora da programação
+    });
+  }
+  document.getElementById('s1').textContent=c['EM VIAGEM']||0;
+  document.getElementById('s2').textContent=c['DESCARREGANDO']||0;
+  document.getElementById('s3').textContent=c['RETORNO GARAGEM']||0;
+  document.getElementById('s4').textContent=c['NA GARAGEM']||0;
+}
+function _garagemSascar(){
+  if(typeof TWM_SASCAR_URL==='undefined' || !TWM_SASCAR_URL || Date.now()-_sasGarTs<60000) return;
+  var u={}; try{ u=JSON.parse(localStorage.getItem('twm_user_cache')||'{}')||{}; }catch(e){}
+  if(!u.email||!u.sessionToken) return;
+  _sasGarTs=Date.now();
+  fetch(TWM_SASCAR_URL+'?action=sas_garagem&email='+encodeURIComponent(u.email)+'&token='+encodeURIComponent(u.sessionToken)+'&_='+Date.now(),{cache:'no-store'})
+    .then(function(r){ return r.json(); })
+    .then(function(j){ if(j&&j.ok&&j.veiculos){ _sasGar=j.veiculos; _pintarContadores(); } })
+    .catch(function(){});
 }
 
 // ── SIDEBAR ───────────────────────────────────────────────────
