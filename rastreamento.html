@@ -166,6 +166,8 @@ async function carregarDados(atualizar){
 // A Sascar manda a placa com um final "-1"/"-2" (ex.: QUN8D89-2); tiro esse final.
 // Se o servidor (script antigo) não mandar a frota, procuro pela placa no cadastro do DataLink.
 function placaLimpa(pl){ return String(pl||'').trim().toUpperCase().replace(/-\d{1,2}$/,''); }
+// Rastreadores que não são caminhão (ficam na sede, uso local): não entram na contagem, no mapa nem nos alertas de KM.
+var EQUIP_SEDE = {'TWM0001':'Rastreador da sede (uso local)'};
 function prepararId(p){
   p.placa=placaLimpa(p.placa);
   if(!p.frota && p.placa){ try{ var it=window.TWMFrota && TWMFrota.itemPorPlaca(p.placa); if(it && it.frota) p.frota=String(it.frota); }catch(e){} }
@@ -222,7 +224,8 @@ function fusoDados(lista){
 function desenharFrota(){
   var d=S.dados, h='';
   if(!d){ return S.erro ? '<div class="box"><h3>⚠ Sem dados</h3><p>'+esc(S.erro)+'</p><p style="margin-top:10px"><button class="btn" onclick="carregarDados(true)">Tentar de novo</button></p></div>' : '<div class="vazio">Buscando posições…</div>'; }
-  var lista=(d.posicoes||[]).slice();
+  var lista=(d.posicoes||[]).filter(function(p){ return !EQUIP_SEDE[placaLimpa(p.placa)]; });
+  var equipSede=(d.posicoes||[]).filter(function(p){ return EQUIP_SEDE[placaLimpa(p.placa)]; });
   var agora=Date.now(), mov=0, lig=0, semSinal=0;
   var fz=fusoDados(lista);
   var naGar=0;
@@ -260,6 +263,8 @@ function desenharFrota(){
       +'<div class="vc-foot"><small>Posição '+esc(quando(p._ms))+(p.gps==='NAO'?' · GPS fraco':'')+'</small>'
       +(temGps?'<span><a class="mapa" href="#" onclick="focarNoMapa('+(+p.id)+');return false">📍 No mapa</a> &nbsp; <a class="mapa" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent((+p.lat)+','+(+p.lon))+'">Google Maps ›</a></span>':'')+'</div></div>';
   });
+  if(equipSede.length && !S.soGaragem) h+='<div style="margin:14px 2px 4px;font-size:12px;color:var(--mu)">Fora da contagem: '
+    +equipSede.map(function(p){ return '<b>'+esc(placaLimpa(p.placa))+'</b> — '+esc(EQUIP_SEDE[placaLimpa(p.placa)]); }).join(', ')+'.</div>';
   return h;
 }
 
