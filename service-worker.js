@@ -6,7 +6,7 @@
 // ══════════════════════════════════════════════════════════════════
 
 // ⚠️ IMPORTANTE: mude este número a cada deploy para forçar atualização
-const VERSION = 'v20261219-163';
+const VERSION = 'v20261219-164';
 const CACHE_HTML   = 'twm-html-'   + VERSION;
 const CACHE_ASSETS = 'twm-assets-' + VERSION;
 
@@ -120,5 +120,17 @@ self.addEventListener('notificationclick', function(event) {
       if ('focus' in c) { try { c.navigate(new URL(alvo, self.registration.scope).href); } catch (e) {} return c.focus(); }
     }
     if (self.clients.openWindow) return self.clients.openWindow(alvo);
+  }));
+});
+
+// ── WEB PUSH: aviso que chega com o DataLink fechado (ex.: socorro) ──
+self.addEventListener('push', function(event) {
+  var d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = {corpo: event.data ? event.data.text() : ''}; }
+  var titulo = d.titulo || 'TWM DataLink';
+  event.waitUntil(self.registration.showNotification(titulo, {
+    body: d.corpo || '', tag: d.tag || 'twm', renotify: true, requireInteraction: /SOCORRO/i.test(titulo),
+    icon: 'icone-192.png', badge: 'icone-192.png', vibrate: [400, 150, 400, 150, 800],
+    data: {url: d.url || 'index.html'}
   }));
 });

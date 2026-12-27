@@ -14,3 +14,7 @@ var TWM_SASCAR_URL = 'https://script.google.com/macros/s/AKfycbxDoXS4NmT-6iC3bUC
 /* URL da implantação do script "Socorro" (termina em /exec). Vazia = módulo Emergência e Socorro ainda não ligado
    (o motorista vê o aviso para ligar para a TWM; a Manutenção e a tela inicial não procuram socorros). */
 var TWM_SOCORRO_URL = '';
+
+/* Chave PÚBLICA do Web Push (aviso no celular com o app fechado). É pública por natureza;
+   a chave privada fica só nos Secrets da função twm-push no Supabase. */
+var TWM_PUSH_PUBLICA = 'BGuAQ9FjwTlgDPPYJcA9L2B3Mn6sco_Xgge2XrOkfjwzJaKcPLZTjOy319DjEINHKpZskWvjB2P_oz75Hk31R6k';

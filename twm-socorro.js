@@ -56,7 +56,49 @@
     } catch (e) {}
   }
   function pedirPermissao() {
-    try { if ('Notification' in global && Notification.permission === 'default') Notification.requestPermission().then(function () { desenhar(); }); } catch (e) {}
+    try {
+      if (!('Notification' in global)) return;
+      if (Notification.permission === 'granted') { inscreverPush(true); return; }
+      Notification.requestPermission().then(function (r) { if (r === 'granted') inscreverPush(true); desenhar(); pintarAtivar(); });
+    } catch (e) {}
+  }
+
+  // ── Web Push: o aparelho recebe o aviso mesmo com o DataLink fechado ──
+  var PUB = (typeof TWM_PUSH_PUBLICA !== 'undefined' && TWM_PUSH_PUBLICA) || '';
+  function b64(u) { var p = '='.repeat((4 - u.length % 4) % 4), s = atob((u + p).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function pushSuportado() { return !!(PUB && 'serviceWorker' in navigator && 'PushManager' in global && 'Notification' in global); }
+  function inscreverPush(forcar) {
+    if (!URL || !pushSuportado() || !podeVer() || Notification.permission !== 'granted') return Promise.resolve(false);
+    return navigator.serviceWorker.ready.then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (sub) {
+        return sub || reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64(PUB)});
+      });
+    }).then(function (sub) {
+      if (!sub) return false;
+      var js = sub.toJSON(), marca = 'twm_push_ok', ult = {};
+      try { ult = JSON.parse(localStorage.getItem(marca) || '{}'); } catch (e) {}
+      // reenvia a inscrição ao servidor 1x por dia (ou se mudou), para nunca ficar desatualizada
+      if (!forcar && ult.e === js.endpoint && ult.u === user().email && Date.now() - (ult.t || 0) < 86400000) return true;
+      return api('sos_push_inscrever', {inscricao: js, aparelho: navigator.userAgent.slice(0, 140)}).then(function (j) {
+        if (j && j.ok) { try { localStorage.setItem(marca, JSON.stringify({e: js.endpoint, u: user().email, t: Date.now()})); } catch (e) {} pintarAtivar(); return true; }
+        return false;
+      });
+    }).catch(function () { return false; });
+  }
+  // quadro "Avisos de socorro neste aparelho" (tela de notificações e Manutenção)
+  function pintarAtivar() {
+    var el = document.getElementById('push-ativar'); if (!el) return;
+    if (!URL || !podeVer()) { el.innerHTML = ''; return; }
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent), instalado = (global.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+    var h = '<div style="border:1.5px solid #DC2626;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.4"><b>🆘 Avisos de socorro neste aparelho</b><br>';
+    if (!pushSuportado()) h += ios && !instalado ? 'No iPhone, primeiro adicione o DataLink à <b>Tela de Início</b> (Compartilhar → Adicionar à Tela de Início) e abra por lá.' : 'Este navegador não recebe aviso com o app fechado. Use o Chrome (Android) ou o DataLink instalado.';
+    else if (Notification.permission === 'denied') h += 'As notificações estão <b>bloqueadas</b> para o DataLink. Libere em Configurações do telefone → Apps → Chrome (ou DataLink) → Notificações, e volte aqui.';
+    else if (Notification.permission === 'granted') {
+      var ok = false; try { ok = JSON.parse(localStorage.getItem('twm_push_ok') || '{}').u === user().email; } catch (e) {}
+      h += ok ? '✅ Ativado: você recebe o socorro mesmo com o app fechado. <a href="#" onclick="TWMSocorro.testarPush();return false">Mandar teste</a>' : '<span style="opacity:.7">Ativando…</span>';
+      if (!ok) inscreverPush(true);
+    } else h += 'Receba o socorro mesmo com o app fechado e a tela bloqueada.<br><button onclick="TWMSocorro.permitir()" style="margin-top:6px;border:none;border-radius:9px;background:#DC2626;color:#fff;font-weight:800;padding:8px 12px;font-family:inherit;cursor:pointer">🔔 Ativar avisos de socorro</button>';
+    el.innerHTML = h + '</div>';
   }
 
   // ── consulta ──
@@ -141,11 +183,11 @@
       var enc = lista.filter(function (s) { return s.status === 'ENCERRADO'; });
       var h = '';
       if (abertos.length || enc.length) {
-        if ('Notification' in global && Notification.permission === 'default') h += '<div style="margin:8px 0;font-size:13px"><button class="sos-bt" onclick="TWMSocorro.permitir()">🔔 Ativar notificação de socorro neste aparelho</button></div>';
         h += abertos.map(card).join('');
         if (enc.length) h += '<details style="margin:6px 0 10px"><summary style="cursor:pointer;font-size:13px;opacity:.8">Socorros encerrados nas últimas 24 h (' + enc.length + ')</summary>' + enc.map(card).join('') + '</details>';
       }
-      box.innerHTML = h;
+      box.innerHTML = '<div id="push-ativar"></div>' + h;
+      pintarAtivar();
       if (location.hash === '#socorro' && abertos.length && !desenhar._rolou) { desenhar._rolou = true; box.scrollIntoView({behavior: 'smooth'}); }
       return;
     }
@@ -163,6 +205,7 @@
     iniciar: function (intervaloMs) {
       if (!URL || !podeVer()) return;
       consultar();
+      setTimeout(function () { inscreverPush(false); pintarAtivar(); }, 1500);
       clearInterval(timer); timer = setInterval(consultar, intervaloMs || 30000);
       document.addEventListener('visibilitychange', function () { if (!document.hidden) consultar(); });
     },
@@ -172,6 +215,8 @@
     },
     encerrar: function (id) { var o = prompt('Encerrar o socorro. Como foi resolvido? (opcional)', ''); if (o === null) return; this.status(id, 'ENCERRADO', o); },
     permitir: pedirPermissao,
+    pintarAtivar: pintarAtivar,
+    testarPush: function () { api('sos_push_testar', {}).then(function (j) { alert(j && j.ok ? (j.enviados ? 'Teste enviado para ' + j.enviados + ' aparelho(s). Pode fechar o app e esperar.' : 'Nenhum aparelho inscrito ainda.') : 'Não consegui mandar o teste: ' + ((j && j.msg) || 'erro')); }).catch(function () { alert('Sem conexão.'); }); },
     fecharFaixa: function () { lista.forEach(function (s) { if (s.status !== 'ENCERRADO') fechouFaixa[s.id + s.status] = 1; }); desenhar(); },
     lista: function () { return lista; }
   };
