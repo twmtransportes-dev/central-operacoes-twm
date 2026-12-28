@@ -843,6 +843,15 @@ function lerCache(){
    dirigiu, ponderada pela distância — assim quem roda um 6x4
    pesado não compete em desvantagem contra um 6x2 leve.
    ============================================================ */
+/* Mínimo de km: no mês da Sascar vale proporcional aos dias que já têm dados
+   (ex.: 2.000 km no mês, com 2 de 31 dias lidos = 129 km). Mês fechado ou telemetria: o valor cheio. */
+function kmMinEfetivo(cfg){
+  const cheio = +cfg.kmMin || 0;
+  if(!ehSas(PERIODO) || !SAS.dados) return cheio;
+  const ym = PERIODO.slice(4), [a,m] = ym.split('-').map(Number), diasMes = new Date(a, m, 0).getDate();
+  const dias = Math.max(1, +SAS.dados.dias || 0);
+  return Math.round(cheio * Math.min(1, dias / diasMes));
+}
 function calcularRanking(linhas, cfg){
   const desc = {zeradas:0, curtas:0, absurdas:0, kmDescartado:0};
   const porMotorista = {};
@@ -881,7 +890,7 @@ function calcularRanking(linhas, cfg){
       faixaVerde: m.fvSoma/m.km,
       modelo: modeloTop ? modeloTop[0] : '',
       qtdModelos: Object.keys(m.modelos).length,
-      elegivel: m.km >= (+cfg.kmMin||0),
+      elegivel: m.km >= kmMinEfetivo(cfg),
       premio: 0
     };
   });
@@ -966,6 +975,7 @@ function desenhar(){
        A economia compara o consumo de cada um com a meta do caminhão que ele dirigiu.`
        + (ehSas(PERIODO) && SAS.dados ? ` KM e litros lidos automaticamente da Sascar${SAS.dados.atualizado_em?' (última leitura '+esc(quandoSas(SAS.dados.atualizado_em))+')':''}; `
           + (SAS.dados.dias_com_jornada ? `o motorista vem da jornada marcada no tablet da Sascar e, nos dias sem jornada, da planilha de equipamentos.` : `o motorista de cada caminhão vem da planilha de equipamentos.`) : '')
+       + (ehSas(PERIODO) && kmMinEfetivo(CFG) < (+CFG.kmMin||0) ? ` Mínimo para entrar: ${nf(kmMinEfetivo(CFG),0)} km (proporcional aos ${SAS.dados.dias} dias já lidos; no mês fechado volta a ${nf(CFG.kmMin,0)} km).` : '')
        + `</p>`;
 
   if(USUARIO.admin) h += blocoAdmin(r);
@@ -998,7 +1008,7 @@ function cardMotorista(x, r){
   const linhaEstado = x.pos
     ? (bateu ? `Você está economizando ${nf(Math.abs(x.ecoPct),1)}% acima da meta`
              : `Faltam ${nf(exigido - x.ecoPct,1)} pontos para alcançar a meta`)
-    : `Você rodou ${nf(x.km,0)} km — o mínimo é ${nf(CFG.kmMin,0)} km`;
+    : `Você rodou ${nf(x.km,0)} km — o mínimo é ${nf(kmMinEfetivo(CFG),0)} km`;
 
   return `
   <section class="meu">
@@ -1095,7 +1105,7 @@ function blocoAdmin(r){
   <div class="lista">
     <div class="item"><div class="cen"><b>Prêmios a pagar</b><span>${pagantes.length} motoristas premiados</span></div><div class="dir"><b>${brl(custo)}</b></div></div>
     <div class="item"><div class="cen"><b>Diesel economizado</b><span>soma de quem ficou abaixo da meta</span></div><div class="dir"><b>${nf(litros,0)} L</b></div></div>
-    <div class="item"><div class="cen"><b>Fora da apuração</b><span>abaixo de ${nf(CFG.kmMin,0)} km no período</span></div><div class="dir"><b>${r.fora.length}</b></div></div>
+    <div class="item"><div class="cen"><b>Fora da apuração</b><span>abaixo de ${nf(kmMinEfetivo(CFG),0)} km no período${kmMinEfetivo(CFG)<(+CFG.kmMin||0)?' (mínimo proporcional aos '+(SAS.dados&&SAS.dados.dias||0)+' dias já lidos da Sascar)':''}</span></div><div class="dir"><b>${r.fora.length}</b></div></div>
     <div class="item"><div class="cen"><b>Linhas descartadas</b><span>${d.zeradas||0} sem dado · ${d.curtas||0} curtas · ${d.absurdas||0} inconsistentes</span></div><div class="dir"><b>${(d.zeradas||0)+(d.curtas||0)+(d.absurdas||0)}</b></div></div>
   </div>
   <div style="margin-top:12px"><button class="btn sec" onclick="exportarCsv()">Exportar ranking completo</button></div>`
