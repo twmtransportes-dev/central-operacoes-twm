@@ -1036,7 +1036,7 @@
         tx += piores.length ? ' Quem mais passou da meta: ' + listaTxt(piores.slice(0, 5).map(function (x) { return x.nome + ' (' + fmt(-x.n) + ' L)'; }), 5) + '.' : ' Ninguém passou da meta.';
         html += barras('Litros em relação à meta (+ economizou, − gastou a mais)', gs.sort(function (a, b) { return a.n - b.n; }).slice(0, 15).map(function (x) { return {nome: x.nome, n: Math.abs(x.n), v: x.v, cor: x.n >= 0 ? CORES.vd : CORES.vm}; }));
       }
-      return {texto: tx, fala: tx, html: html, abrir: {href: 'ranking_combustivel.html', nome: 'Ranking de combustível'}};
+      return {texto: tx, fala: tx, html: html, abrir: {href: 'ranking_combustivel.html', nome: 'Eficiência Diesel'}};
     }).catch(function () { return semDados('de consumo de diesel'); });
   }
 
