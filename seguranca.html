@@ -184,8 +184,8 @@ async function carregarAba(){
   var c=$('corpo'); if(c && !((S.aba==='painel'&&S.painel)||((S.aba==='usuarios'||S.aba==='permissoes')&&S.usuarios.length)||(S.aba==='online'&&S.usuarios.length&&(S.online||S.onlineSem))||(S.aba==='regras'&&S.cfg))) c.innerHTML='<div class="vazio">Carregando…</div>';
   var r;
   if(S.aba==='painel'){ r=await api('seg_painel'); if(r.ok){ S.painel=r; S.cfg=r.cfg?{cfg:r.cfg}:S.cfg; } try{ await carregarOnline(); }catch(e){} }
-  else if(S.aba==='usuarios'||S.aba==='permissoes'){ r=await api('seg_usuarios'); if(r.ok){ S.usuarios=r.usuarios; S.permissoes=r.permissoes; } }
-  else if(S.aba==='online'){ r=await api('seg_usuarios'); if(r.ok){ S.usuarios=r.usuarios; S.permissoes=r.permissoes; } try{ await carregarOnline(); }catch(e){} }
+  else if(S.aba==='usuarios'||S.aba==='permissoes'){ r=await api('seg_usuarios'); if(r.ok){ S.usuarios=r.usuarios; S.permissoes=r.permissoes; S.verSenha=!!r.ver_senha; S.v11=(r.ver_senha!==undefined); } }
+  else if(S.aba==='online'){ r=await api('seg_usuarios'); if(r.ok){ S.usuarios=r.usuarios; S.permissoes=r.permissoes; S.verSenha=!!r.ver_senha; S.v11=(r.ver_senha!==undefined); } try{ await carregarOnline(); }catch(e){} }
   else if(S.aba==='regras'){ r=await api('seg_config_ver'); if(r.ok) S.cfg=r; }
   else { r=await api('seg_log',{q:S.busca,limite:80}); if(r.ok) S.log=r.itens; }
   if(r && !r.ok){ if(r.codigo) return; var cc=$('corpo'); if(cc) cc.innerHTML='<div class="msg err">'+esc(r.msg||'Erro')+'</div><button class="btn" onclick="carregarAba()">Tentar de novo</button>'; return; }
@@ -274,26 +274,50 @@ function abrirUsuario(i){
    +'<label class="lbl">Permissões</label>'+checkPerms(u.perms)
    +'<div id="m-msg"></div><div style="margin-top:14px"><button class="btn green" id="u-salvar">Salvar</button></div>'
    +'<label class="lbl">Credenciais</label>'
+   +((S.verSenha && u.senha==='TEXTO')?'<button class="btn gray" id="u-ver">👁 Ver senha</button>':'')
    +'<button class="btn gray" id="u-senha">🔑 Redefinir senha</button>'
    +'<button class="btn gray" id="u-troca">Exigir troca</button>'
    +(u.bloqueio?'<button class="btn gray" id="u-liberar">Liberar acesso</button>':'')
    +(eu?'':'<button class="btn gray" id="u-derrubar">Encerrar sessões</button>')
-   +'<button class="btn gray" id="u-aps">📱 Aparelhos</button>');
+   +'<button class="btn gray" id="u-aps">📱 Aparelhos</button>'
+   +((S.v11 && !eu)?'<button class="btn red" id="u-excluir" style="margin-top:14px">🗑 Excluir usuário</button>':''));
   var seg=function(id,fn){ var e=$(id); if(e) e.onclick=fn; };
   seg('u-salvar',function(){ salvarUsuario(u); });
   seg('u-senha',function(){ redefinirSenha(u); });
+  seg('u-ver',function(){ verSenha(u); });
   seg('u-troca',async function(){ var r=await api('seg_exigir_troca',{alvo:u.email}); toast(r.msg||'Erro',r.ok?'ok':'err'); if(r.ok){ await recarregarUsuarios(); } });
   seg('u-liberar',async function(){ var r=await api('seg_desbloquear',{alvo:u.email}); toast(r.msg||'Erro',r.ok?'ok':'err'); if(r.ok){ fechar(); await recarregarUsuarios(); } });
   seg('u-derrubar',async function(){ if(!await confirmar('Encerrar sessões','A pessoa será desconectada de todos os aparelhos e precisará entrar de novo.','','Encerrar','red')) return; var r=await api('seg_derrubar',{alvo:u.email}); toast(r.msg||'Erro',r.ok?'ok':'err'); await recarregarUsuarios(); });
   seg('u-aps',function(){ abrirAparelhos(u); });
+  seg('u-excluir',async function(){
+    if(!await confirmar('Excluir '+u.nome,'A pessoa sai da lista de usuários e não consegue mais entrar no app. Uma cópia dos dados (sem a senha) fica guardada na aba USUARIOS_EXCLUIDOS da planilha. Se for só por um tempo, prefira desmarcar "Acesso ativo".','EXCLUIR','Excluir','red')) return;
+    var r=await api('seg_usuario_excluir',{alvo:u.email});
+    toast(r.msg||'Erro',r.ok?'ok':'err'); if(r.ok){ fechar(); await recarregarUsuarios(); }
+  });
 }
-async function recarregarUsuarios(){ var r=await api('seg_usuarios'); if(r.ok){ S.usuarios=r.usuarios; S.permissoes=r.permissoes; if(S.aba==='usuarios') desenhar(); } }
+async function recarregarUsuarios(){ var r=await api('seg_usuarios'); if(r.ok){ S.usuarios=r.usuarios; S.permissoes=r.permissoes; S.verSenha=!!r.ver_senha; S.v11=(r.ver_senha!==undefined); if(S.aba==='usuarios') desenhar(); } }
 async function salvarUsuario(u){
   var b=$('u-salvar'); b.disabled=true;
   var r=await api('seg_usuario_salvar',{alvo:u.email,nome:$('f-nome').value,novo_email:$('f-email').value,cargo:$('f-cargo').value,telefone:$('f-tel').value,veiculo:$('f-vei').value,
     aviso_email:$('f-aviso').value,ativo:$('f-ativo').checked?'SIM':'NAO',perms_def:'1',perms:lerPerms()});
   if(!r.ok){ b.disabled=false; $('m-msg').innerHTML='<div class="msg err">'+esc(r.msg||'Erro')+'</div>'; return; }
   toast(r.msg||'Salvo','ok'); fechar(); await recarregarUsuarios();
+}
+// "Ver senha": só para o login autorizado no servidor, só senha ainda em texto; o servidor registra cada vez que alguém vê
+async function verSenha(u){
+  var b=$('u-ver'); if(b) b.disabled=true;
+  var r=await api('seg_senha_ver',{alvo:u.email});
+  if(b) b.disabled=false;
+  if(!r.ok){ toast(/desconhecid|inesperad/i.test(r.msg||'')?'Atualize o arquivo Seguranca do Script login para ver senhas.':(r.msg||'Não foi possível ver a senha.'),'err'); return; }
+  abrir('<h2>Senha de '+esc(u.nome)+'<button onclick="fechar()">×</button></h2>'
+    +'<p style="font-size:13px;color:var(--mu);line-height:1.45">Só você vê esta tela, e fica anotado no Registro. Ela some sozinha em 30 segundos.</p>'
+    +'<div class="secret" id="sec">'+esc(r.senha)+'</div>'
+    +'<button class="btn green" id="cp">Copiar</button><button class="btn gray" onclick="abrirUsuario('+S.usuarios.indexOf(u)+')">Voltar</button>');
+  $('cp').onclick=function(){
+    try{ navigator.clipboard.writeText(r.senha).then(function(){ toast('Copiada','ok'); },function(){ toast('Toque e segure a senha para copiar','err'); }); }
+    catch(e){ toast('Toque e segure a senha para copiar','err'); }
+  };
+  var alvo=$('sec'); setTimeout(function(){ if(alvo && alvo===$('sec')) fechar(); }, 30000);
 }
 async function redefinirSenha(u){
   abrir('<h2>Redefinir senha<button onclick="fechar()">×</button></h2><p style="font-size:13px;color:var(--mu);line-height:1.45">Para <b>'+esc(u.nome)+'</b>. Deixe em branco para o sistema <b>gerar uma senha</b>, ou digite uma (mínimo 8, com letras e números). As sessões dela serão encerradas.</p>'
@@ -322,13 +346,18 @@ async function abrirAparelhos(u){
 }
 function novoUsuario(){
   abrir('<h2>Novo usuário<button onclick="fechar()">×</button></h2>'+campos({})
-   +'<label class="lbl">Senha (opcional — vazio = o sistema gera)</label><input class="inp" id="f-senha" autocomplete="off">'
+   +'<label class="lbl">Senha</label><div style="display:flex;gap:6px"><input class="inp" id="f-senha" type="password" autocomplete="new-password" placeholder="mínimo 8, com letras e números" style="flex:1">'
+   +'<button type="button" class="btn gray" id="f-olho" style="width:auto;margin:0;padding:0 14px">👁</button></div>'
+   +'<p style="font-size:11.5px;color:var(--mu);margin-top:4px">Deixe em branco para o sistema gerar uma senha.</p>'
+   +'<label class="perm" style="margin-top:8px"><input type="checkbox" id="f-trocar" checked> Pedir para a pessoa trocar a senha no primeiro acesso</label>'
    +'<label class="lbl">Permissões</label>'+checkPerms({})+'<div id="m-msg"></div>'
    +'<div style="margin-top:14px"><button class="btn gray" onclick="fechar()">Cancelar</button><button class="btn green" id="c-ok">Criar</button></div>');
+  $('f-olho').onclick=function(){ var i=$('f-senha'); i.type = i.type==='password' ? 'text' : 'password'; };
   $('c-ok').onclick=async function(){
     $('c-ok').disabled=true; var s=$('f-senha').value.trim();
     var p={nome:$('f-nome').value,novo_email:$('f-email').value,cargo:$('f-cargo').value,matricula:$('f-mat').value,telefone:$('f-tel').value,veiculo:$('f-vei').value,perms:lerPerms()};
     if(s) p.senha=s;
+    if(!$('f-trocar').checked) p.trocar='NAO';
     var r=await api('seg_usuario_criar',p);
     if(!r.ok){ $('c-ok').disabled=false; $('m-msg').innerHTML='<div class="msg err">'+esc(r.msg||'Erro')+'</div>'; return; }
     if(r.senha_provisoria) mostrarSenha('Senha de '+$('f-nome').value,r.senha_provisoria); else { toast(r.msg,'ok'); fechar(); }
@@ -481,7 +510,7 @@ async function salvarPermissoes(){
     if(r && r.ok){ ok++; delete S.pend[u.email]; } else erros.push((u.nome||u.email)+': '+((r&&r.msg)||'erro'));
   }
   S.salvando=false;
-  var r2=await api('seg_usuarios'); if(r2.ok){ S.usuarios=r2.usuarios; S.permissoes=r2.permissoes; }
+  var r2=await api('seg_usuarios'); if(r2.ok){ S.usuarios=r2.usuarios; S.permissoes=r2.permissoes; S.verSenha=!!r2.ver_senha; S.v11=(r2.ver_senha!==undefined); }
   desenhar();
   if(erros.length){ abrir('<h2>Algumas não salvaram<button onclick="fechar()">×</button></h2><div class="msg err">'+erros.map(esc).join('<br>')+'</div><p style="font-size:12px;color:var(--mu)">As outras ('+ok+') foram salvas. As que deram erro continuam marcadas em amarelo.</p>'); }
   else toast('✅ Permissões salvas ('+ok+' pessoa(s))','ok');
