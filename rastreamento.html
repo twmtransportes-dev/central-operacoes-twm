@@ -70,6 +70,21 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-he
 select{padding:9px;border-radius:10px;border:1px solid var(--brd2);background:var(--bg2);color:var(--tx);font-size:15px;font-family:inherit}
 @media(max-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .vc-gar{margin-top:6px;font-size:12.5px;font-weight:600;color:#4338CA}
+.pf{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pf label{font-size:11px;font-weight:800;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px}
+.pf>div{flex:1 1 150px;min-width:0}.pf select,.pf input[type=date]{width:100%}
+.pf input[type=date]{padding:8px;border-radius:10px;border:1px solid var(--brd2);background:var(--bg2);color:var(--tx);font-size:15px;font-family:inherit}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{padding:8px 11px;border-radius:20px;border:1px solid var(--brd2);background:var(--bg2);color:var(--tx);font:700 13px 'Barlow',sans-serif;cursor:pointer}
+.chips button.on{background:var(--azul);border-color:var(--azul);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;margin-top:10px;cursor:pointer}
+.chk input{width:18px;height:18px}
+.pdia{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--mu);margin:14px 2px 6px}
+.pi-dur{font-family:'Barlow Condensed',sans-serif;font-size:21px;font-weight:900;line-height:1;min-width:66px}
+.pi-dur small{display:block;font-family:'Barlow',sans-serif;font-size:10.5px;font-weight:700;color:var(--mu);margin-top:3px;text-transform:uppercase}
+.pi-txt{flex:1;min-width:0;font-size:13px;line-height:1.4}.pi-txt b{font-size:15px}
+.pi-txt .mu{color:var(--mu)}
+
 </style>
 <!-- Mapa: mesma biblioteca e fundo do módulo Mapa (Leaflet + CARTO, OpenStreetMap de reserva) -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -93,6 +108,17 @@ select{padding:9px;border-radius:10px;border:1px solid var(--brd2);background:va
 .pp-s{display:inline-block;font-size:10.5px;font-weight:800;color:#fff;border-radius:6px;padding:2px 6px;margin-left:4px;vertical-align:2px}
 .pp-l{color:#6B6880}.pp-a{display:inline-block;margin-top:6px;font-weight:700;color:#1D4ED8;text-decoration:none}
 </style>
+<!-- Paradas: as cores mostram o tempo parado (âmbar, laranja, vermelho) — ficam fora da troca de cores do visual -->
+<style data-twm-cor="manter">
+.pz{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 5px;border-radius:17px;color:#fff;font:800 11px/1 'Barlow',sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);border:2px solid #fff;transform:translate(-50%,-50%);position:absolute;left:0;top:0;cursor:pointer}
+.pz small{font-size:9px;font-weight:700;opacity:.9;margin-top:1px}
+.pz.p1{background:#F59E0B}.pz.p2{background:#EA580C}.pz.p3{background:#DC2626}.pz.pg{background:#4338CA}
+.pz.ag{animation:pzpulse 1.6s infinite}
+@keyframes pzpulse{0%{box-shadow:0 0 0 0 rgba(220,38,38,.55)}70%{box-shadow:0 0 0 12px rgba(220,38,38,0)}100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}}
+.pi{display:flex;gap:10px;align-items:flex-start;background:var(--bg2);border:1px solid var(--brd2);border-left:5px solid #F59E0B;border-radius:12px;padding:10px 11px;margin-bottom:7px}
+.pi.p2{border-left-color:#EA580C}.pi.p3{border-left-color:#DC2626}.pi.pg{border-left-color:#4338CA}
+.pi-ag{font-size:10.5px;font-weight:800;color:#fff;background:#DC2626;border-radius:6px;padding:2px 6px;margin-left:4px;vertical-align:1px}
+</style>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
 <script src="twm-config.js"></script>
@@ -100,9 +126,9 @@ select{padding:9px;border-radius:10px;border:1px solid var(--brd2);background:va
 </head>
 <body>
 <div class="hd"><a class="hd-back" href="index.html">‹ Início</a><div class="hd-title">🛰 Rastreamento</div><div style="width:50px"></div></div>
-<div class="tabs" id="tabs" style="display:none"><button id="t-frota" class="on">Frota</button><button id="t-cfg">⚙ Conexões</button></div>
+<div class="tabs" id="tabs" style="display:none"><button id="t-frota" class="on">Frota</button><button id="t-par">⏱ Paradas</button><button id="t-cfg">⚙ Conexões</button></div>
 <div id="mapa-box"><div id="mini-mapa"></div>
-  <div class="mapa-leg"><span><i style="background:#10B981"></i>Em movimento</span><span><i style="background:#F59E0B"></i>Parado · ligado</span><span><i style="background:#64748B"></i>Parado</span><span><i style="background:#9CA3AF"></i>Sem sinal +2 h</span><span style="margin-left:auto">Toque ou passe o mouse no caminhão</span></div></div>
+  <div class="mapa-leg" id="mapa-leg"><span><i style="background:#10B981"></i>Em movimento</span><span><i style="background:#F59E0B"></i>Parado · ligado</span><span><i style="background:#64748B"></i>Parado</span><span><i style="background:#9CA3AF"></i>Sem sinal +2 h</span><span style="margin-left:auto">Toque ou passe o mouse no caminhão</span></div></div>
 <div class="content" id="app"><div class="vazio">Carregando…</div></div>
 
 <script>
@@ -110,7 +136,7 @@ select{padding:9px;border-radius:10px;border:1px solid var(--brd2);background:va
 // O celular NUNCA fala com a Sascar: pede ao servidor, que consulta no máximo 1x por minuto
 // (não importa quantas pessoas abram) e guarda o resultado para todos.
 var CACHE_KEY = 'twm_sascar_cache';
-var S = {aba:'frota', dados:null, cfg:null, busca:'', atualizando:false, erro:'', bloqueado:false, salvando:false, testando:false, teste:null};
+var S = {par:{frota:'', periodo:'hoje', de:'', ate:'', min:15, garagem:false, dados:null, carregando:false, erro:'', chave:''}, aba:'frota', dados:null, cfg:null, busca:'', atualizando:false, erro:'', bloqueado:false, salvando:false, testando:false, teste:null};
 
 function URL_SAS(){ try { return String(window.TWM_SASCAR_URL || S.urlServidor || '').trim(); } catch(e){ return ''; } }
 // Se a configuração guardada (cache do app ou do GitHub) ainda não tem a URL, relê o twm-config.js
@@ -261,7 +287,7 @@ function desenharFrota(){
       +(garLinha(p)?'<div class="vc-gar">'+garLinha(p)+'</div>':'')
       +(end?'<div class="vc-end">📍 '+esc(end)+(p.ref?' — perto de '+esc(p.ref):'')+'</div>':'')
       +'<div class="vc-foot"><small>Posição '+esc(quando(p._ms))+(p.gps==='NAO'?' · GPS fraco':'')+'</small>'
-      +(temGps?'<span><a class="mapa" href="#" onclick="focarNoMapa('+(+p.id)+');return false">📍 No mapa</a> &nbsp; <a class="mapa" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent((+p.lat)+','+(+p.lon))+'">Google Maps ›</a></span>':'')+'</div></div>';
+      +(temGps?'<span><a class="mapa" href="#" onclick="abrirParadas(\''+esc(String(p.frota||p.placa)).replace(/'/g,'')+'\');return false">⏱ Paradas</a> &nbsp; <a class="mapa" href="#" onclick="focarNoMapa('+(+p.id)+');return false">📍 No mapa</a> &nbsp; <a class="mapa" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent((+p.lat)+','+(+p.lon))+'">Google Maps ›</a></span>':'')+'</div></div>';
   });
   if(equipSede.length && !S.soGaragem) h+='<div style="margin:14px 2px 4px;font-size:12px;color:var(--mu)">Fora da contagem: '
     +equipSede.map(function(p){ return '<b>'+esc(placaLimpa(p.placa))+'</b> — '+esc(EQUIP_SEDE[placaLimpa(p.placa)]); }).join(', ')+'.</div>';
@@ -360,6 +386,128 @@ function focarNoMapa(id){
   if(M.grupo.zoomToShowLayer) M.grupo.zoomToShowLayer(m, abrir); else abrir();
 }
 
+// ── PARADAS (15 min ou mais) ───────────────────────────────────────────
+// O servidor grava cada parada a partir de 15 min, usando os mesmos pacotes da Sascar (nenhuma consulta a mais).
+// Começa a contar quando o caminhão fica parado (até 3 km/h) e termina quando volta a andar ou sai 300 m do ponto.
+var LEG_FROTA = '';
+var LEG_PAR = '<span><i style="background:#F59E0B"></i>15 a 30 min</span><span><i style="background:#EA580C"></i>30 min a 1 h</span><span><i style="background:#DC2626"></i>Mais de 1 h</span><span><i style="background:#4338CA"></i>Na garagem</span><span style="margin-left:auto">Toque no ponto para ver os detalhes</span>';
+function isoLocal(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function periodoDatas(){
+  var P=S.par, hoje=new Date(), d=function(n){ var x=new Date(hoje); x.setDate(x.getDate()-n); return isoLocal(x); };
+  if(P.periodo==='ontem') return [d(1), d(1)];
+  if(P.periodo==='7d') return [d(6), d(0)];
+  if(P.periodo==='30d') return [d(29), d(0)];
+  if(P.periodo==='per'){ var a=P.de||d(0), b=P.ate||a; return a<=b ? [a,b] : [b,a]; }
+  return [d(0), d(0)];
+}
+function durTxt(m){ m=Math.max(0,Math.round(+m||0)); if(m<60) return m+' min'; if(m<1440) return Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):''); return Math.floor(m/1440)+' d '+Math.floor((m%1440)/60)+' h'; }
+function horaTxt(t){ var m=String(t||'').match(/(\d\d):(\d\d)/); return m? m[1]+':'+m[2] : ''; }
+function diaTxt(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)/); if(!m) return ''; var hj=isoLocal(new Date()), on=new Date(); on.setDate(on.getDate()-1);
+  var k=m[1]+'-'+m[2]+'-'+m[3]; if(k===hj) return 'Hoje'; if(k===isoLocal(on)) return 'Ontem';
+  var sem=['domingo','segunda','terça','quarta','quinta','sexta','sábado'][new Date(+m[1],+m[2]-1,+m[3]).getDay()]; return m[3]+'/'+m[2]+' · '+sem; }
+function classePar(x){ if(x.garagem) return 'pg'; return x.minutos>=60 ? 'p3' : (x.minutos>=30 ? 'p2' : 'p1'); }
+function ignTxt(i){ return i==='LIGADA' ? '🔑 Motor ligado o tempo todo' : (i==='LIGADA PARTE' ? '🔑 Motor ligado parte do tempo' : '⏹ Motor desligado'); }
+function parId(x){ prepararId(x); return x; }
+function abrirParadas(frota){ S.aba='par'; S.par.frota=frota||''; desenhar(); carregarParadas(); window.scrollTo({top:0, behavior:'smooth'}); }
+async function carregarParadas(){
+  if(!URL_SAS()) return;
+  var P=S.par, dt=periodoDatas(), chave=[P.frota,dt[0],dt[1],P.min].join('|');
+  P.carregando=true; P.erro=''; P.chave=chave; desenhar();
+  var j=await api('sas_paradas', {frota:P.frota, de:dt[0], ate:dt[1], min:P.min}, 60000);
+  if(P.chave!==chave) return;            // trocaram o filtro enquanto buscava: vale a busca mais nova
+  P.carregando=false;
+  if(tratarNegado(j)){ desenhar(); return; }
+  if(j.ok){ P.dados=j; P.enquadrar=true; }
+  else { P.dados=null; P.erro = /desconhecida/i.test(j.msg||'') ? 'O servidor ainda está com a versão antiga do script e não tem as paradas. Assim que a nova versão for implantada, elas aparecem aqui.' : (j.msg||'Não foi possível buscar as paradas.'); }
+  desenhar();
+}
+function mudarPar(campo, valor){ S.par[campo]=valor; if(campo==='periodo' && valor==='per' && !S.par.de){ S.par.de=isoLocal(new Date()); S.par.ate=S.par.de; } carregarParadas(); }
+function paradasVisiveis(){
+  var d=S.par.dados; if(!d) return [];
+  var l=(d.agora||[]).map(function(x){ x.agora=true; return parId(x); }).concat((d.paradas||[]).map(parId));
+  if(!S.par.garagem) l=l.filter(function(x){ return !x.garagem; });
+  return l.filter(function(x){ return !EQUIP_SEDE[placaLimpa(x.placa)]; });
+}
+function desenharParadas(){
+  var P=S.par, h='', dt=periodoDatas();
+  var frotas=((S.dados&&S.dados.posicoes)||[]).filter(function(p){ return !EQUIP_SEDE[placaLimpa(p.placa)]; }).map(function(p){ prepararId(p); return String(p.frota||p.placa); })
+    .filter(function(v,i,a){ return v && a.indexOf(v)===i; }).sort(function(a,b){ return a.localeCompare(b,'pt-BR',{numeric:true}); });
+  if(P.frota && frotas.indexOf(P.frota)<0) frotas.unshift(P.frota);
+  h+='<div class="box"><h3>⏱ Paradas de '+P.min+' min ou mais</h3><div class="pf">'
+    +'<div><label>Caminhão</label><select onchange="mudarPar(\'frota\',this.value)"><option value="">Todos</option>'+frotas.map(function(f){ return '<option'+(f===P.frota?' selected':'')+'>'+esc(f)+'</option>'; }).join('')+'</select></div>'
+    +'<div><label>Parado por mais de</label><select onchange="mudarPar(\'min\',+this.value)">'+[15,30,60,120,240].map(function(m){ return '<option value="'+m+'"'+(m===+P.min?' selected':'')+'>'+durTxt(m)+'</option>'; }).join('')+'</select></div></div>'
+    +'<div style="margin-top:10px"><label style="font-size:11px;font-weight:800;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px">Período</label><div class="chips">'
+    +[['hoje','Hoje'],['ontem','Ontem'],['7d','7 dias'],['30d','30 dias'],['per','📅 Escolher']].map(function(o){ return '<button class="'+(P.periodo===o[0]?'on':'')+'" onclick="mudarPar(\'periodo\',\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</div>'
+    +(P.periodo==='per'?'<div class="pf" style="margin-top:8px"><div><label>De</label><input type="date" value="'+esc(dt[0])+'" onchange="S.par.de=this.value;carregarParadas()"></div><div><label>Até</label><input type="date" value="'+esc(dt[1])+'" onchange="S.par.ate=this.value;carregarParadas()"></div></div>':'')
+    +'</div><label class="chk"><input type="checkbox" '+(P.garagem?'checked':'')+' onchange="S.par.garagem=this.checked;S.par.enquadrar=true;desenhar()"> Mostrar também as paradas dentro da garagem</label></div>';
+  if(P.carregando && !P.dados) return h+'<div class="vazio">Buscando paradas…</div>';
+  if(P.erro) return h+'<div class="box"><h3>⚠ Paradas</h3><p>'+esc(P.erro)+'</p><p style="margin-top:10px"><button class="btn" onclick="carregarParadas()">Tentar de novo</button></p></div>';
+  if(!P.dados) return h;
+  var l=paradasVisiveis(), ag=l.filter(function(x){ return x.agora; }), fe=l.filter(function(x){ return !x.agora; });
+  var total=fe.reduce(function(a,x){ return a+(+x.minutos||0); },0), maior=fe.reduce(function(a,x){ return Math.max(a,+x.minutos||0); },0);
+  h+='<div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="kpi"><b>'+fe.length+'</b><span>Paradas</span></div><div class="kpi"><b style="color:#DC2626">'+ag.length+'</b><span>Parados agora</span></div>'
+    +'<div class="kpi"><b>'+durTxt(total)+'</b><span>Tempo parado</span></div><div class="kpi"><b>'+(maior?durTxt(maior):'—')+'</b><span>Maior parada</span></div></div>';
+  if(P.carregando) h+='<div style="font-size:12px;color:var(--mu);margin:-4px 2px 8px">Atualizando…</div>';
+  if(!l.length) h+='<div class="vazio">Nenhuma parada de '+durTxt(P.min)+' ou mais '+(P.frota?'do '+esc(P.frota)+' ':'')+'neste período.'
+    +'<br><small>As paradas são gravadas a partir de 28/12/2026 (a Sascar só guarda hoje e ontem, então não há histórico antes disso).</small></div>';
+  if(P.dados.total>(P.dados.paradas||[]).length) h+='<div class="info" style="margin-bottom:8px">Mostrando as '+P.dados.paradas.length+' paradas mais recentes de '+P.dados.total+'. Escolha um caminhão ou um período menor para ver todas.</div>';
+  var item=function(x, i){
+    return '<div class="pi '+classePar(x)+'"><div class="pi-dur">'+durTxt(x.minutos)+'<small>'+(x.agora?'até agora':'parado')+'</small></div><div class="pi-txt">'
+      +'<b>'+esc(x.frota||x.placa)+'</b>'+(x.frota&&x.placa?' <span class="mu">'+esc(x.placa)+'</span>':'')+(x.agora?'<span class="pi-ag">PARADO AGORA</span>':'')
+      +'<div>🕒 '+(x.agora?'Desde '+esc(dataBr(x.inicio)):esc(horaTxt(x.inicio))+' → '+esc(horaTxt(x.fim))+(String(x.inicio).slice(0,10)!==String(x.fim).slice(0,10)?' <span class="mu">(até '+esc(dataBr(x.fim))+')</span>':''))+'</div>'
+      +(x.garagem?'<div style="color:#4338CA;font-weight:600">🏠 Na garagem</div>':(x.local?'<div>📍 '+esc(x.local)+'</div>':''))
+      +'<div class="mu">'+ignTxt(x.ignicao)+'</div>'
+      +'<div style="margin-top:4px"><a class="mapa" href="#" onclick="focarParada('+i+');return false">📍 No mapa</a> &nbsp; <a class="mapa" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent((+x.lat)+','+(+x.lon))+'">Google Maps ›</a></div>'
+      +'</div></div>';
+  };
+  S._parLista=l;
+  if(ag.length) h+='<div class="pdia">🔴 Parados agora</div>'+ag.map(function(x){ return item(x, l.indexOf(x)); }).join('');
+  var dia='';
+  fe.forEach(function(x){ var d=diaTxt(x.inicio); if(d!==dia){ dia=d; h+='<div class="pdia">'+esc(d)+'</div>'; } h+=item(x, l.indexOf(x)); });
+  return h;
+}
+function balaoParada(x){
+  return '<div class="pp-t">'+idHtml(x,'pp-id')+'<span class="pp-s" style="background:'+({p1:'#F59E0B',p2:'#EA580C',p3:'#DC2626',pg:'#4338CA'})[classePar(x)]+'">'+(x.agora?'PARADO AGORA':'PAROU '+durTxt(x.minutos))+'</span></div>'
+    +'<div><span class="pp-l">'+(x.agora?'Desde:':'Início:')+'</span> <b>'+esc(dataBr(x.inicio))+'</b></div>'
+    +(x.agora?'<div><span class="pp-l">Parado há:</span> <b>'+durTxt(x.minutos)+'</b></div>':'<div><span class="pp-l">Fim:</span> <b>'+esc(dataBr(x.fim))+'</b></div><div><span class="pp-l">Tempo parado:</span> <b>'+durTxt(x.minutos)+'</b></div>')
+    +'<div>'+ignTxt(x.ignicao)+'</div>'
+    +(x.garagem?'<div style="margin-top:3px;color:#4338CA;font-weight:600">🏠 Na garagem</div>':(x.local?'<div style="margin-top:3px">📍 '+esc(x.local)+'</div>':''))
+    +'<a class="pp-a" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent((+x.lat)+','+(+x.lon))+'">Abrir no Google Maps ›</a>';
+}
+function iconeParada(x){
+  return L.divIcon({html:'<div class="pz '+classePar(x)+(x.agora?' ag':'')+'">'+esc(durTxt(x.minutos).replace(' min','′'))+'<small>'+esc(x.frota||x.placa||'')+'</small></div>', className:'', iconSize:[0,0], iconAnchor:[0,0], popupAnchor:[0,-16]});
+}
+function desenharMapaParadas(){
+  if(!iniciarMapa()) return;
+  if(!M.par) M.par = (typeof L.markerClusterGroup==='function') ? L.markerClusterGroup({showCoverageOnHover:false, maxClusterRadius:30, spiderfyOnMaxZoom:true}) : L.layerGroup();
+  var sig=JSON.stringify((S._parLista||[]).map(function(x){ return [x.id,x.inicio,x.minutos,x.lat,x.lon]; }));
+  if(sig===M.parSig && !S.par.enquadrar) return;          // nada mudou: não fecha o balão aberto
+  M.parSig=sig; M.par.clearLayers(); M.parMarcas=[];
+  var pts=[];
+  (S._parLista||[]).forEach(function(x, i){
+    if(!temCoord(x)) return;
+    var ll=[+x.lat,+x.lon]; pts.push(ll);
+    var m=L.marker(ll, {icon:iconeParada(x), riseOnHover:true, zIndexOffset:x.agora?1000:0}).bindPopup(balaoParada(x), {autoPan:true, closeButton:true, maxWidth:260});
+    if(M.hover) ligarHover(m);
+    M.par.addLayer(m); M.parMarcas[i]=m;
+  });
+  if(S.par.enquadrar && pts.length){ M.map.fitBounds(pts, {padding:[30,30], maxZoom:14}); S.par.enquadrar=false; }
+}
+function focarParada(i){
+  var m=M.parMarcas && M.parMarcas[i]; if(!m || !M.map) return;
+  window.scrollTo({top: $('mapa-box').offsetTop-70, behavior:'smooth'});
+  var abrir=function(){ M.map.setView(m.getLatLng(), Math.max(M.map.getZoom(), 15)); m.openPopup(); };
+  if(M.par.zoomToShowLayer) M.par.zoomToShowLayer(m, abrir); else abrir();
+}
+// troca o que aparece no mapa: caminhões (aba Frota) ou paradas (aba Paradas)
+function camadaMapa(qual){
+  if(!M.map) return;
+  var leg=$('mapa-leg'); if(leg){ if(!LEG_FROTA) LEG_FROTA=leg.innerHTML; var nova = qual==='par' ? LEG_PAR : LEG_FROTA;
+    if(leg.__qual!==qual){ leg.__qual=qual; if(qual==='par') leg.setAttribute('data-twm-cor','manter'); else leg.removeAttribute('data-twm-cor'); leg.innerHTML=nova; } }
+  if(qual==='par'){ if(M.map.hasLayer(M.grupo)) M.map.removeLayer(M.grupo); if(M.par && !M.map.hasLayer(M.par)) M.par.addTo(M.map); }
+  else { if(M.par && M.map.hasLayer(M.par)) M.map.removeLayer(M.par); if(!M.map.hasLayer(M.grupo)) M.grupo.addTo(M.map); }
+}
+
 // ── CONEXÕES (só master) ───────────────────────────────────────────────
 async function carregarCfg(){
   var j=await api('sas_config');
@@ -421,13 +569,16 @@ function desenhar(){
   if(S.bloqueado || !URL_SAS()){ var mbx=$('mapa-box'); if(mbx) mbx.style.display='none'; }
   if(S.bloqueado){ $('tabs').style.display='none'; app.innerHTML='<div class="box"><h3>🔒 Acesso restrito</h3><p>'+esc(S.erro)+'</p><p style="margin-top:10px"><a class="btn" href="index.html">Voltar</a></p></div>'; return; }
   if(!URL_SAS()){ $('tabs').style.display='none'; app.innerHTML=caixaSetup(); return; }
-  $('tabs').style.display = ehMaster() ? 'flex' : 'none';
-  $('t-frota').className = S.aba==='frota'?'on':''; $('t-cfg').className = S.aba==='cfg'?'on':'';
+  $('tabs').style.display = 'flex';
+  $('t-cfg').style.display = ehMaster() ? '' : 'none';
+  $('t-frota').className = S.aba==='frota'?'on':''; $('t-par').className = S.aba==='par'?'on':''; $('t-cfg').className = S.aba==='cfg'?'on':'';
   var foco = document.activeElement && document.activeElement.id==='busca', pos = foco ? document.activeElement.selectionStart : 0;
-  app.innerHTML = S.aba==='cfg' ? desenharCfg() : desenharFrota();
-  var mb=$('mapa-box'), mostrarMapa = S.aba==='frota' && !!S.dados;
+  app.innerHTML = S.aba==='cfg' ? desenharCfg() : (S.aba==='par' ? desenharParadas() : desenharFrota());
+  var mb=$('mapa-box'), mostrarMapa = (S.aba==='frota' && !!S.dados) || S.aba==='par';
   if(mb){ var antes=mb.style.display; mb.style.display = mostrarMapa ? 'block' : 'none';
-    if(mostrarMapa){ desenharMapa(S._lista); if(antes!=='block' && M.map) setTimeout(function(){ M.map.invalidateSize(); }, 50); } }
+    if(mostrarMapa){
+      if(S.aba==='par'){ desenharMapaParadas(); camadaMapa('par'); } else { desenharMapa(S._lista); camadaMapa('frota'); }
+      if(antes!=='block' && M.map) setTimeout(function(){ M.map.invalidateSize(); }, 50); } }
   var b=$('busca');
   if(b){ b.oninput=function(){ S.busca=this.value; desenhar(); }; if(foco){ b.focus(); try{ b.setSelectionRange(pos,pos); }catch(e){} } }
 }
@@ -437,6 +588,7 @@ function desenhar(){
   if(!u.email || !u.sessionToken){ S.bloqueado=true; S.erro='Sessão não encontrada. Entre no app e abra este módulo de novo.'; desenhar(); return; }
   $('t-frota').onclick=function(){ S.aba='frota'; desenhar(); };
   $('t-cfg').onclick=function(){ S.aba='cfg'; desenhar(); if(!S.cfg) carregarCfg(); };
+  $('t-par').onclick=function(){ S.aba='par'; desenhar(); carregarParadas(); };
   var c=lerCache(); if(c) S.dados=c;
   garantirUrl().then(function(){
     desenhar();
@@ -445,6 +597,7 @@ function desenhar(){
   // cadastro do DataLink (frota pela placa): quando chegar, redesenha com os números de frota
   try{ if(window.TWMFrota) TWMFrota.pronto(8000).then(function(d){ if(d && S.aba==='frota' && S.dados && !(document.activeElement && document.activeElement.id==='busca')) desenhar(); }); }catch(e){}
   setInterval(function(){ if(!document.hidden && S.aba==='frota') carregarDados(true); }, 2*60000);
+  setInterval(function(){ var dt=periodoDatas(); if(!document.hidden && S.aba==='par' && !S.par.carregando && dt[1]>=isoLocal(new Date())) carregarParadas(); }, 5*60000);
 })();
 </script>
 </body>
