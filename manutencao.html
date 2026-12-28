@@ -188,6 +188,12 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
 .card-comments-badge{font-size:9px;font-weight:700;color:var(--tx3);display:flex;align-items:center;gap:2px}
 
 /* ── FULL CARD MODAL ─────────────────────────────── */
+.card.sos-g{border:2px solid #DC2626!important;animation:sosPulseG 1.6s infinite}
+.card.sos-g.at{border-color:#F59E0B!important;animation:none}
+@keyframes sosPulseG{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.45)}50%{box-shadow:0 0 0 7px rgba(220,38,38,0)}}
+.sos-chip{display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:#DC2626;color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.3px;padding:3px 8px;border-radius:7px}
+.sos-chip.at{background:#F59E0B;color:#111}
+.sos-chip-m{font-weight:600;opacity:.9;text-transform:none;letter-spacing:0}
 .fullcard-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:500;padding:16px;align-items:center;justify-content:center}
 .fullcard-overlay.on{display:flex}
 .fullcard{background:var(--bg2);border-radius:16px;width:100%;max-width:680px;max-height:90vh;display:flex;flex-direction:column;box-shadow:var(--shadow-xl);overflow:hidden}
@@ -986,6 +992,7 @@ document.querySelectorAll('.overlay').forEach(function(el){
 // Sync servidor
 function sync(os){
   os._ts_sync = Date.now();   // alteração local recente: a leitura da planilha não sobrescreve por 2 min
+  if(os.origem==='socorro'){ try{ if(window.TWMSocorro && TWMSocorro.daOS) TWMSocorro.daOS(os); }catch(e){} }   // O.S. de socorro: andamento/conclusão atualizam o socorro
   try{ if(window.TWMSB) TWMSB.os('salvar',os); }catch(e){}
   if(!SCRIPT_URL||!navigator.onLine) return;
   // Fornecedor = nome da oficina externa (se houver serviço externo nesta OS)
@@ -1362,10 +1369,6 @@ function render(){
   });
   var cnt={aberta:0,andando:0,agpeca:0,externa:0,pend:0,concl:0};
   lista.forEach(function(o){ (o.servicos||[]).forEach(function(sv){ if(cnt[sv.status]!==undefined) cnt[sv.status]++; }); });
-  // socorro aberto pelo motorista: card especial no Board, conta como "Aberta"
-  var _sosLista=[], _sosHtml='';
-  try{ if(window.TWMSocorro && TWMSocorro.abertos){ _sosLista=TWMSocorro.abertos()||[]; _sosHtml=TWMSocorro.cardsBoard()||''; } }catch(e){ _sosLista=[]; _sosHtml=''; }
-  cnt.aberta+=_sosLista.length;
   document.getElementById('cnt-ab').textContent=cnt.aberta;
   document.getElementById('cnt-an').textContent=cnt.andando;
   document.getElementById('cnt-ag').textContent=cnt.agpeca;
@@ -1381,6 +1384,8 @@ function render(){
   grupos.sort(function(x,y){
     var fx=x.oss.every(function(o){return o.status==='concl';})?1:0, fy=y.oss.every(function(o){return o.status==='concl';})?1:0;
     if(fx!==fy) return fx-fy;
+    var sx=grupoSocorro(x)?0:1, sy=grupoSocorro(y)?0:1;   // 🆘 socorro aberto pelo motorista vem primeiro
+    if(sx!==sy) return sx-sy;
     var nx=prioGrupo(x).nivel, ny=prioGrupo(y).nivel;
     if(nx!==ny) return nx-ny;                       // 🔴 → 🟠 → 🟡 → resto
     var rk={urgente:0,normal:1,baixa:2};
@@ -1393,11 +1398,10 @@ function render(){
   // O mesmo equipamento em dois cards conta uma vez só.
   var _eqVistos={};
   lista.forEach(function(o){ unidadesDaFrota(o.frota).forEach(function(u){ if(u) _eqVistos[u.toUpperCase()]=1; }); });
-  _sosLista.forEach(function(x){ unidadesDaFrota([x.cavalo,x.carretas].filter(Boolean).join(' ').replace(/[+,;]/g,' ')).forEach(function(u){ if(u&&u.length>2) _eqVistos[u.toUpperCase()]=1; }); });
   var _nEq=Object.keys(_eqVistos).length;
   document.getElementById('cnt-all').textContent=_nEq||grupos.length;
   prioBarra(grupos);
-  board.innerHTML = (grupos.length||_sosHtml) ? _sosHtml+grupos.map(renderCardGrupo).join('') :
+  board.innerHTML = grupos.length ? grupos.map(renderCardGrupo).join('') :
     '<div class="board-vazio">Nenhuma O.S. em andamento. Toque em “＋ Nova O.S.” para abrir uma.</div>';
 
   [].forEach.call(board.querySelectorAll('.card'),function(c,i){ c.setAttribute('data-ord',i); });
@@ -1494,7 +1498,10 @@ function renderCardGrupo(g){
   var prioHtml=pr.rotulo?'<div class="prio-chip n'+pr.nivel+'" title="'+esc(pr.nivel<=2?'Item de segurança: bloqueia carregamento e descarga na vistoria':'Situação do caminhão na programação')+'">'+esc(pr.texto)
       +(prev1?'<span class="prio-prev" onclick="event.stopPropagation();abrirFC(\''+ids[ids.length-1]+'\')">⏱ colocar previsão</span>':'')+'</div>':'';
 
-  return '<div class="card'+(nExt?' tem-ext':'')+(pr.nivel===1?' prio-n1':'')+'" data-nivel="'+pr.nivel+'" id="card-G-'+esc(g.chave).replace(/[^A-Z0-9]/g,'_')+'" data-oids="'+ids.join(' ')+'">' +
+  var sosOS=grupoSocorro(g), sosD=sosOS?sosDados(sosOS):null, sosAt=sosD&&sosD.status==='EM ATENDIMENTO';
+  var sosHtml=sosOS?'<div class="sos-chip'+(sosAt?' at':'')+'" title="Socorro aberto pelo motorista. Toque no card para ver os relatos e o local.">🆘 SOCORRO · '+(sosAt?'EM ATENDIMENTO':'URGENTE')
+      +(sosD&&sosD.motorista?'<span class="sos-chip-m">'+esc(String(sosD.motorista).split(' ').slice(0,2).join(' '))+'</span>':'')+'</div>':'';
+  return '<div class="card'+(nExt?' tem-ext':'')+(pr.nivel===1?' prio-n1':'')+(sosOS?' sos-g'+(sosAt?' at':''):'')+'" data-nivel="'+(sosOS?1:pr.nivel)+'" id="card-G-'+esc(g.chave).replace(/[^A-Z0-9]/g,'_')+'" data-oids="'+ids.join(' ')+'">' +
     '<div class="card-accent p-'+prio+'"></div>' +
     '<div class="card-top" onclick="abrirFC(\''+ids[ids.length-1]+'\')">' +
       '<div class="card-frota '+fCls+'">'+esc(g.frota)+gpsSelo(g.frota)+'</div>' +
@@ -1506,7 +1513,7 @@ function renderCardGrupo(g){
         '<span class="card-tempo">'+tempo+'</span>' +
       '</div>' +
       (motoristas.length?'<div class="card-origem">📋 '+motoristas.map(esc).join(', ')+'</div>':'') +
-      prioHtml +
+      sosHtml + prioHtml +
     '</div>' +
     (nExt?'<div class="faixa-ext">🏭 OFICINA EXTERNA · '+nExt+' serviço'+(nExt>1?'s':'')+'</div>':'') +
     (function(){
@@ -1762,10 +1769,13 @@ function abrirFC(osId){
     (atrasado?'<span style="font-size:10px;font-weight:700;color:var(--red)">⚠️ Atrasada</span>':'')+
     (os.origem==='checklist'?'<span style="font-size:10px;color:var(--ac)">📋 Check List</span>':'')+
     (os.origem==='retorno'?'<span style="font-size:10px;color:var(--ac)">🏁 Retorno à garagem (aceito pela logística)</span>':'')+
-    (os.origem==='preventiva'?'<span style="font-size:10px;color:var(--ac)">🛢 Preventiva (enviada pela tela de Preventivas)</span>':'');
+    (os.origem==='preventiva'?'<span style="font-size:10px;color:var(--ac)">🛢 Preventiva (enviada pela tela de Preventivas)</span>':'')+
+    (os.origem==='socorro'?'<span style="font-size:10px;font-weight:800;color:#DC2626">🆘 Socorro aberto pelo motorista</span>':'');
 
   // Body
   var html='';
+  // Socorro: dados do motorista (local, relatos, oficinas) — o que ocupa espaço fica recolhido
+  if(os.origem==='socorro'){ try{ if(window.TWMSocorro && TWMSocorro.secaoOS) html+=TWMSocorro.secaoOS(os.socorro_id||os.id, os.socorro); }catch(e){} }
 
   // Serviços
   html+='<div class="fc-section"><div class="fc-section-title">Serviços ('+( os.servicos||[]).length+')</div>';
@@ -3551,8 +3561,44 @@ if ('serviceWorker' in navigator) {
 <script src="twm-config.js"></script>
 <script src="twm-socorro.js"></script>
 <script>
-// o socorro entra no Board como card especial: quando a lista de socorros muda, redesenha o Board
-window.TWMSocorroBoard=function(){ try{ render(); }catch(e){} };
+// ── Socorro aberto pelo motorista vira uma O.S. normal no Board (origem "socorro") ──
+// Mesmo id do socorro em todos os aparelhos (não duplica). Tem tudo dos outros cards: status,
+// mecânico, peça, oficina externa e concluir. Concluir a O.S. encerra o socorro.
+function grupoSocorro(g){ var r=null; (g.oss||[]).forEach(function(o){ if(!r && o.origem==='socorro' && o.status!=='concl') r=o; }); return r; }
+function sosDados(os){ var id=os.socorro_id||os.id, s=null; try{ s=(window.TWMSocorro&&TWMSocorro.lista()||[]).find(function(x){ return x.id===id; }); }catch(e){} return s||os.socorro||null; }
+function sosFrota(s){ var c=lavCods([s.cavalo||'',s.carretas||''].join(' ')); return c.length?frotaPadrao(c):'SOCORRO'; }
+function sosDesc(s){ var t=String(s.o_que_aconteceu||'').replace(/\s+/g,' ').trim(); return '🆘 Socorro na estrada'+(t?': '+(t.length>140?t.slice(0,137)+'…':t):''); }
+function sosDataBR(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)/); return m?m[3]+'/'+m[2]+'/'+m[1]:hoje(); }
+function sosTs(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):?(\d\d)?/); return m?new Date(m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':'+(m[6]||'00')+'-03:00').getTime():Date.now(); }
+function sosSnap(s){ var c={}; Object.keys(s).forEach(function(k){ if(k!=='oficinas') c[k]=s[k]; }); c.oficinas=(s.oficinas||[]).slice(0,8); return c; }
+function sosGarantirOS(){
+  var lst=[]; try{ lst=(window.TWMSocorro&&TWMSocorro.lista())||[]; }catch(e){ return; }
+  if(!lst.length) return;
+  var apag=[]; try{ apag=JSON.parse(localStorage.getItem(APAG_KEY)||'[]'); }catch(e){}
+  ordens=lerOS(); var mudou=false, novas=[];
+  lst.forEach(function(s){
+    if(!s || !s.id) return;
+    var os=ordens.find(function(o){ return o.id===s.id || o.socorro_id===s.id; });
+    if(!os){
+      if(s.status==='ENCERRADO' || apag.indexOf(s.id)>=0) return;   // encerrado ou apagado aqui: não recria
+      os={id:s.id, socorro_id:s.id, frota:sosFrota(s), prioridade:'urgente', status:'aberta', origem:'socorro', motorista:s.motorista||'',
+          data_aber:sosDataBR(s.aberto_em), ts:sosTs(s.aberto_em), data_prev:'',
+          servicos:[{id:'SV-'+s.id, tipo:'Socorro', descricao:sosDesc(s), mecanico:'', tempo:'', status:'aberta', solucao:'', prioridade:'urgente', ts:sosTs(s.aberto_em)}],
+          historico:[{txt:'O.S. criada pelo socorro do motorista '+(s.motorista||''),ts:Date.now()}], comentarios:[], socorro:sosSnap(s)};
+      ordens.unshift(os); novas.push(os); mudou=true; return;
+    }
+    // atualiza: dados do socorro guardados na O.S., equipamento informado depois e relato do motorista
+    var snap=sosSnap(s); if(JSON.stringify(os.socorro||{})!==JSON.stringify(snap)){ os.socorro=snap; mudou=true; }
+    if(os.status==='concl') return;
+    var mexeu=false;
+    if(os.frota==='SOCORRO' && sosFrota(s)!=='SOCORRO'){ os.frota=sosFrota(s); mexeu=true; }
+    var sv=(os.servicos||[]).find(function(x){ return x.id==='SV-'+s.id; });
+    if(sv && /^🆘 Socorro na estrada/.test(sv.descricao||'') && sv.descricao!==sosDesc(s)){ sv.descricao=sosDesc(s); mexeu=true; }
+    if(mexeu){ novas.push(os); mudou=true; }
+  });
+  if(mudou){ salvarOS(); novas.forEach(function(o){ try{ sync(o); }catch(e){} }); }
+}
+window.TWMSocorroBoard=function(){ try{ sosGarantirOS(); }catch(e){} try{ render(); }catch(e){} try{ var el=document.getElementById('fc-sos'); if(_fcOsId && el){ var o=lerOS().find(function(x){return x.id===_fcOsId;}); if(o&&o.origem==='socorro'){ var d=document.createElement('div'); d.innerHTML=TWMSocorro.secaoOS(o.socorro_id||o.id, o.socorro); var abertos=[].slice.call(el.querySelectorAll('details')).map(function(x){return x.open;}); var novo=d.firstChild; [].slice.call(novo.querySelectorAll('details')).forEach(function(x,i){ if(abertos[i]) x.open=true; }); el.parentNode.replaceChild(novo, el); } } }catch(e){} };
 try{ TWMSocorro.iniciar(30000); }catch(e){}
 </script>
 </body>

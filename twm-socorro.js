@@ -267,6 +267,52 @@
     var busca = [s.id, s.cavalo, s.carretas, s.motorista, 'socorro', s.o_que_aconteceu, s.local_informado, s.endereco, s.rastreador && s.rastreador.endereco].filter(Boolean).join(' ');
     return '<div class="card sos-b' + cls + '" id="sos-' + esc(s.id) + '" data-oids="" data-nivel="1" data-sos="' + esc(s.id) + '" data-busca="' + esc(busca) + '"><div class="sos-in">' + conteudo(s, true) + '</div></div>';
   }
+  // seção do socorro dentro do card aberto (O.S. de socorro na Manutenção): o que ocupa espaço fica recolhido
+  function secaoOS(id, snap) {
+    css();
+    var s = lista.find(function (x) { return x.id === id; }) || snap;
+    if (!s) return '<div class="fc-section" id="fc-sos"><div class="fc-section-title">🆘 Socorro</div><div style="font-size:12px;opacity:.7">Dados do socorro indisponíveis neste aparelho.</div></div>';
+    var tag = s.status === 'ENCERRADO' ? '<span class="sos-tag enc">ENCERRADO</span>' : (s.status === 'EM ATENDIMENTO' ? '<span class="sos-tag at">EM ATENDIMENTO · ' + esc(s.atendido_por || '') + '</span>' : '<span class="sos-tag">AGUARDANDO ATENDIMENTO</span>');
+    var h = '<div class="fc-section" id="fc-sos"><div class="fc-section-title" style="color:#DC2626">🆘 Socorro do motorista ' + tag + '</div>';
+    h += '<div class="sos-l"><span class="k">Motorista:</span> ' + esc(s.motorista || '') + (s.telefone ? ' · <a href="' + tel(s.telefone) + '">📞 ' + esc(s.telefone) + '</a>' : '') + ' · <span style="opacity:.7">' + esc(ha(s.aberto_em)) + '</span></div>';
+    if (s.equipamento_afetado) h += '<div class="sos-l"><span class="k">Problema no:</span> ' + esc(String(s.equipamento_afetado).toLowerCase()) + '</div>';
+    h += '<details class="sos-det"><summary>📍 Local do caminhão</summary>' + localHtml(s) + '</details>';
+    var rel = [['O que está acontecendo', s.o_que_aconteceu], ['Onde está (cidade / rodovia / referência)', s.local_informado], ['Parou ou andando / dá para ir ao posto', s.parou_ou_andando], ['Avaliação visual', s.avaliacao_visual]];
+    (s.perguntas_extras || []).forEach(function (x) { rel.push([x.pergunta, x.resposta]); });
+    var nRel = rel.filter(function (q) { return q[1]; }).length;
+    h += '<details class="sos-det"><summary>📝 Relatos do motorista (' + nRel + ')</summary>' + rel.map(function (q) { return '<div class="sos-q"><span class="k">' + esc(q[0]) + '</span>' + (q[1] ? esc(q[1]) : '<i style="opacity:.6">aguardando resposta do motorista…</i>') + '</div>'; }).join('')
+      + (s.resumo_ia ? '<div class="sos-q" style="background:rgba(61,99,184,.12)"><span class="k">Resumo</span>' + esc(s.resumo_ia) + '</div>' : '') + '</details>';
+    var ofs = s.oficinas || [], L = locais(s);
+    if (ofs.length || L.melhor || (s.posto_proximo && s.posto_proximo.nome)) {
+      h += '<details class="sos-det"><summary>🔧 Oficinas e posto na região (' + ofs.length + ')</summary>';
+      if (s.posto_proximo && s.posto_proximo.nome) h += '<div class="sos-l"><span class="k">⛽ Posto mais próximo' + (s.posto_proximo.na_direcao ? ' na direção do caminhão' : '') + ':</span> ' + esc(s.posto_proximo.nome) + ' · ' + km(s.posto_proximo.dist_km) + ' km' + (s.posto_proximo.telefone ? ' · <a href="' + tel(s.posto_proximo.telefone) + '">📞 ' + esc(s.posto_proximo.telefone) + '</a>' : '') + '</div>';
+      h += ofs.map(function (o) { return '<div class="sos-of"><div class="n"><b>' + esc(o.nome) + '</b> <span style="opacity:.7">· ' + esc(o.tipo || '') + ' · ' + km(o.dist_km) + ' km</span></div>' + (o.telefone ? '<a class="sos-bt v" href="' + tel(o.telefone) + '">📞 ' + esc(o.telefone) + '</a>' : '<a class="sos-bt s" href="' + mapa(o.lat, o.lon) + '" target="_blank" rel="noopener">mapa</a>') + '</div>'; }).join('');
+      if (L.melhor) h += '<div style="margin-top:6px"><a class="sos-bt" href="https://www.google.com/maps/search/oficina+diesel/@' + L.melhor.lat + ',' + L.melhor.lon + ',13z" target="_blank" rel="noopener">🗺 Mais oficinas diesel no Google Maps</a></div>';
+      h += '</details>';
+    }
+    if (s.status === 'ENCERRADO') h += '<div class="sos-l" style="opacity:.75;margin-top:6px">Socorro encerrado por ' + esc(s.encerrado_por || '') + ' ' + esc(ha(s.encerrado_em)) + (s.obs ? ' · ' + esc(s.obs) : '') + '</div>';
+    else h += '<div class="sos-acoes">' + (s.status === 'ABERTO' ? '<button class="sos-bt a" onclick="TWMSocorro.status(\'' + esc(s.id) + '\',\'EM ATENDIMENTO\')">✋ Assumir o socorro</button>' : '')
+      + (s.telefone ? '<a class="sos-bt v" href="' + tel(s.telefone) + '">📞 Ligar para o motorista</a>' : '') + '</div>'
+      + '<div style="font-size:11px;opacity:.7;margin-top:6px">Ao <b>concluir</b> o serviço desta O.S., o socorro é encerrado e o motorista para de enviar a localização.</div>';
+    return h + '</div>';
+  }
+  // O.S. de socorro mudou na Manutenção: em andamento → "em atendimento"; concluída → encerra o socorro
+  var FEITOS = 'twm_sos_os_feitos';
+  function feitos() { try { return JSON.parse(localStorage.getItem(FEITOS) || '{}'); } catch (e) { return {}; } }
+  function marcar(k) { var f = feitos(); f[k] = Date.now(); Object.keys(f).forEach(function (x) { if (Date.now() - f[x] > 7 * 86400000) delete f[x]; }); try { localStorage.setItem(FEITOS, JSON.stringify(f)); } catch (e) {} }
+  function trocar(n) { if (n && n.id) { lista = lista.map(function (s) { return s.id === n.id ? n : s; }); desenhar(); } }
+  function daOS(os) {
+    var id = os.socorro_id || os.id, s = lista.find(function (x) { return x.id === id; }), f = feitos();
+    if (s && s.status === 'ENCERRADO') return;
+    if (os.status === 'concl') {
+      if (f[id + ':enc']) return;
+      var sol = (os.servicos || []).map(function (x) { return x.solucao; }).filter(Boolean).join(' / ');
+      api('sos_status', {id: id, status: 'ENCERRADO', obs: ('Concluído na Manutenção' + (sol ? ': ' + sol : '')).slice(0, 900)}).then(function (j) { if (j && j.ok) { marcar(id + ':enc'); trocar(j.socorro); } }).catch(function () {});
+    } else if (os.status === 'andando' || os.status === 'agpeca' || os.status === 'externa' || (os.servicos || []).some(function (x) { return x.mecanico; })) {
+      if (f[id + ':at'] || (s && s.status !== 'ABERTO')) return;
+      api('sos_status', {id: id, status: 'EM ATENDIMENTO'}).then(function (j) { if (j && j.ok) { marcar(id + ':at'); trocar(j.socorro); } }).catch(function () {});
+    }
+  }
   function abertosLista() { return lista.filter(function (s) { return s.status !== 'ENCERRADO'; }); }
   var fechouFaixa = {};
   function desenhar() {
@@ -277,9 +323,8 @@
     if (board && typeof global.TWMSocorroBoard === 'function') {
       var sinal = JSON.stringify(abertos) + '|' + Math.floor(Date.now() / 300000);
       if (sinal !== desenhar._sinal) { desenhar._sinal = sinal; try { global.TWMSocorroBoard(); } catch (e) {} }
-      var encs = lista.filter(function (s) { return s.status === 'ENCERRADO'; });
-      if (box) box.innerHTML = encs.length ? '<details style="margin:6px 0 4px;font-size:13px"><summary style="cursor:pointer;opacity:.8">🆘 Socorros encerrados nas últimas 24 h (' + encs.length + ')</summary>' + encs.map(card).join('') + '</details>' : '';
-      if (location.hash === '#socorro' && abertos.length && !desenhar._rolou) { var c1 = document.querySelector('#board .sos-b'); if (c1) { desenhar._rolou = true; c1.scrollIntoView({behavior: 'smooth', block: 'center'}); } }
+      if (box) box.innerHTML = '';   // o socorro virou O.S. no Board (histórico fica nas O.S. concluídas)
+      if (location.hash === '#socorro' && abertos.length && !desenhar._rolou) { setTimeout(function () { var c1 = document.querySelector('#board .card.sos-g'); if (c1) { desenhar._rolou = true; c1.scrollIntoView({behavior: 'smooth', block: 'center'}); } }, 300); }
       return;
     }
     if (box) {
@@ -341,6 +386,8 @@
     lista: function () { return lista; },
     // Board da Manutenção: cards de socorro abertos e as unidades (para o contador de equipamentos)
     cardsBoard: function () { css(); return abertosLista().map(cardBoard).join(''); },
-    abertos: function () { return abertosLista(); }
+    abertos: function () { return abertosLista(); },
+    secaoOS: secaoOS,
+    daOS: daOS
   };
 })(window);
