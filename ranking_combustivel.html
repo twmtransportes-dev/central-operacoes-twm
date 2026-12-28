@@ -603,6 +603,10 @@ function casarModelo(mod){
   return (_casados[ck] = melhor || mod);
 }
 function linhasSascar(j){
+  // script 2.1+: linhas já divididas por motorista (jornada do tablet da Sascar ou motorista fixo da planilha)
+  if(Array.isArray(j.linhas)) return j.linhas.filter(L=> L.motorista && (+L.km>0) && (+L.litros>0)).map(L=>({
+    motorista:L.motorista, veiculo:L.veiculo, modelo:casarModelo(L.modelo), km:+L.km, litros:+L.litros, faixaVerde:0
+  }));
   return (j.caminhoes||[]).filter(c=> c.motorista && (+c.km>0) && (+c.litros>0)).map(c=>({
     motorista:c.motorista, veiculo:c.frota, modelo:casarModelo(c.modelo), km:+c.km, litros:+c.litros, faixaVerde:0
   }));
@@ -960,7 +964,8 @@ function desenhar(){
        Entram os motoristas com pelo menos ${nf(LINHAS._minMeses||1,0)} ${(LINHAS._minMeses||1)>1?'meses':'mês'} de registro.</p>`
     : `<p class="nota">Cálculo feito sobre ${nf(RANK.reduce((s,x)=>s+x.km,0),0)} km rodados por ${RANK.length} motoristas em ${esc(rotuloPeriodo(PERIODO))}.
        A economia compara o consumo de cada um com a meta do caminhão que ele dirigiu.`
-       + (ehSas(PERIODO) && SAS.dados ? ` KM e litros lidos automaticamente da Sascar${SAS.dados.atualizado_em?' (última leitura '+esc(quandoSas(SAS.dados.atualizado_em))+')':''}; o motorista de cada caminhão vem da planilha de equipamentos.` : '')
+       + (ehSas(PERIODO) && SAS.dados ? ` KM e litros lidos automaticamente da Sascar${SAS.dados.atualizado_em?' (última leitura '+esc(quandoSas(SAS.dados.atualizado_em))+')':''}; `
+          + (SAS.dados.dias_com_jornada ? `o motorista vem da jornada marcada no tablet da Sascar e, nos dias sem jornada, da planilha de equipamentos.` : `o motorista de cada caminhão vem da planilha de equipamentos.`) : '')
        + `</p>`;
 
   if(USUARIO.admin) h += blocoAdmin(r);
@@ -1121,7 +1126,7 @@ function blocoSascar(){
     </div>
     <div class="sas-box"><table class="sas-tab"><thead><tr><th>Frota</th><th>Motorista / modelo</th><th class="n">KM</th><th class="n">Litros</th><th class="n">km/L</th><th class="n">Meta</th></tr></thead><tbody>
     ${lista.map(c=>{ const mt = metaDe(c.modelo), md = +c.media||0, cor = mt&&md ? (md>=mt?'var(--verde)':'#C0392B') : 'inherit';
-      return `<tr><td><b>${esc(c.frota||c.placa)}</b><small>${esc(c.placa||'')}</small></td><td>${esc(c.motorista?primeiroUltimo(c.motorista):'— sem motorista')}<small>${esc(c.modelo||'')}</small></td>
+      return `<tr><td><b>${esc(c.frota||c.placa)}</b><small>${esc(c.placa||'')}</small></td><td>${esc(c.motorista?primeiroUltimo(c.motorista):'— sem motorista')}${(c.motoristas||[]).length>1?` <small style="display:inline">+${c.motoristas.length-1}</small>`:''}<small>${esc(c.modelo||'')}${c.diasJornada?' · '+c.diasJornada+(c.diasJornada>1?' dias':' dia')+' com jornada no tablet':''}</small></td>
         <td class="n">${nf(c.km,0)}</td><td class="n">${nf(c.litros,0)}</td><td class="n" style="color:${cor};font-weight:700">${md?nf(md,2):'—'}</td><td class="n">${mt?nf(mt,2):'—'}</td></tr>`; }).join('')}
     </tbody></table></div>
     <div style="margin-top:10px"><button class="btn sec" onclick="exportarCaminhoes()">Exportar caminhões (Excel)</button></div>
@@ -1135,8 +1140,8 @@ function blocoSascar(){
 }
 function exportarCaminhoes(){
   const j = SAS.dados; if(!j) return toast('Nada para exportar');
-  const linhas = [['Frota','Placa','Motorista','Modelo','Composicao','Km','Litros','Km/L','Meta km/L','Dias rodados','Abastecimentos','De','Ate']];
-  (j.caminhoes||[]).forEach(c=> linhas.push([c.frota,c.placa,c.motorista,c.modelo,c.composicao||'',nf(c.km,1),nf(c.litros,1),nf(c.media,2),nf(metaDe(c.modelo),2),c.dias,c.abastecimentos,j.de,j.ate]));
+  const linhas = [['Frota','Placa','Motorista (quem mais rodou)','Todos os motoristas','Modelo','Composicao','Km','Litros','Km/L','Meta km/L','Dias rodados','Abastecimentos','De','Ate']];
+  (j.caminhoes||[]).forEach(c=> linhas.push([c.frota,c.placa,c.motorista,(c.motoristas||[]).join(', '),c.modelo,c.composicao||'',nf(c.km,1),nf(c.litros,1),nf(c.media,2),nf(metaDe(c.modelo),2),c.dias,c.abastecimentos,j.de,j.ate]));
   const csv = '\uFEFF' + linhas.map(l=> l.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(';')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));

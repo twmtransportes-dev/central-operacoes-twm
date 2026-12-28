@@ -118,6 +118,32 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
 </script>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-config.js"></script>
+<style>
+.sj-filtros{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.sj-filtros .linha{display:flex;gap:8px}
+.sj-filtros input,.sj-filtros select{flex:1;min-width:0;padding:9px 10px;border-radius:10px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font:500 14px 'Barlow',sans-serif}
+.sj-card{background:var(--bg3);border:1px solid var(--border);border-left:4px solid var(--green);border-radius:12px;padding:12px 13px;margin-bottom:9px}
+.sj-card.and{border-left-color:var(--rota)}.sj-card.sem{border-left-color:var(--diesel)}
+.sj-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.sj-mot{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800}
+.sj-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.sj-tag{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;padding:3px 8px;border-radius:20px;white-space:nowrap}
+.sj-tag.fim{background:rgba(16,185,129,.12);color:var(--green)}.sj-tag.and{background:rgba(100,210,255,.15);color:var(--rota)}.sj-tag.sem{background:rgba(245,158,11,.14);color:var(--diesel)}
+.sj-barra{display:flex;height:9px;border-radius:5px;overflow:hidden;background:var(--border);margin:9px 0 5px}
+.sj-barra i{display:block;height:100%}
+.sj-leg{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.sj-leg b{color:var(--text)}
+.sj-leg span::before{content:'';display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;background:var(--c)}
+.sj-info{display:flex;gap:12px;flex-wrap:wrap;margin-top:7px;font-size:11.5px;color:var(--muted)}.sj-info b{color:var(--text)}
+.sj-aviso{background:var(--bg3);border:1px solid var(--border2);border-radius:12px;padding:14px;font-size:13px;line-height:1.5;color:var(--muted);margin-bottom:12px}
+.sj-aviso b{color:var(--text)}
+.sj-tit{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:16px 2px 8px}
+.sj-tab{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--bg3);border-radius:12px;overflow:hidden}
+.sj-tab th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:8px;border-bottom:1px solid var(--border2)}
+.sj-tab td{padding:8px;border-bottom:1px solid var(--border)}
+.sj-tab td.n{text-align:right;white-space:nowrap}
+</style>
 </head>
 <body>
 
@@ -133,14 +159,32 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
 </div>
 
 <div class="nav-tabs">
-  <div class="nav-tab on" id="tab-iniciar" onclick="goTab('iniciar',this)">🚚 Iniciar</div>
+  <div class="nav-tab on" id="tab-sascar" onclick="goTab('sascar',this)">📡 Jornadas Sascar</div>
+  <div class="nav-tab" id="tab-iniciar" onclick="goTab('iniciar',this)">🚚 Iniciar</div>
   <div class="nav-tab" id="tab-finalizar" onclick="goTab('finalizar',this)">🏁 Finalizar</div>
   <div class="nav-tab" id="tab-historico" onclick="goTab('historico',this)">📋 Histórico</div>
   <div class="nav-tab" id="tab-config" onclick="goTab('config',this)">⚙️ Config</div>
 </div>
 
+<!-- ABA JORNADAS SASCAR (eventos que o motorista marca no tablet da Sascar) -->
+<div class="page on" id="page-sascar">
+  <div class="sj-filtros">
+    <div class="filter-row" id="sj-periodo" style="margin:0">
+      <button class="fbtn on" data-p="hoje" onclick="sjPeriodo('hoje')">Hoje</button>
+      <button class="fbtn" data-p="ontem" onclick="sjPeriodo('ontem')">Ontem</button>
+      <button class="fbtn" data-p="7d" onclick="sjPeriodo('7d')">7 dias</button>
+      <button class="fbtn" data-p="30d" onclick="sjPeriodo('30d')">30 dias</button>
+    </div>
+    <div class="linha">
+      <input id="sj-frota" type="search" placeholder="Caminhão (ex.: VP-183)" onchange="sjCarregar()">
+      <input id="sj-mot" type="search" placeholder="Motorista" oninput="sjDesenhar()">
+    </div>
+  </div>
+  <div id="sj-conteudo"><div class="empty">Carregando…</div></div>
+</div>
+
 <!-- ABA INICIAR -->
-<div class="page on" id="page-iniciar">
+<div class="page" id="page-iniciar">
   <div class="banner-check" id="banner-checklist" style="display:none">
     <div class="bi">✅</div>
     <div>
@@ -465,6 +509,7 @@ function goTab(id, el) {
   if (pg) pg.className = 'page on';
   if (el) el.className = 'nav-tab on';
 
+  if (id === 'sascar')    sjCarregar();
   if (id === 'finalizar') carregarViagensAbertas();
   if (id === 'historico') carregarHistorico();
   if (id === 'config')    carregarConfig();
@@ -473,7 +518,83 @@ function goTab(id, el) {
 window.onload = function() {
   // Esconde as abas Histórico e Config se necessário
   carregarConfig();
+  sjCarregar();
+  setInterval(function(){ var pg=document.getElementById('page-sascar'); if(!document.hidden && pg && pg.className.indexOf('on')>=0 && SJ.periodo!=='30d') sjCarregar(true); }, 5*60000);
 };
+
+/* ══ JORNADAS SASCAR ══════════════════════════════════════════════════════
+   Eventos que o motorista marca no tablet da Sascar (SasMDT): início de jornada, dirigindo,
+   pausa, refeição, espera, encerrar. A Integração Sascar lê a cada 5 min (manual 7.2, sem cobrança).
+   Servidor antigo (sem sas_jornada): mostra aviso e o resto da tela continua igual. */
+var SJ = {periodo:'hoje', dados:null, carregando:false, erro:''};
+function sjEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function sjIso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function sjDatas(){ var h=new Date(), d=function(n){ var x=new Date(h); x.setDate(x.getDate()-n); return sjIso(x); };
+  return SJ.periodo==='ontem'?[d(1),d(1)]:SJ.periodo==='7d'?[d(6),d(0)]:SJ.periodo==='30d'?[d(29),d(0)]:[d(0),d(0)]; }
+function sjDur(m){ m=Math.round(+m||0); if(m<60) return m+' min'; return Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):''); }
+function sjHora(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/); return m? m[3]+'/'+m[2]+' '+m[4]+':'+m[5] : ''; }
+function sjUser(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
+function sjPeriodo(p){ SJ.periodo=p; var bs=document.querySelectorAll('#sj-periodo .fbtn'); for(var i=0;i<bs.length;i++) bs[i].className='fbtn'+(bs[i].getAttribute('data-p')===p?' on':''); sjCarregar(); }
+function sjCarregar(silencioso){
+  var url=String(window.TWM_SASCAR_URL||'').trim(), u=sjUser(), el=document.getElementById('sj-conteudo');
+  if(!el) return;
+  if(!url){ SJ.erro='Integração Sascar não configurada.'; sjDesenhar(); return; }
+  if(!u.email||!u.sessionToken){ SJ.erro='Entre no DataLink (tela inicial) para ver as jornadas.'; sjDesenhar(); return; }
+  var dt=sjDatas(), fr=(document.getElementById('sj-frota').value||'').trim();
+  var q='action=sas_jornada&email='+encodeURIComponent(u.email)+'&token='+encodeURIComponent(u.sessionToken)+'&de='+dt[0]+'&ate='+dt[1]+(fr?'&frota='+encodeURIComponent(fr):'')+'&_='+Date.now();
+  SJ.carregando=true; if(!silencioso && !SJ.dados) el.innerHTML='<div class="empty">Carregando…</div>';
+  var chave=q.replace(/&_=\d+/,''); SJ.chave=chave;
+  fetch(url+'?'+q).then(function(r){ return r.json(); }).then(function(j){
+    if(SJ.chave!==chave) return;
+    SJ.carregando=false;
+    if(j && j.ok){ SJ.dados=j; SJ.erro=''; }
+    else { SJ.dados=null; SJ.erro = /desconhecida/i.test((j&&j.msg)||'') ? 'A Integração Sascar ainda está na versão antiga, sem as jornadas. Assim que a versão 1.3 for implantada, elas aparecem aqui.' : ((j&&j.msg)||'Não foi possível buscar as jornadas.'); }
+    sjDesenhar();
+  }).catch(function(){ if(SJ.chave!==chave) return; SJ.carregando=false; if(!SJ.dados){ SJ.erro='Sem conexão com o servidor. Tente de novo.'; } sjDesenhar(); });
+}
+function sjDesenhar(){
+  var el=document.getElementById('sj-conteudo'); if(!el) return;
+  if(SJ.erro && !SJ.dados){ el.innerHTML='<div class="sj-aviso">⚠ '+sjEsc(SJ.erro)+'</div>'; return; }
+  var d=SJ.dados; if(!d){ el.innerHTML='<div class="empty">Carregando…</div>'; return; }
+  var busca=(document.getElementById('sj-mot').value||'').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  var nn=function(s){ return String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); };
+  var js=(d.jornadas||[]).filter(function(j){ return !busca || nn(j.motorista).indexOf(busca)>=0; });
+  var vs=(d.vinculos||[]).filter(function(v){ return !busca || nn(v.motorista).indexOf(busca)>=0; });
+  var h='';
+  if(!d.total_eventos && !(d.jornadas||[]).length){
+    h+='<div class="sj-aviso"><b>Nenhuma jornada marcada neste período.</b><br>As jornadas aparecem aqui quando o motorista marca no <b>tablet da Sascar</b> dentro do caminhão '
+      +'(início de jornada, dirigindo, refeição, pausa, espera e encerrar). A busca é automática a cada 5 minutos'
+      +(d.coletado_em?' — última busca '+sjEsc(new Date(d.coletado_em).toLocaleString('pt-BR'))+'.':'.')
+      +(d.ligado===false?'<br>⚠ A conexão "Jornada do motorista" está desligada no Rastreamento → ⚙ Conexões.':'')+'</div>';
+    el.innerHTML=h; return;
+  }
+  var and=js.filter(function(j){ return j.em_andamento; }).length, dir=js.reduce(function(s,j){ return s+(j.min&&j.min.dirigindo||0); },0), sem=js.filter(function(j){ return j.sem_encerramento; }).length;
+  h+='<div class="stats"><div class="scard r"><div class="sn">'+js.length+'</div><div class="sl">Jornadas</div></div><div class="scard g"><div class="sn">'+and+'</div><div class="sl">Em andamento</div></div>'
+    +'<div class="scard d"><div class="sn">'+sjDur(dir)+'</div><div class="sl">Dirigindo</div></div><div class="scard t"><div class="sn">'+sem+'</div><div class="sl">Sem encerrar</div></div></div>';
+  var cores={dirigindo:'#64D2FF',refeicao:'#10B981',pausa:'#A855F7',espera:'#F59E0B',parada:'#7A7890'}, nomes={dirigindo:'Dirigindo',refeicao:'Refeição',pausa:'Pausa',espera:'Espera',parada:'Parado'};
+  js.forEach(function(j){
+    var tot=j.min_total||1, cls=j.em_andamento?'and':(j.sem_encerramento?'sem':'');
+    var tag=j.em_andamento?'<span class="sj-tag and">Em andamento</span>':(j.sem_encerramento?'<span class="sj-tag sem">Sem encerrar</span>':'<span class="sj-tag fim">Encerrada</span>');
+    var barra=Object.keys(cores).map(function(k){ var m=j.min&&j.min[k]||0; return m?'<i style="width:'+(m/tot*100).toFixed(1)+'%;background:'+cores[k]+'"></i>':''; }).join('');
+    var leg=Object.keys(cores).filter(function(k){ return j.min&&j.min[k]; }).map(function(k){ return '<span style="--c:'+cores[k]+'">'+nomes[k]+' <b>'+sjDur(j.min[k])+'</b></span>'; }).join('');
+    h+='<div class="sj-card '+cls+'"><div class="sj-top"><div><div class="sj-mot">'+sjEsc(j.motorista||'Motorista sem nome')+'</div>'
+      +'<div class="sj-sub">🚚 '+sjEsc((j.caminhoes||[]).join(', ')||'—')+(j.reserva?' · reserva: '+sjEsc(j.reserva):'')+'</div></div>'+tag+'</div>'
+      +'<div class="sj-info"><span>Início <b>'+sjEsc(sjHora(j.inicio))+'</b>'+(j.inicio_marcado?'':' <small>(antes do período)</small>')+'</span>'
+      +'<span>'+(j.fim?'Fim <b>'+sjEsc(sjHora(j.fim))+'</b>':'Último evento <b>'+sjEsc(j.ultimo_evento||'')+' '+sjEsc(sjHora(j.ultimo_em))+'</b>')+'</span>'
+      +'<span>Total <b>'+sjDur(j.min_total)+'</b></span>'+(j.km?'<span>Rodou <b>'+Number(j.km).toLocaleString('pt-BR')+' km</b></span>':'')+'</div>'
+      +'<div class="sj-barra" data-twm-cor="manter">'+barra+'</div><div class="sj-leg" data-twm-cor="manter">'+leg+'</div>'
+      +((j.local_ini||j.local_fim)?'<div class="sj-info"><span>📍 '+sjEsc(j.local_ini||'')+(j.local_fim&&j.local_fim!==j.local_ini?' → '+sjEsc(j.local_fim):'')+'</span></div>':'')
+      +'</div>';
+  });
+  if(!js.length) h+='<div class="empty">Nenhuma jornada para esse filtro.</div>';
+  if(vs.length){
+    vs.sort(function(a,b){ return a.data<b.data?1:a.data>b.data?-1:String(a.frota).localeCompare(String(b.frota)); });
+    h+='<div class="sj-tit">Quem dirigiu cada caminhão</div><table class="sj-tab"><thead><tr><th>Dia</th><th>Caminhão</th><th>Motorista</th><th class="n">Dirigindo</th></tr></thead><tbody>'
+      +vs.map(function(v){ return '<tr><td>'+sjEsc(v.data.slice(8,10)+'/'+v.data.slice(5,7))+'</td><td><b>'+sjEsc(v.frota||v.placa)+'</b></td><td>'+sjEsc(v.motorista)+'</td><td class="n">'+sjDur(v.min_dirigindo)+'</td></tr>'; }).join('')
+      +'</tbody></table><div class="sj-aviso" style="margin-top:10px;font-size:12px">Essa ligação motorista × caminhão também é usada no <b>Eficiência Diesel</b>: o KM e os litros de cada dia vão para quem dirigiu.</div>';
+  }
+  el.innerHTML=h;
+}
 </script>
 <script>
 // ══ SERVICE WORKER + AUTO-ATUALIZAÇÃO SILENCIOSA ══
