@@ -307,17 +307,21 @@ function overpass(q){
   return tenta('https://overpass-api.de/api/interpreter').catch(function(){ return tenta('https://overpass.kumi.systems/api/interpreter'); });
 }
 // junta as oficinas do Google (vindas do servidor) com as do mapa aberto, sem repetir nome
-function mesclar(a, b){ var v={}, out=[]; (a||[]).concat(b||[]).forEach(function(o){ var k=String(o.nome||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'').slice(0,18); if(!k||v[k]) return; v[k]=1; out.push(o); }); return out.slice(0,15); }
+// ordem das oficinas: 1º faz socorro (nome/descrição), 2º diesel/pesados mais populares (avaliações do Google), 3º demais; perto desempata
+var RX_SOCORRO=/socorr/i, RX_DIESEL=/diesel|caminh|truck|pesad|carreta|scania|volvo|mercedes|iveco|\bdaf\b|volks|bomba injetora|turbina/i, RAIO_KM=40;
+function rankOficina(o){ var t=[o.nome,o.descricao,o.tipo].join(' '), soc=o.socorro||RX_SOCORRO.test(t), die=o.diesel||RX_DIESEL.test(t), pop=(+o.n_avaliacoes||0)*((+o.avaliacao||3)/5), d=+o.dist_km||0; return (soc?0:2e6)+(die?0:1e6)-pop/(1+d/40)+d/100; }
+function mesclar(a, b){ var v={}, out=[]; (a||[]).concat(b||[]).forEach(function(o){ var k=String(o.nome||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'').slice(0,18); if(!k||v[k]) return; v[k]=1; out.push(o); }); out.sort(function(x,y){ return rankOficina(x)-rankOficina(y); }); return out.slice(0,15); }
 function telefoneDe(t){ return t.phone||t['contact:phone']||t['contact:mobile']||t.mobile||t['contact:whatsapp']||''; }
 function buscarArredores(){
   var pb=posBusca(); if(!pb) return Promise.resolve();
   var la=pb.lat, lo=pb.lon;
-  var q='[out:json][timeout:25];('
-    +'nwr(around:25000,'+la+','+lo+')["shop"~"car_repair|truck_repair|tyres"];'
-    +'nwr(around:25000,'+la+','+lo+')["craft"="mechanic"];'
-    +'nwr(around:25000,'+la+','+lo+')["service:vehicle:truck_repair"="yes"];'
-    +'nwr(around:40000,'+la+','+lo+')["amenity"="fuel"];'
-    +');out center tags 400;';
+  var R=RAIO_KM*1000;
+  var q='[out:json][timeout:40];('
+    +'nwr(around:'+R+','+la+','+lo+')["shop"~"car_repair|truck_repair|tyres"];'
+    +'nwr(around:'+R+','+la+','+lo+')["craft"="mechanic"];'
+    +'nwr(around:'+R+','+la+','+lo+')["service:vehicle:truck_repair"="yes"];'
+    +'nwr(around:30000,'+la+','+lo+')["amenity"="fuel"];'
+    +');out center tags 2500;';
   return overpass(q).then(function(j){
     var ofs=[], postos=[];
     (j.elements||[]).forEach(function(e){
@@ -325,13 +329,19 @@ function buscarArredores(){
       var d=distKm({lat:la,lon:lo},{lat:lat,lon:lon});
       if(t.amenity==='fuel'){ postos.push({nome:t.name||t.brand||'Posto de combustível', lat:lat, lon:lon, dist_km:Math.round(d*10)/10, telefone:telefoneDe(t), rumo:rumoEntre({lat:la,lon:lo},{lat:lat,lon:lon})}); return; }
       var nome=t.name||t.brand||''; if(!nome) return;
-      var txt=(nome+' '+(t.description||'')+' '+(t['service:vehicle:truck_repair']||'')+' '+(t.shop||'')).toLowerCase();
-      var pesado=/diesel|caminh|truck|pesad|carreta|cavalo|scania|volvo|mercedes|iveco|daf|man |bomba injetora|turbina|eletric[ao] diesel|truck_repair|yes/.test(txt);
+      if(d>RAIO_KM) return;
+      var desc=String(t.description||t.note||'').slice(0,300);
+      var txt=(nome+' '+desc+' '+(t.shop||'')).toLowerCase();
+      var pesado=t['service:vehicle:truck_repair']==='yes' || t.shop==='truck_repair' || RX_DIESEL.test(txt);
+      var soc=RX_SOCORRO.test(nome+' '+desc);
       var end=[t['addr:street'],t['addr:housenumber'],t['addr:city']].filter(Boolean).join(', ');
-      ofs.push({nome:nome, telefone:telefoneDe(t), lat:lat, lon:lon, dist_km:Math.round(d*10)/10, endereco:end, tipo:pesado?'diesel / pesados':(t.shop==='tyres'?'borracharia':'mecânica'), _p:(pesado?0:1)*100+(telefoneDe(t)?0:20)+d});
+      ofs.push({nome:nome, telefone:telefoneDe(t), lat:lat, lon:lon, dist_km:Math.round(d*10)/10, endereco:end, descricao:desc, socorro:soc, diesel:pesado,
+                tipo:pesado?'diesel / pesados':(t.shop==='tyres'?'borracharia':'mecânica'), _p:(soc?0:2000)+(pesado?0:1000)+(telefoneDe(t)?0:50)+d});
     });
     ofs.sort(function(a,b){ return a._p-b._p; });
-    var doMapa=ofs.slice(0,12).map(function(o){ delete o._p; return o; });
+    // só oficinas diesel / de socorro; as comuns entram apenas se houver poucas (menos de 6)
+    var boas=ofs.filter(function(o){ return o.socorro||o.diesel; });
+    var doMapa=(boas.length>=6?boas:boas.concat(ofs.filter(function(o){ return !o.socorro&&!o.diesel; }).slice(0,6-boas.length))).slice(0,12).map(function(o){ delete o._p; return o; });
     S.oficinas=mesclar(S.oficinas.filter(function(o){ return o.tipo==='Google'; }), doMapa);
     // próximo posto na direção em que o caminhão vai (±50°); parado ou sem rumo: o mais perto
     postos.sort(function(a,b){ return a.dist_km-b.dist_km; });
@@ -446,7 +456,7 @@ function blocoArredores(){
 }
 function blocoOficinas(){
   var h='<div class="box"><h3>🔧 Oficinas diesel na região</h3>';
-  if(S.oficinas.length) h+=S.oficinas.map(function(o){ return '<div class="of"><div class="n"><b>'+esc(o.nome)+'</b><span>'+esc(o.tipo)+' · '+km(o.dist_km)+' km'+(o.endereco?' · '+esc(o.endereco):'')+'</span></div>'+(o.telefone?'<a class="tel" href="'+telLink(o.telefone)+'">📞 Ligar</a>':'<a class="tel" style="background:var(--azul)" href="'+mapsPonto(o.lat,o.lon)+'" target="_blank" rel="noopener">Mapa</a>')+'</div>'; }).join('');
+  if(S.oficinas.length) h+=S.oficinas.map(function(o){ return '<div class="of"><div class="n"><b>'+(o.socorro?'🆘 ':'')+esc(o.nome)+'</b><span>'+(o.socorro?'<b style="color:var(--red)">faz socorro</b> · ':'')+(o.avaliacao?'⭐ '+esc(String(o.avaliacao).replace('.',','))+' ('+esc(o.n_avaliacoes||0)+') · ':'')+esc(o.tipo==='Google'?(o.diesel?'diesel / pesados':'oficina'):o.tipo)+' · '+km(o.dist_km)+' km'+(o.endereco?' · '+esc(o.endereco):'')+'</span></div>'+(o.telefone?'<a class="tel" href="'+telLink(o.telefone)+'">📞 Ligar</a>':'<a class="tel" style="background:var(--azul)" href="'+mapsPonto(o.lat,o.lon)+'" target="_blank" rel="noopener">Mapa</a>')+'</div>'; }).join('');
   else h+='<p>'+(S.pos?'Não achei oficinas cadastradas no mapa aberto perto de você.':'Sem localização para buscar oficinas.')+'</p>';
   h+='<div class="acoes"><a class="btn" href="'+mapsBusca()+'" target="_blank" rel="noopener">🗺 Ver oficinas diesel no Google Maps</a></div></div>';
   return h;
