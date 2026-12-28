@@ -307,6 +307,28 @@
   .empty-state p  { font-size: 13px; line-height: 1.5; }
 
   /* ── MODAL ───────────────────────────────────── */
+  /* balão do caminhão na garagem */
+  .gar-card{cursor:pointer;transition:transform .12s,box-shadow .12s}
+  .gar-card:active{transform:scale(.97)}
+  .gar-card.sel{border-color:#4F46E5!important;box-shadow:0 0 0 3px rgba(79,70,229,.25)}
+  .balao{position:absolute;z-index:900;width:min(340px,calc(100vw - 20px));background:var(--surface,#fff);color:var(--text,#111);border:1px solid rgba(127,127,127,.28);
+         border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.28);padding:14px 14px 12px;animation:balaoIn .16s ease-out}
+  @keyframes balaoIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+  .balao .seta{position:absolute;width:14px;height:14px;background:inherit;border-left:1px solid rgba(127,127,127,.28);border-top:1px solid rgba(127,127,127,.28);transform:rotate(45deg);top:-8px}
+  .balao.cima .seta{top:auto;bottom:-8px;transform:rotate(225deg)}
+  .balao .b-top{display:flex;align-items:flex-start;gap:8px}
+  .balao .b-top h3{font-size:19px;font-weight:800;margin:0;line-height:1.15}
+  .balao .b-top small{display:block;font-size:12px;opacity:.65;font-weight:600}
+  .balao .b-x{margin-left:auto;border:0;background:rgba(127,127,127,.15);color:inherit;width:30px;height:30px;border-radius:50%;font-size:15px;cursor:pointer}
+  .balao .b-pill{display:inline-block;margin:8px 0 4px;background:rgba(79,70,229,.12);color:#4F46E5;font-weight:800;font-size:11px;letter-spacing:.4px;padding:4px 9px;border-radius:8px}
+  .balao .b-lin{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:7px 0;border-top:1px solid rgba(127,127,127,.14)}
+  .balao .b-lin span:first-child{opacity:.65}
+  .balao .b-lin span:last-child{font-weight:700;text-align:right}
+  .balao .b-box{margin-top:8px;padding:9px 10px;border-radius:11px;font-size:12.5px;line-height:1.45}
+  .balao .b-ok{background:rgba(52,199,89,.12);color:#15803D;font-weight:700}
+  .balao .b-man{background:rgba(239,68,68,.09);border:1px solid rgba(239,68,68,.22)}
+  .balao .b-tank{height:8px;border-radius:5px;background:rgba(127,127,127,.2);overflow:hidden;margin-top:5px}
+  .balao .b-tank i{display:block;height:100%;border-radius:5px}
   .modal-overlay {
     display: none;
     position: fixed; inset: 0;
@@ -1547,6 +1569,8 @@ function renderDashboard() {
   vis.forEach(function(it){ groups[it.v.status].push(it); });
 
   var sections = document.getElementById('sections');
+  // balão aberto: guarda qual era para reabrir no card novo depois de redesenhar
+  var _balaoAntes = null; try { var _bA = document.getElementById('balaoGar'); if (_bA) _balaoAntes = _bA.getAttribute('data-frota'); fecharBalao(); } catch (e) {}
   sections.innerHTML = '';
 
   visSV.sort(function(a, b) { return b.nAlertas - a.nAlertas; });
@@ -1555,12 +1579,15 @@ function renderDashboard() {
     secG.className = 'section';
     secG.innerHTML = '<div class="section-header"><div class="section-label"><span class="section-dot dot-garagem"></span>NA GARAGEM — RASTREADOR</div><span class="section-count">' + garVis.length + '</span></div>'
       + '<div class="section-nota">Caminhões da TWM dentro da garagem (cerca da Sascar) que não estão na programação de hoje.</div>'
-      + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px">' + garVis.map(function(g) {
-          return '<div style="background:var(--card,#fff);border:1px solid rgba(127,127,127,.25);border-radius:12px;padding:8px 11px;min-width:96px">'
+      + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px">' + garVis.map(function(g, gi) {
+          return '<div class="gar-card" role="button" tabindex="0" onclick="balaoGar(event,' + gi + ')" title="Toque para ver a situação do caminhão" style="background:var(--card,#fff);border:1px solid rgba(127,127,127,.25);border-radius:12px;padding:8px 11px;min-width:96px">'
             + '<div style="font-weight:800;font-size:15px">🏠 ' + esc(g.frota) + '</div>'
             + '<div style="font-size:11px;opacity:.7">' + esc(g.placa || '') + (g.desde ? ' · desde ' + esc(sasHora(g.desde)) : '') + '</div></div>';
         }).join('') + '</div>';
     sections.appendChild(secG);
+    window._garVis = garVis;
+    if (_balaoAntes) { var _iB = garVis.findIndex(function(x) { return (x.frota || x.placa) === _balaoAntes; }), _cB = secG.querySelectorAll('.gar-card')[_iB];
+      if (_iB >= 0 && _cB) setTimeout(function() { balaoGar({currentTarget: _cB, stopPropagation: function(){}}, _iB); }, 0); }
   }
   if (!vis.length && !visSV.length && garVis.length) {
     document.getElementById('timestamp').textContent = 'Última atualização: ' + new Date().toLocaleString('pt-BR');
@@ -1816,6 +1843,122 @@ function openModal(v) {
 
   document.getElementById('modalOverlay').classList.add('open');
 }
+
+// ── Balão do caminhão NA GARAGEM (rastreador): toque no card mostra a situação ──
+var _sasComb = null, _sasCombPedido = null;
+function sasUser() { try { return JSON.parse(localStorage.getItem('twm_user_cache') || '{}') || {}; } catch (e) { return {}; } }
+function sasGet(acao, extra) {
+  var u = sasUser(); if (!u.email || !u.sessionToken) return Promise.resolve(null);
+  var q = 'action=' + acao + '&email=' + encodeURIComponent(u.email) + '&token=' + encodeURIComponent(u.sessionToken) + (extra || '') + '&_=' + Date.now();
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, to = setTimeout(function(){ try { ctl && ctl.abort(); } catch (e) {} }, 12000);
+  return fetch(SAS_GAR_URL + '?' + q, ctl ? {cache: 'no-store', signal: ctl.signal} : {cache: 'no-store'})
+    .then(function(r) { return r.json(); }).then(function(j) { clearTimeout(to); return j; }).catch(function() { clearTimeout(to); return null; });
+}
+// nível do tanque de todos (só quem tem Rastreamento; sem permissão, o balão segue sem o combustível)
+function sasCombustivelAtual() {
+  if (_sasComb && Date.now() - _sasComb.t < 5 * 60000) return Promise.resolve(_sasComb.m);
+  if (_sasCombPedido) return _sasCombPedido;
+  var hoje = new Date(), d = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
+  _sasCombPedido = sasGet('sas_combustivel', '&de=' + d + '&ate=' + d).then(function(j) {
+    _sasCombPedido = null; var m = {};
+    if (j && j.ok && j.atual) j.atual.forEach(function(c) { if (c.frota) m[chaveFlex(c.frota)] = c; if (c.placa) m['P' + String(c.placa).toUpperCase().replace(/[^A-Z0-9]/g, '')] = c; });
+    (j && j.ok && j.consumo || []).forEach(function(c) { var x = m[chaveFlex(c.frota)]; if (x) x.hoje = c; });
+    _sasComb = {t: Date.now(), m: m, ok: !!(j && j.ok)}; return m;
+  });
+  return _sasCombPedido;
+}
+function fmtNum(n) { return (n === '' || n === null || n === undefined || isNaN(+n)) ? '' : Math.round(+n).toLocaleString('pt-BR'); }
+function haTempo(ms) {
+  if (!ms) return ''; var m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (m < 60) return m + ' min'; var h = Math.floor(m / 60); if (h < 48) return h + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+  return Math.floor(h / 24) + ' dias';
+}
+function fecharBalao() {
+  var b = document.getElementById('balaoGar'); if (b) b.remove();
+  document.querySelectorAll('.gar-card.sel').forEach(function(c) { c.classList.remove('sel'); });
+}
+function balaoGar(ev, i) {
+  ev && ev.stopPropagation();
+  var g = (window._garVis || [])[i]; if (!g) return;
+  var card = ev && ev.currentTarget;
+  var jaAberto = document.getElementById('balaoGar');
+  if (jaAberto && jaAberto.getAttribute('data-i') === String(i)) { fecharBalao(); return; }
+  fecharBalao();
+  if (card) card.classList.add('sel');
+  var frota = g.frota || '', placa = g.placa || '';
+  var b = document.createElement('div'); b.className = 'balao'; b.id = 'balaoGar'; b.setAttribute('data-i', i); b.setAttribute('data-frota', frota || placa);
+  b.onclick = function(e) { e.stopPropagation(); };
+  b.innerHTML = '<div class="seta"></div>' + conteudoBalao(g, null, null);
+  document.body.appendChild(b);
+  posicionarBalao(b, card);
+  // KM conferido e combustível chegam depois (sem travar o balão)
+  var kmP = sasGet('sas_km', '&frota=' + encodeURIComponent(frota) + '&placa=' + encodeURIComponent(placa));
+  var cbP = sasCombustivelAtual();
+  Promise.all([kmP, cbP]).then(function(r) {
+    var atual = document.getElementById('balaoGar'); if (!atual || atual.getAttribute('data-i') !== String(i)) return;
+    var cm = r[1] || {}, comb = cm[chaveFlex(frota)] || cm['P' + String(placa).toUpperCase().replace(/[^A-Z0-9]/g, '')] || null;
+    atual.innerHTML = '<div class="seta"></div>' + conteudoBalao(g, r[0] || {}, comb);
+    posicionarBalao(atual, card);
+  });
+}
+function conteudoBalao(g, km, comb) {
+  var frota = g.frota || '', placa = g.placa || '';
+  var desdeMs = sasMs(g.desde), posMs = sasMs(g.posicao_em);
+  var h = '<div class="b-top"><div><h3>🏠 ' + esc(frota || placa) + '</h3><small>' + esc(placa) + '</small></div>'
+        + '<button class="b-x" onclick="fecharBalao()" aria-label="Fechar">✕</button></div>';
+  h += '<div class="b-pill">NA GARAGEM · FORA DA PROGRAMAÇÃO DE HOJE</div>';
+  h += '<div class="b-lin"><span>Na garagem desde</span><span>' + (g.desde ? esc(sasHora(g.desde)) + ' <span style="opacity:.6;font-weight:600">(' + haTempo(desdeMs) + ')</span>' : '—') + '</span></div>';
+  if (g.ultima_saida) h += '<div class="b-lin"><span>Última saída</span><span>' + esc(sasHora(g.ultima_saida)) + '</span></div>';
+  h += '<div class="b-lin"><span>Rastreador</span><span>' + (posMs ? 'atualizado há ' + haTempo(posMs) : '—') + '</span></div>';
+  // KM (Sascar, conferido)
+  var kmTxt = km === null ? '<span style="opacity:.5">carregando…</span>'
+            : (km && km.achou && km.km !== '') ? fmtNum(km.km) + ' km' + (km.status === 'FALHA' ? ' <span style="color:#ef4444">⚠</span>' : '')
+            : '—';
+  h += '<div class="b-lin"><span>KM (rastreador)</span><span>' + kmTxt + '</span></div>';
+  if (km && km.status === 'FALHA' && km.motivo) h += '<div style="font-size:11.5px;color:#ef4444;margin-top:-3px">⚠ ' + esc(km.motivo) + '</div>';
+  // Combustível
+  if (comb === null && km === null) h += '<div class="b-lin"><span>Tanque</span><span style="opacity:.5">carregando…</span></div>';
+  else if (comb && comb.nivel !== '' && comb.nivel !== null && comb.nivel !== undefined) {
+    var n = Math.max(0, Math.min(100, +comb.nivel)), cor = n <= 20 ? '#ef4444' : n <= 40 ? '#f59e0b' : '#22c55e';
+    h += '<div class="b-lin" style="display:block"><div style="display:flex;justify-content:space-between"><span style="opacity:.65">Tanque</span><span style="font-weight:800;color:' + cor + '">' + n + '%</span></div>'
+       + '<div class="b-tank"><i style="width:' + n + '%;background:' + cor + '"></i></div></div>';
+    if (comb.hoje && +comb.hoje.km > 0) h += '<div class="b-lin"><span>Hoje</span><span>' + fmtNum(comb.hoje.km) + ' km' + (comb.hoje.media ? ' · ' + String(comb.hoje.media).replace('.', ',') + ' km/L' : '') + '</span></div>';
+  }
+  // Carretas do conjunto (cadastro)
+  var cs = vpCarretas[chaveFlex(frota)] || [];
+  if (cs.length) h += '<div class="b-lin"><span>Carretas</span><span>' + esc(cs.join(' / ')) + '</span></div>';
+  // Manutenção do conjunto
+  var al = {os: [], pends: []}; try { al = getAlertas({cavalo: placa || frota, _vp: frota}) || al; } catch (e) {}
+  if (!al.os.length && !al.pends.length) h += '<div class="b-box b-ok">✅ Sem O.S. ou pendência aberta no conjunto</div>';
+  else {
+    h += '<div class="b-box b-man"><div style="font-weight:800;color:#ef4444;margin-bottom:4px">🔧 ' + al.os.length + ' O.S. · ' + al.pends.length + ' pendência(s)</div>';
+    al.os.slice(0, 4).forEach(function(o) {
+      var sv = (o.servicos || []).map(function(x) { return x.descricao || x.tipo; }).filter(Boolean);
+      h += '<div>• <b>' + esc(o._orig || frota) + '</b> ' + esc(sv.slice(0, 2).join(', ') || o.id || 'O.S.') + (sv.length > 2 ? ' +' + (sv.length - 2) : '') + '</div>';
+    });
+    al.pends.slice(0, 3).forEach(function(p) { h += '<div>⚠ <b>' + esc(p._orig || frota) + '</b> ' + esc(p.descricao || p.tipo || 'Pendência') + '</div>'; });
+    if (al.os.length > 4 || al.pends.length > 3) h += '<div style="opacity:.7">… e mais</div>';
+    h += '</div>';
+  }
+  return h;
+}
+function posicionarBalao(b, card) {
+  var vw = document.documentElement.clientWidth, sx = window.scrollX || 0, sy = window.scrollY || 0;
+  var bw = b.offsetWidth, bh = b.offsetHeight, seta = b.querySelector('.seta');
+  if (!card) { b.style.left = (sx + (vw - bw) / 2) + 'px'; b.style.top = (sy + 80) + 'px'; if (seta) seta.style.display = 'none'; return; }
+  var r = card.getBoundingClientRect(), left = Math.max(10, Math.min(vw - bw - 10, r.left + r.width / 2 - bw / 2));
+  var embaixo = (window.innerHeight - r.bottom) >= bh + 16 || r.top < bh + 16;
+  b.classList.toggle('cima', !embaixo);
+  b.style.left = (sx + left) + 'px';
+  b.style.top = (embaixo ? sy + r.bottom + 10 : sy + r.top - bh - 10) + 'px';
+  if (seta) seta.style.left = Math.max(14, Math.min(bw - 28, r.left + r.width / 2 - left - 7)) + 'px';
+  // garante que o balão fique à vista
+  var br = b.getBoundingClientRect();
+  if (br.bottom > window.innerHeight || br.top < 0) b.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+}
+document.addEventListener('click', function() { fecharBalao(); });
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') fecharBalao(); });
+window.addEventListener('resize', fecharBalao);
 
 function closeModal(e) {
   if (!e || e.target === document.getElementById('modalOverlay')) {
