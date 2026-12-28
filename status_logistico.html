@@ -535,6 +535,19 @@
 <script src="twm-visual.js"></script>
 <script src="twm-prioridade.js"></script>
 <script src="twm-frota.js"></script>
+<script src="twm-vencimentos.js"></script>
+<style data-twm-cor="manter">
+  .dv-sec { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .dv-tit { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .dv-eq { font-size: 12px; font-weight: 800; margin: 8px 0 4px; }
+  .dv-it { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; margin-bottom: 3px; background: rgba(127,127,127,.07); border-left: 3px solid #10B981; }
+  .dv-it.vencido { border-left-color: #DC2626; background: rgba(220,38,38,.10); }
+  .dv-it.vence { border-left-color: #F59E0B; background: rgba(245,158,11,.10); }
+  .dv-it.atencao { border-left-color: #EAB308; }
+  .dv-it b { font-weight: 700; }
+  .dv-it span { color: var(--muted); text-align: right; white-space: nowrap; }
+  .dv-it.vencido span { color: #DC2626; font-weight: 700; } .dv-it.vence span { color: #D97706; font-weight: 700; }
+</style>
 </head>
 <body>
 <script>
@@ -1841,7 +1854,50 @@ function openModal(v) {
     return '<div class="modal-row"><label>' + r[0] + '</label><span>' + r[1] + '</span></div>';
   }).join('');
 
+  document.getElementById('modalRows').insertAdjacentHTML('beforeend', '<div class="dv-sec" id="modalDocs" data-twm-cor="manter"><div class="dv-tit"><span>📑 Documentos e certificados</span></div><div style="font-size:12px;color:var(--muted)">Carregando…</div></div>');
+  preencherDocsModal(v);
   document.getElementById('modalOverlay').classList.add('open');
+}
+
+// ── Vencimentos de documentos e certificados (módulo Documentação) no detalhe do caminhão ──
+function equipsDoConjunto(v) {
+  var lista = [], vistos = {};
+  var add = function(c) { c = String(c || '').trim(); if (!c || c === '—') return; var k = c.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (vistos[k]) return; vistos[k] = 1; lista.push(c); };
+  add(v._vp); add(v.cavalo); add(v.carreta1); add(v.carreta2);
+  try { (vpCarretas[chaveFlex(v._vp || v.cavalo)] || []).forEach(add); } catch (e) {}
+  return lista;
+}
+function htmlDocsEquip(e) {
+  return '<div class="dv-eq">' + esc(e.frota || e.placa || e.rotulo) + (e.frota && e.placa ? ' <span style="color:var(--muted);font-weight:600">' + esc(e.placa) + '</span>' : '') + '</div>'
+    + e.lista.map(function(i) {
+        return '<div class="dv-it ' + i.status + '"><b>' + esc(i.nome) + '</b><span>' + esc(TWMVenc.textoItem(i)) + '</span></div>';
+      }).join('');
+}
+function preencherDocsModal(v) {
+  if (!window.TWMVenc) return;
+  var codigos = equipsDoConjunto(v);
+  var desenhar = function() {
+    var el = document.getElementById('modalDocs'); if (!el) return;
+    var achados = [], usados = {};
+    codigos.forEach(function(c) { var e = TWMVenc.doEquip(c); if (e && !usados[e.chave]) { usados[e.chave] = 1; achados.push(e); } });
+    var h = '<div class="dv-tit"><span>📑 Documentos e certificados</span></div>';
+    if (!achados.length) h += '<div style="font-size:12px;color:var(--muted)">Nenhum documento com validade cadastrado para ' + esc(codigos.join(', ') || 'este conjunto') + '.</div>';
+    else h += achados.map(htmlDocsEquip).join('');
+    el.innerHTML = h;
+  };
+  TWMVenc.carregar().then(desenhar).catch(function() {
+    var el = document.getElementById('modalDocs'); if (el) el.innerHTML = '<div class="dv-tit"><span>📑 Documentos e certificados</span></div><div style="font-size:12px;color:var(--muted)">Não foi possível ler os documentos agora.</div>';
+  });
+}
+// lê os documentos em segundo plano ao abrir a página (e de novo a cada 10 min) para o detalhe abrir já com os vencimentos
+try { if (window.TWMVenc) { TWMVenc.carregar().catch(function(){}); setInterval(function(){ if (!document.hidden) TWMVenc.carregar().catch(function(){}); }, 10 * 60000); } } catch (e) {}
+function resumoDocsBalao(codigos) {
+  if (!window.TWMVenc) return '';
+  var venc = 0, prox = 0, achou = false, usados = {};
+  codigos.forEach(function(c) { var e = TWMVenc.doEquip(c); if (!e || usados[e.chave]) return; usados[e.chave] = 1; achou = true; venc += e.vencidos; prox += e.vencendo; });
+  if (!achou) return '';
+  var txt = venc || prox ? [venc ? venc + ' vencido' + (venc > 1 ? 's' : '') : '', prox ? prox + ' vence' + (prox > 1 ? 'm' : '') + ' em 30 dias' : ''].filter(Boolean).join(' · ') : 'em dia';
+  return '<div class="b-lin"><span>Documentos</span><span style="' + (venc ? 'color:#ef4444;font-weight:800' : prox ? 'color:#f59e0b;font-weight:800' : '') + '">' + esc(txt) + '</span></div>';
 }
 
 // ── Balão do caminhão NA GARAGEM (rastreador): toque no card mostra a situação ──
@@ -1927,6 +1983,7 @@ function conteudoBalao(g, km, comb) {
   // Carretas do conjunto (cadastro)
   var cs = vpCarretas[chaveFlex(frota)] || [];
   if (cs.length) h += '<div class="b-lin"><span>Carretas</span><span>' + esc(cs.join(' / ')) + '</span></div>';
+  h += resumoDocsBalao([frota, placa].concat(cs));
   // Manutenção do conjunto
   var al = {os: [], pends: []}; try { al = getAlertas({cavalo: placa || frota, _vp: frota}) || al; } catch (e) {}
   if (!al.os.length && !al.pends.length) h += '<div class="b-box b-ok">✅ Sem O.S. ou pendência aberta no conjunto</div>';

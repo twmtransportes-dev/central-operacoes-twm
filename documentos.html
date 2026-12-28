@@ -118,6 +118,31 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
 </script>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
+<script src="twm-vencimentos.js"></script>
+<style data-twm-cor="manter">
+.vc-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.vc-kpi{background:var(--bg3);border:1px solid var(--border2);border-radius:12px;padding:10px 6px;text-align:center;cursor:pointer}
+.vc-kpi b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:24px;font-weight:800;line-height:1}
+.vc-kpi span{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.vc-kpi.on{outline:2px solid var(--doc)}
+.vc-kpi.r b{color:#DC2626}.vc-kpi.a b{color:#F59E0B}.vc-kpi.y b{color:#CA8A04}.vc-kpi.g b{color:#10B981}
+.vc-filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.vc-filtros select,.vc-filtros input{flex:1 1 140px;min-width:0;padding:9px 10px;border-radius:10px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font:500 14px 'Barlow',sans-serif}
+.vc-eq{background:var(--bg3);border:1px solid var(--border2);border-left:4px solid #10B981;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.vc-eq.vencido{border-left-color:#DC2626}.vc-eq.vence{border-left-color:#F59E0B}.vc-eq.atencao{border-left-color:#EAB308}
+.vc-eq-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.vc-eq-t b{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800}
+.vc-eq-t small{color:var(--muted);font-size:11.5px}
+.vc-it{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:13px}
+.vc-it:first-of-type{border-top:none}
+.vc-it .st{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;padding:3px 8px;border-radius:20px;white-space:nowrap}
+.vc-it .st.vencido{background:rgba(220,38,38,.14);color:#DC2626}.vc-it .st.vence{background:rgba(245,158,11,.14);color:#D97706}
+.vc-it .st.atencao{background:rgba(234,179,8,.14);color:#A16207}.vc-it .st.ok{background:rgba(16,185,129,.12);color:#059669}
+.vc-it .dt{color:var(--muted);font-size:12px;text-align:right}
+.vc-it a{color:var(--doc);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
+.vc-acoes{display:flex;gap:8px;margin-top:10px}
+.vc-acoes button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font:700 13px 'Barlow',sans-serif;cursor:pointer}
+</style>
 </head>
 <body>
 
@@ -146,6 +171,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
 
 <div class="nav-tabs">
   <div class="nav-tab on" id="tab-buscar" onclick="goTab('buscar',this)">🔍 Buscar</div>
+  <div class="nav-tab" id="tab-vencimentos" onclick="goTab('vencimentos',this)">📅 Vencimentos</div>
   <div class="nav-tab" id="tab-cadastrar" onclick="goTab('cadastrar',this)">➕ Cadastrar</div>
   <div class="nav-tab" id="tab-gerenciar" onclick="goTab('gerenciar',this)">🗂️ Gerenciar</div>
 </div>
@@ -165,6 +191,22 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
     <button class="btn-reg" onclick="buscarDocumentos()">🔍 Buscar</button>
   </div>
   <div id="lista-busca"></div>
+</div>
+
+<!-- ABA VENCIMENTOS (todos) — certificados e documentos de cada equipamento -->
+<div class="page" id="page-vencimentos">
+  <div id="vc-kpis" class="vc-kpis"></div>
+  <div class="vc-filtros">
+    <input id="vc-busca" type="search" placeholder="Frota ou placa" oninput="vcDesenhar()">
+    <select id="vc-tipo" onchange="vcDesenhar()">
+      <option value="">Todos os documentos</option><option value="CIV">CIV</option><option value="CIPP">CIPP</option>
+      <option value="CRONO">Cronotacógrafo</option><option value="IBAMA">Licença IBAMA</option><option value="CRLV">CRLV</option><option value="OUTRO">Outros</option>
+    </select>
+    <select id="vc-equip" onchange="vcDesenhar()"><option value="">Cavalos e carretas</option><option value="CAV">Só cavalos</option><option value="CAR">Só carretas</option></select>
+  </div>
+  <div id="vc-lista"><div class="empty">Carregando…</div></div>
+  <div class="vc-acoes"><button onclick="vcCarregar(true)">🔄 Atualizar</button><button onclick="vcExcel()">⬇ Excel</button></div>
+  <div class="cfg-note" style="margin-top:10px">A data vem do campo <b>Validade</b> do documento ou, se estiver vazio, do nome do arquivo (ex.: <i>CIV RMO-0H36 02-02-2027.pdf</i>). O CRLV vale pelo ano no nome (<i>CRLV 2026</i>). De cada tipo vale o documento mais novo. Documento novo anexado entra sozinho no quadro.</div>
 </div>
 
 <!-- ABA CADASTRAR (admin / permissão documentos_enviar) -->
@@ -687,6 +729,7 @@ function cadastrarDocumento() {
         if (resp.ok) {
           setSyncBar('✅ Documento salvo!', 'ok');
           toast('☁️ Documento enviado com sucesso!' + _txtEconomia(), 'ok');
+          try { if (window.TWMVenc) TWMVenc.limpar(); } catch (eV) {}   // o quadro de vencimentos relê na próxima vez
           document.getElementById('cad-valor').value = '';
           document.getElementById('cad-validade').value = '';
           fileInput.value = '';
@@ -853,6 +896,7 @@ async function loteEnviar(){
   _loteEnviando = false; loteRender();
   var txt = '✅ ' + novos + ' novo(s) · ♻️ ' + subst + ' substituído(s)' + (falhas ? ' · ❌ ' + falhas + ' com erro (toque em Enviar de novo para tentar só os que falharam)' : '') + _txtEconomia();
   document.getElementById('lote-resumo').textContent = txt;
+  try { if (window.TWMVenc && (novos || subst)) TWMVenc.limpar(); } catch (eV) {}
   setSyncBar(falhas ? '⚠️ Envio concluído com erros' : '✅ Envio concluído', falhas ? 'err' : 'ok');
   toast(falhas ? '⚠️ ' + falhas + ' arquivo(s) não enviado(s)' : '☁️ Arquivos enviados!', falhas ? 'err' : 'ok');
 }
@@ -907,6 +951,73 @@ function excluirDocumento(id) {
 }
 
 // ═══════════════════════════════════════════════
+//  VENCIMENTOS (certificados e documentos por equipamento)
+// ═══════════════════════════════════════════════
+var VC = {dados:null, filtroSt:'', erro:'', abrir:[]};
+function vcEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function vcCarregar(forcar){
+  if (!window.TWMVenc) { document.getElementById('vc-lista').innerHTML='<div class="empty">Não foi possível carregar.</div>'; return; }
+  if (!VC.dados) document.getElementById('vc-lista').innerHTML='<div class="empty">Carregando…</div>';
+  if (forcar) setSyncBar('🔄 Atualizando vencimentos…','');
+  TWMVenc.carregar(!!forcar).then(function(d){ VC.dados=d; VC.erro=''; vcDesenhar(); if (forcar) setSyncBar('✅ Vencimentos atualizados','ok'); })
+    .catch(function(){ VC.erro='📵 Não foi possível ler os documentos agora.'; vcDesenhar(); if (forcar) setSyncBar('📵 Sem conexão','err'); });
+}
+function vcAbrir(n){ var d=VC.abrir&&VC.abrir[n]; if(d) abrirDoc(d); }
+function vcFiltroSt(st){ VC.filtroSt = VC.filtroSt===st ? '' : st; vcDesenhar(); }
+function vcItensFiltrados(){
+  var d=VC.dados; if(!d) return [];
+  var busca=(document.getElementById('vc-busca').value||'').toUpperCase().replace(/[^A-Z0-9]/g,''), tipo=document.getElementById('vc-tipo').value, eqf=document.getElementById('vc-equip').value;
+  var vistos={}, out=[];
+  d.lista.forEach(function(e){
+    if (vistos[e.chave]) return; vistos[e.chave]=1;
+    var ehCarreta=/^(RB|RA)/.test(String(e.frota||'').toUpperCase());
+    if (eqf==='CAV' && ehCarreta) return; if (eqf==='CAR' && !ehCarreta) return;
+    if (busca && String((e.frota||'')+(e.placa||'')+(e.rotulo||'')).toUpperCase().replace(/[^A-Z0-9]/g,'').indexOf(busca)<0 && TWMVenc.chaveFrota(busca)!==TWMVenc.chaveFrota(e.frota)) return;
+    var its=e.lista.filter(function(i){
+      if (tipo==='OUTRO' ? i.cat.indexOf('OUTRO')!==0 : (tipo && i.cat!==tipo)) return false;
+      if (VC.filtroSt==='vencido' && i.status!=='vencido') return false;
+      if (VC.filtroSt==='vence' && i.status!=='vence') return false;
+      if (VC.filtroSt==='atencao' && i.status!=='atencao') return false;
+      if (VC.filtroSt==='ok' && i.status!=='ok') return false;
+      return true;
+    });
+    if (its.length) out.push({e:e, itens:its});
+  });
+  var ord={vencido:0,vence:1,atencao:2,ok:3,sem:4};
+  out.forEach(function(x){ x.pior=x.itens[0].status; x.dias=x.itens[0].dias==null?99999:x.itens[0].dias; });
+  out.sort(function(a,b){ return (ord[a.pior]-ord[b.pior]) || (a.dias-b.dias) || String(a.e.frota||a.e.placa).localeCompare(String(b.e.frota||b.e.placa),'pt-BR',{numeric:true}); });
+  return out;
+}
+function vcDesenhar(){
+  var el=document.getElementById('vc-lista'), k=document.getElementById('vc-kpis');
+  if (VC.erro && !VC.dados) { el.innerHTML='<div class="empty">'+VC.erro+'</div>'; k.innerHTML=''; return; }
+  if (!VC.dados) return;
+  var c={vencido:0,vence:0,atencao:0,ok:0}, vistos={};
+  VC.dados.lista.forEach(function(e){ if(vistos[e.chave]) return; vistos[e.chave]=1; e.lista.forEach(function(i){ if(c[i.status]!==undefined) c[i.status]++; }); });
+  var kp=function(st,cls,rot){ return '<div class="vc-kpi '+cls+(VC.filtroSt===st?' on':'')+'" onclick="vcFiltroSt(\''+st+'\')"><b>'+c[st]+'</b><span>'+rot+'</span></div>'; };
+  k.innerHTML=kp('vencido','r','Vencidos')+kp('vence','a','Até 30 dias')+kp('atencao','y','31 a 60 dias')+kp('ok','g','Em dia');
+  var lista=vcItensFiltrados(), rot={vencido:'Vencido',vence:'Vence logo',atencao:'Atenção',ok:'Em dia'}; VC.abrir=[];
+  if (!lista.length) { el.innerHTML='<div class="empty">Nenhum documento com esse filtro.</div>'; return; }
+  el.innerHTML=lista.map(function(x){
+    var e=x.e;
+    return '<div class="vc-eq '+x.pior+'"><div class="vc-eq-t"><b>'+vcEsc(e.frota||e.placa||e.rotulo)+'</b><small>'+vcEsc(e.frota&&e.placa?e.placa:'')+'</small></div>'
+      + x.itens.map(function(i){
+          return '<div class="vc-it"><div><b>'+vcEsc(i.nome)+'</b><div class="dt" style="text-align:left">'+vcEsc(TWMVenc.textoItem(i))+'</div></div>'
+            + '<div style="display:flex;gap:8px;align-items:center"><span class="st '+i.status+'">'+(rot[i.status]||'')+'</span>'
+            + (i.url?'<a href="#" onclick="vcAbrir('+(VC.abrir.push({url:i.url,tipo:i.nome,vinculoValor:(e.frota||e.placa||e.rotulo),nomeArquivo:i.arquivo})-1)+');return false">Abrir</a>':'')+'</div></div>';
+        }).join('')+'</div>';
+  }).join('');
+}
+function vcExcel(){
+  var lista=vcItensFiltrados(); if(!lista.length){ toast('Nada para exportar','err'); return; }
+  var q=function(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }, rot={vencido:'Vencido',vence:'Vence em até 30 dias',atencao:'31 a 60 dias',ok:'Em dia'};
+  var L=[['Frota','Placa','Documento','Validade','Dias','Situação','Arquivo']];
+  lista.forEach(function(x){ x.itens.forEach(function(i){ L.push([x.e.frota,x.e.placa,i.nome,i.validade?TWMVenc.dataBr(i.validade):(i.texto||''),i.dias==null?'':i.dias,rot[i.status]||'',i.arquivo]); }); });
+  var csv='\uFEFF'+L.map(function(l){ return l.map(q).join(';'); }).join('\n'), a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download='vencimentos_documentos.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
+}
+
+// ═══════════════════════════════════════════════
 //  NAVEGAÇÃO
 // ═══════════════════════════════════════════════
 function goTab(id, el) {
@@ -918,6 +1029,7 @@ function goTab(id, el) {
   if (pg) pg.className = 'page on';
   if (el) el.className = 'nav-tab on';
   if (id === 'gerenciar') carregarTodos();
+  if (id === 'vencimentos') vcCarregar(false);
   if (id === 'gerenciar') { try { cpMostrar(); } catch (e) {} }
 }
 
