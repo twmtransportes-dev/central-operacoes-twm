@@ -143,6 +143,15 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
 .sj-tab th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:8px;border-bottom:1px solid var(--border2)}
 .sj-tab td{padding:8px;border-bottom:1px solid var(--border)}
 .sj-tab td.n{text-align:right;white-space:nowrap}
+.rj-lim{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 12px}
+.rj-lim label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+.rj-lim input{width:100%;margin-top:3px;padding:8px;border-radius:9px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font:600 14px 'Barlow',sans-serif}
+.rj-x{display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;font-weight:800;font-size:11px;text-align:center}
+.rj-x.ok{color:var(--muted)}.rj-x.al{background:rgba(239,68,68,.15);color:var(--red)}
+.rj-tab tr.mot{cursor:pointer}.rj-tab tr.det td{background:var(--bg2);font-size:11.5px;color:var(--muted)}
+.rj-btns{display:flex;gap:8px;margin-top:12px}
+.rj-btns button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font:700 13px 'Barlow',sans-serif;cursor:pointer}
+@media print{ #page-relatorio div[style*=overflow]{overflow:visible!important} .app-header,.nav-tabs,.toast,.sync-bar,.sj-filtros,.rj-btns,.rj-lim,#page-sascar,#page-iniciar,#page-finalizar,#page-historico,#page-config{display:none!important} #page-relatorio{display:block!important} body{background:#fff;color:#000} .sj-tab,.sj-aviso{background:#fff!important;color:#000!important} .rj-tab tr.det{display:table-row!important} }
 </style>
 </head>
 <body>
@@ -160,6 +169,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
 
 <div class="nav-tabs">
   <div class="nav-tab on" id="tab-sascar" onclick="goTab('sascar',this)">📡 Jornadas Sascar</div>
+  <div class="nav-tab" id="tab-relatorio" onclick="goTab('relatorio',this)" style="display:none">📊 Relatório</div>
   <div class="nav-tab" id="tab-iniciar" onclick="goTab('iniciar',this)">🚚 Iniciar</div>
   <div class="nav-tab" id="tab-finalizar" onclick="goTab('finalizar',this)">🏁 Finalizar</div>
   <div class="nav-tab" id="tab-historico" onclick="goTab('historico',this)">📋 Histórico</div>
@@ -181,6 +191,25 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-
     </div>
   </div>
   <div id="sj-conteudo"><div class="empty">Carregando…</div></div>
+</div>
+
+<!-- ABA RELATÓRIO DE JORNADA (só administrador master) -->
+<div class="page" id="page-relatorio">
+  <div class="sj-filtros">
+    <div class="filter-row" id="rj-periodo" style="margin:0">
+      <button class="fbtn" data-p="7d" onclick="rjPeriodo('7d')">7 dias</button>
+      <button class="fbtn on" data-p="mes" onclick="rjPeriodo('mes')">Este mês</button>
+      <button class="fbtn" data-p="mesant" onclick="rjPeriodo('mesant')">Mês passado</button>
+      <button class="fbtn" data-p="30d" onclick="rjPeriodo('30d')">30 dias</button>
+    </div>
+    <div class="linha"><input id="rj-de" type="date" onchange="rjPeriodo('livre')"><input id="rj-ate" type="date" onchange="rjPeriodo('livre')"></div>
+  </div>
+  <div class="rj-lim">
+    <div><label>Jornada máx. (h)</label><input id="rj-lj" type="number" step="0.5" min="1" onchange="rjLimites()"></div>
+    <div><label>Direção contínua máx. (h)</label><input id="rj-ld" type="number" step="0.5" min="0.5" onchange="rjLimites()"></div>
+    <div><label>Descanso entre jornadas mín. (h)</label><input id="rj-li" type="number" step="0.5" min="1" onchange="rjLimites()"></div>
+  </div>
+  <div id="rj-conteudo"><div class="empty">Carregando…</div></div>
 </div>
 
 <!-- ABA INICIAR -->
@@ -510,6 +539,7 @@ function goTab(id, el) {
   if (el) el.className = 'nav-tab on';
 
   if (id === 'sascar')    sjCarregar();
+  if (id === 'relatorio') rjCarregar();
   if (id === 'finalizar') carregarViagensAbertas();
   if (id === 'historico') carregarHistorico();
   if (id === 'config')    carregarConfig();
@@ -519,6 +549,7 @@ window.onload = function() {
   // Esconde as abas Histórico e Config se necessário
   carregarConfig();
   sjCarregar();
+  if (rjMaster()) { var tr=document.getElementById('tab-relatorio'); if(tr) tr.style.display=''; }
   setInterval(function(){ var pg=document.getElementById('page-sascar'); if(!document.hidden && pg && pg.className.indexOf('on')>=0 && SJ.periodo!=='30d') sjCarregar(true); }, 5*60000);
 };
 
@@ -552,6 +583,100 @@ function sjCarregar(silencioso){
     sjDesenhar();
   }).catch(function(){ if(SJ.chave!==chave) return; SJ.carregando=false; if(!SJ.dados){ SJ.erro='Sem conexão com o servidor. Tente de novo.'; } sjDesenhar(); });
 }
+/* ══ RELATÓRIO DE JORNADA — só administrador master ══════════════════════
+   Por motorista: jornadas, horas, direção, e quantas vezes passou dos limites.
+   Limites padrão (ajustáveis, ficam neste aparelho): jornada 12 h (8 h + 4 h extras),
+   direção contínua 5h30, descanso entre jornadas 11 h. */
+var RJ = {periodo:'mes', dados:null, aberto:{}, lim:{jornada:12, direcao:5.5, inter:11}};
+try{ var _l=JSON.parse(localStorage.getItem('twm_jornada_limites')||'null'); if(_l) RJ.lim=Object.assign(RJ.lim,_l); }catch(e){}
+function rjMaster(){ try{ return !!(JSON.parse(localStorage.getItem('twm_permissoes')||'{}')||{}).admin_master; }catch(e){ return false; } }
+function rjDatas(){
+  var h=new Date(), d=function(n){ var x=new Date(h); x.setDate(x.getDate()-n); return sjIso(x); };
+  if(RJ.periodo==='7d') return [d(6),d(0)];
+  if(RJ.periodo==='30d') return [d(29),d(0)];
+  if(RJ.periodo==='mesant'){ var a=new Date(h.getFullYear(),h.getMonth()-1,1), b=new Date(h.getFullYear(),h.getMonth(),0); return [sjIso(a),sjIso(b)]; }
+  if(RJ.periodo==='livre'){ var x=document.getElementById('rj-de').value, y=document.getElementById('rj-ate').value||x; if(x) return x<=y?[x,y]:[y,x]; }
+  return [sjIso(new Date(h.getFullYear(),h.getMonth(),1)), d(0)];
+}
+function rjPeriodo(p){ RJ.periodo=p; var bs=document.querySelectorAll('#rj-periodo .fbtn'); for(var i=0;i<bs.length;i++) bs[i].className='fbtn'+(bs[i].getAttribute('data-p')===p?' on':''); rjCarregar(); }
+function rjLimites(){
+  var n=function(id,def){ var v=parseFloat(document.getElementById(id).value); return v>0?v:def; };
+  RJ.lim={jornada:n('rj-lj',12), direcao:n('rj-ld',5.5), inter:n('rj-li',11)};
+  try{ localStorage.setItem('twm_jornada_limites', JSON.stringify(RJ.lim)); }catch(e){}
+  rjDesenhar();
+}
+function rjCarregar(){
+  var el=document.getElementById('rj-conteudo'); if(!el) return;
+  if(!rjMaster()){ el.innerHTML='<div class="sj-aviso">Relatório disponível só para o administrador master.</div>'; return; }
+  document.getElementById('rj-lj').value=RJ.lim.jornada; document.getElementById('rj-ld').value=RJ.lim.direcao; document.getElementById('rj-li').value=RJ.lim.inter;
+  var url=String(window.TWM_SASCAR_URL||'').trim(), u=sjUser(), dt=rjDatas();
+  if(RJ.periodo!=='livre'){ document.getElementById('rj-de').value=dt[0]; document.getElementById('rj-ate').value=dt[1]; }
+  if(!url||!u.email||!u.sessionToken){ el.innerHTML='<div class="sj-aviso">Entre no DataLink (tela inicial) para ver o relatório.</div>'; return; }
+  el.innerHTML='<div class="empty">Carregando…</div>';
+  var chave=dt.join('|'); RJ.chave=chave;
+  fetch(url+'?action=sas_jornada&email='+encodeURIComponent(u.email)+'&token='+encodeURIComponent(u.sessionToken)+'&de='+dt[0]+'&ate='+dt[1]+'&_='+Date.now())
+    .then(function(r){ return r.json(); }).then(function(j){
+      if(RJ.chave!==chave) return;
+      if(!j||!j.ok){ RJ.dados=null; el.innerHTML='<div class="sj-aviso">⚠ '+sjEsc(/desconhecida/i.test((j&&j.msg)||'')?'A Integração Sascar ainda está na versão antiga, sem as jornadas.':((j&&j.msg)||'Não foi possível buscar as jornadas.'))+'</div>'; return; }
+      RJ.dados=j; rjDesenhar();
+    }).catch(function(){ if(RJ.chave===chave) el.innerHTML='<div class="sj-aviso">Sem conexão com o servidor. Tente de novo.</div>'; });
+}
+function rjResumo(){
+  var d=RJ.dados||{}, L=RJ.lim, por={};
+  var js=(d.jornadas||[]).slice().sort(function(a,b){ return a.inicio<b.inicio?-1:1; });
+  js.forEach(function(j){
+    var k=j.motorista||'(sem nome)', m=por[k]||(por[k]={motorista:k, jornadas:[], min:0, dir:0, maior:0, exJ:0, exD:0, exI:0, semFim:0, km:0, caminhoes:{}});
+    var fl=[];
+    if(j.min_total>L.jornada*60){ m.exJ++; fl.push('jornada de '+sjDur(j.min_total)); }
+    if(j.dir_continua_max>L.direcao*60){ m.exD++; fl.push('direção contínua de '+sjDur(j.dir_continua_max)); }
+    var ant=m.jornadas[m.jornadas.length-1];
+    if(ant && ant.j.fim && j.inicio_marcado){
+      var gap=(new Date(j.inicio.replace(' ','T'))-new Date(ant.j.fim.replace(' ','T')))/60000;
+      if(gap>=0 && gap<L.inter*60){ m.exI++; fl.push('descanso de '+sjDur(gap)+' antes desta jornada'); }
+    }
+    if(j.sem_encerramento) m.semFim++;
+    m.min+=j.min_total||0; m.dir+=(j.min&&j.min.dirigindo)||0; m.km+=j.km||0; if((j.min_total||0)>m.maior) m.maior=j.min_total;
+    (j.caminhoes||[]).forEach(function(c){ m.caminhoes[c]=1; });
+    m.jornadas.push({j:j, flags:fl});
+  });
+  return Object.keys(por).map(function(k){ return por[k]; }).sort(function(a,b){ return (b.exJ+b.exD+b.exI)-(a.exJ+a.exD+a.exI) || b.min-a.min; });
+}
+function rjDesenhar(){
+  var el=document.getElementById('rj-conteudo'), d=RJ.dados; if(!el||!d) return;
+  var c=d.coleta||{}, h='';
+  h+='<div class="sj-aviso" style="font-size:12px"><b>Coleta da Sascar:</b> '+(d.coletado_em?'última busca '+sjEsc(new Date(d.coletado_em).toLocaleString('pt-BR')):'ainda não rodou')
+    +(c.metodo?' · método '+sjEsc(c.metodo):'')+' · '+Number(d.eventos_guardados||0).toLocaleString('pt-BR')+' eventos guardados'
+    +(c.ultimo_erro?'<br>⚠ Última recusa da Sascar'+(c.erro_em?' ('+sjEsc(new Date(c.erro_em).toLocaleString('pt-BR'))+')':'')+': '+sjEsc(c.ultimo_erro):'')
+    +(d.ligado===false?'<br>⚠ A conexão "Jornada do motorista" está desligada no Rastreamento → ⚙ Conexões.':'')+'</div>';
+  var R=rjResumo();
+  if(!R.length){ h+='<div class="sj-aviso"><b>Nenhuma jornada neste período.</b><br>O relatório se monta sozinho assim que a Sascar começar a mandar os eventos marcados no tablet.</div>'; el.innerHTML=h; return; }
+  var tot=R.reduce(function(a,m){ a.j+=m.jornadas.length; a.min+=m.min; a.ex+=m.exJ+m.exD+m.exI; return a; },{j:0,min:0,ex:0});
+  h+='<div class="stats"><div class="scard r"><div class="sn">'+R.length+'</div><div class="sl">Motoristas</div></div><div class="scard g"><div class="sn">'+tot.j+'</div><div class="sl">Jornadas</div></div>'
+    +'<div class="scard d"><div class="sn">'+Math.round(tot.min/60)+'h</div><div class="sl">Horas</div></div><div class="scard t"><div class="sn" style="color:var(--red)">'+tot.ex+'</div><div class="sl">Acima do limite</div></div></div>';
+  var x=function(n){ return '<span class="rj-x '+(n?'al':'ok')+'">'+n+'</span>'; };
+  h+='<div style="overflow-x:auto;border-radius:12px"><table class="sj-tab rj-tab" style="min-width:520px"><thead><tr><th>Motorista</th><th class="n">Jorn.</th><th class="n">Horas</th><th class="n">Dirig.</th><th class="n">Maior</th><th class="n" title="Jornada acima do limite">J+</th><th class="n" title="Direção contínua acima do limite">D+</th><th class="n" title="Descanso entre jornadas abaixo do mínimo">Desc−</th></tr></thead><tbody>';
+  R.forEach(function(m,i){
+    h+='<tr class="mot" onclick="RJ.aberto['+i+']=!RJ.aberto['+i+'];rjDesenhar()"><td><b>'+sjEsc(m.motorista)+'</b><br><small style="color:var(--muted)">'+sjEsc(Object.keys(m.caminhoes).join(', '))+(m.semFim?' · '+m.semFim+' sem encerrar':'')+'</small></td>'
+      +'<td class="n">'+m.jornadas.length+'</td><td class="n">'+sjDur(m.min)+'</td><td class="n">'+sjDur(m.dir)+'</td><td class="n">'+sjDur(m.maior)+'</td><td class="n">'+x(m.exJ)+'</td><td class="n">'+x(m.exD)+'</td><td class="n">'+x(m.exI)+'</td></tr>';
+    if(RJ.aberto[i]) m.jornadas.slice().reverse().forEach(function(o){ var j=o.j;
+      h+='<tr class="det"><td colspan="8">'+sjEsc(sjHora(j.inicio))+' → '+sjEsc(j.fim?sjHora(j.fim):(j.em_andamento?'em andamento':'sem encerrar'))+' · '+sjEsc((j.caminhoes||[]).join(', '))
+        +' · total '+sjDur(j.min_total)+' · dirigindo '+sjDur(j.min&&j.min.dirigindo)+' · maior direção contínua '+sjDur(j.dir_continua_max)+(j.km?' · '+j.km+' km':'')
+        +(o.flags.length?'<br><b style="color:var(--red)">⚠ '+sjEsc(o.flags.join(' · '))+'</b>':'')+'</td></tr>'; });
+  });
+  h+='</tbody></table></div><div class="sj-aviso" style="margin-top:10px;font-size:11.5px">J+ = jornada acima de '+RJ.lim.jornada+' h · D+ = direção contínua acima de '+sjDur(RJ.lim.direcao*60)+' (só zera com descanso de 30 min ou mais) · Desc− = menos de '+RJ.lim.inter+' h de descanso entre jornadas. Toque no motorista para ver as jornadas. Os limites são ajustáveis acima — confira com a convenção coletiva de vocês.</div>'
+    +'<div class="rj-btns"><button onclick="rjExcel()">⬇ Excel</button><button onclick="rjPdf()">🖨 PDF</button></div>';
+  el.innerHTML=h;
+}
+function rjExcel(){
+  var R=rjResumo(), dt=rjDatas(), q=function(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; };
+  var L=[['Motorista','Caminhões','Início','Fim','Situação','Total (min)','Dirigindo (min)','Refeição (min)','Pausa (min)','Espera (min)','Parado (min)','Maior direção contínua (min)','KM','Alertas']];
+  R.forEach(function(m){ m.jornadas.forEach(function(o){ var j=o.j;
+    L.push([m.motorista,(j.caminhoes||[]).join(', '),j.inicio,j.fim,j.em_andamento?'Em andamento':(j.sem_encerramento?'Sem encerrar':'Encerrada'),j.min_total,j.min.dirigindo,j.min.refeicao,j.min.pausa,j.min.espera,j.min.parada,j.dir_continua_max,j.km,o.flags.join(' | ')]); }); });
+  var csv='\uFEFF'+L.map(function(l){ return l.map(q).join(';'); }).join('\n'), a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download='relatorio_jornada_'+dt[0]+'_a_'+dt[1]+'.csv'; a.click(); URL.revokeObjectURL(a.href);
+}
+function rjPdf(){ var R=rjResumo(); R.forEach(function(m,i){ RJ.aberto[i]=true; }); rjDesenhar(); setTimeout(function(){ window.print(); }, 150); }
+
 function sjDesenhar(){
   var el=document.getElementById('sj-conteudo'); if(!el) return;
   if(SJ.erro && !SJ.dados){ el.innerHTML='<div class="sj-aviso">⚠ '+sjEsc(SJ.erro)+'</div>'; return; }
