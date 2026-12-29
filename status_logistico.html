@@ -1943,11 +1943,22 @@ function preencherDocsModal(v) {
 try { if (window.TWMVenc) { TWMVenc.carregar().catch(function(){}); setInterval(function(){ if (!document.hidden) TWMVenc.carregar().catch(function(){}); }, 10 * 60000); } } catch (e) {}
 function resumoDocsBalao(codigos) {
   if (!window.TWMVenc) return '';
-  var venc = 0, prox = 0, achou = false, usados = {};
-  codigos.forEach(function(c) { var e = TWMVenc.doEquip(c); if (!e || usados[e.chave]) return; usados[e.chave] = 1; achou = true; venc += e.vencidos; prox += e.vencendo; });
+  var venc = 0, prox = 0, achou = false, usados = {}, itens = [], nEq = 0;
+  codigos.forEach(function(c) { var e = TWMVenc.doEquip(c); if (!e || usados[e.chave]) return; usados[e.chave] = 1; achou = true; nEq++; venc += e.vencidos; prox += e.vencendo;
+    (e.lista || []).forEach(function(i) { if (i.status === 'vencido' || i.status === 'vence') itens.push({e: e, i: i}); }); });
   if (!achou) return '';
   var txt = venc || prox ? [venc ? venc + ' vencido' + (venc > 1 ? 's' : '') : '', prox ? prox + ' vence' + (prox > 1 ? 'm' : '') + ' em 30 dias' : ''].filter(Boolean).join(' · ') : 'em dia';
-  return '<div class="b-lin"><span>Documentos</span><span style="' + (venc ? 'color:#ef4444;font-weight:800' : prox ? 'color:#f59e0b;font-weight:800' : '') + '">' + esc(txt) + '</span></div>';
+  var h = '<div class="b-lin"><span>Documentos</span><span style="' + (venc ? 'color:#ef4444;font-weight:800' : prox ? 'color:#f59e0b;font-weight:800' : '') + '">' + esc(txt) + '</span></div>';
+  // qual documento é e quando vence (vencidos primeiro, depois os mais próximos)
+  itens.sort(function(a, b) { return ((a.i.status === 'vencido' ? 0 : 1) - (b.i.status === 'vencido' ? 0 : 1)) || ((a.i.dias == null ? 99999 : a.i.dias) - (b.i.dias == null ? 99999 : b.i.dias)); });
+  itens.forEach(function(x) {
+    var cor = x.i.status === 'vencido' ? '#ef4444' : '#f59e0b';
+    var eq = nEq > 1 ? ' <span style="opacity:.7;font-weight:600">(' + esc(x.e.frota || x.e.placa || x.e.rotulo || '') + ')</span>' : '';
+    h += '<div data-twm-cor="manter" style="display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:3px 0 3px 10px;border-left:3px solid ' + cor + ';margin:3px 0">'
+       + '<span style="font-weight:700">' + esc(x.i.nome || 'Documento') + eq + '</span>'
+       + '<span style="color:' + cor + ';font-weight:800;text-align:right;white-space:nowrap">' + esc(TWMVenc.textoItem(x.i)) + '</span></div>';
+  });
+  return h;
 }
 
 // ── Balão do caminhão NA GARAGEM (rastreador): toque no card mostra a situação ──
