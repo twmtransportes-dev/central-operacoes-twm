@@ -1538,6 +1538,8 @@ function atualizarAvisoSemFrota() {
   fleetData.forEach(function(v) {
     var pl = String(v.cavalo || '').trim();
     if (!pl || pl === 'SEM PLACA') return;
+    if (v.fonte === 'rotas' && v.rpBase && v.rpBase.frota) return;          // veio do rastreador já com o Nº de frota
+    if (/^[A-Z]{1,4}-\d{2,5}$/.test(pl.toUpperCase())) return;            // já é um Nº de frota (VP-183, VPL-311, VA-9240…)
     var k = chaveFrota(pl);
     if (vistos[k]) return; vistos[k] = 1;
     if (!placaParaVPLabel[k]) faltam.push(pl);
