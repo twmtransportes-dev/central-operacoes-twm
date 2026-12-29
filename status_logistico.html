@@ -623,7 +623,7 @@
 
 <!-- BARRA DE FILTROS -->
 <div class="filtros" id="filtros" style="display:none">
-  <input id="busca" class="f-busca" type="search" placeholder="🔍 Buscar frota, placa, motorista, rota, cliente…" oninput="renderDashboard()">
+  <input id="busca" class="f-busca" type="search" placeholder="🔍 Buscar qualquer coisa: frota, placa, motorista, cidade, cliente, status…" oninput="renderDashboard()">
 
   <div class="f-linha">
     <select id="ordem" class="f-select" onchange="salvarPrefs();renderDashboard()">
@@ -1557,11 +1557,31 @@ function atualizarAvisoSemFrota() {
   el.style.display = html ? 'block' : 'none';
 }
 
+// ── BUSCA: procura em tudo que o módulo mostra do caminhão (sem diferenciar acento/maiúscula) ──
+function semAcento(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function textoBuscaVeiculo(v, alertas) {
+  var rp = v.rpBase || v.rp || {}, partes = [
+    frotaLabel(v.cavalo), v.cavalo, v.motorista, v.rota, v.cliente, v.material, v.qt, v.carreta1, v.carreta2, v.agend, v.carreg,
+    (STATUS_META[v.status] || {}).label, v.statusPlanilha,
+    rp.placa, rp.frota, rp.texto, rp.destino, rp.origem, rp.ponto, rp.rota, rp.motorista, rp.status, rp.carregado ? 'carregado' : '',
+    (v.rp && v.rp !== rp) ? [v.rp.texto, v.rp.destino, v.rp.origem, v.rp.ponto].join(' ') : '',
+    v.sasGar ? sasGarTexto(v.sasGar) : '',
+    v.gps ? [v.gps.texto, v.gps.cidade, v.gps.local, v.gps.endereco, v.gps.status].join(' ') : '',
+    alertas ? alertas.alvos.map(function(a){ return a.label; }).join(' ') : '',
+    alertas ? alertas.os.concat(alertas.pends).map(function(o){ try { return [o.descricao, o.servico, o.item, o.tipo, o.obs, o.texto].join(' '); } catch (e) { return ''; } }).join(' ') : ''
+  ];
+  try {   // documentos (nome e data) do conjunto
+    if (window.TWMVenc) (alertas ? alertas.alvos.map(function(a){ return a.label; }) : [frotaLabel(v.cavalo)]).forEach(function(c) {
+      var e = TWMVenc.doEquip(c); if (e && e.lista) e.lista.forEach(function(i){ partes.push(i.nome, TWMVenc.textoItem(i)); });
+    });
+  } catch (e) {}
+  return semAcento(partes.filter(function(x){ return x !== undefined && x !== null && x !== ''; }).join(' '));
+}
+
 function renderDashboard() {
   _alertasCache = []; _trocaCache = [];
 
-  var busca = ((document.getElementById('busca') || {}).value || '')
-                .trim().toLowerCase();
+  var busca = semAcento(((document.getElementById('busca') || {}).value || '').trim().toLowerCase());
   var ordem = (document.getElementById('ordem') || {}).value || 'carregamento';
 
   // Alertas calculados uma vez por viagem (usado no filtro e na ordenação)
@@ -1617,7 +1637,7 @@ function renderDashboard() {
   var visSV = semViagem.filter(function(it) {
     if (filtroStatus) return false;          // filtro de status de viagem não se aplica a quem não tem viagem
     if (busca) {
-      var alvo2 = [rotuloCav(it.v), it.v.cavalo, it.alertas.alvos.map(function(a){ return a.label; }).join(' ')].join(' ').toLowerCase();
+      var alvo2 = semAcento(rotuloCav(it.v) + ' ') + textoBuscaVeiculo(it.v, it.alertas);
       if (alvo2.indexOf(busca) < 0 && !(window.TWMCod && TWMCod.casa(alvo2, busca))) return false;
     }
     return true;
@@ -1626,11 +1646,7 @@ function renderDashboard() {
     if (filtroStatus && it.v.status !== filtroStatus) return false;
     if (filtroManut  && !it.nAlertas) return false;
     if (busca) {
-      var alvo = [
-        frotaLabel(it.v.cavalo), it.v.cavalo, it.v.motorista,
-        it.v.rota, it.v.cliente, it.v.material, it.v.carreta1, it.v.carreta2,
-        it.alertas.alvos.map(function(a){ return a.label; }).join(' ')
-      ].join(' ').toLowerCase();
+      var alvo = textoBuscaVeiculo(it.v, it.alertas);
       if (alvo.indexOf(busca) < 0 && !(window.TWMCod && TWMCod.casa(alvo, busca))) return false;
     }
     return true;
@@ -1666,7 +1682,7 @@ function renderDashboard() {
   var garVis = garExtra.filter(function(g) {
     if (filtroManut) return false;
     if (filtroStatus && filtroStatus !== 'garagem') return false;
-    if (busca) { var a3 = (g.frota + ' ' + (g.placa || '')).toLowerCase(); return a3.indexOf(busca) >= 0 || (window.TWMCod && TWMCod.casa(a3, busca)); }
+    if (busca) { var a3 = semAcento([g.frota, g.placa, 'na garagem', g.desde, g.motorista].join(' ')); return a3.indexOf(busca) >= 0 || (window.TWMCod && TWMCod.casa(a3, busca)); }
     return filtroStatus === 'garagem';   // sem filtro: não enche a tela inicial com os parados
   });
   if (desc.length) {
