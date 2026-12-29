@@ -530,6 +530,27 @@
     letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .truck-load.urgente { color: #f59e0b; font-weight: 700; }
+
+  /* ══ CABEÇALHO COMPACTO (29/12) — topo e contadores numa faixa só ══ */
+  .header { padding: 9px 14px 8px; gap: 10px; }
+  .header-back { width: 32px; height: 32px; font-size: 16px; }
+  .header-title h1 { font-size: 15.5px; }
+  .header-title p { font-size: 11px; margin-top: 0; }
+  .kpi-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 10px 12px 0; }
+  .kpi-card { padding: 8px 2px 7px; border-radius: 11px; }
+  .kpi-number { font-size: 23px; }
+  .kpi-label { font-size: 9px; letter-spacing: .04em; margin-top: 4px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi-manut { grid-column: auto; display: block; padding: 8px 2px 7px; }
+  .kpi-manut .kpi-number { font-size: 23px; }
+  .kpi-manut .kpi-label { margin-top: 4px; }
+  .filtros { padding: 10px 12px 10px; }
+  .f-busca { padding: 9px 11px; margin-bottom: 6px; }
+  @media (min-width: 900px) {
+    .kpi-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 14px 24px 0; }
+    .kpi-number, .kpi-manut .kpi-number { font-size: 30px; }
+    .kpi-label { font-size: 11px; }
+    .kpi-manut { grid-column: auto; }
+  }
 </style>
 <link rel="stylesheet" href="twm-visual.css">
 <script src="twm-visual.js"></script>
@@ -605,7 +626,7 @@
   </div>
   <div class="kpi-card kpi-desc" data-fstatus="desc" onclick="toggleStatus('desc')">
     <div class="kpi-number" id="kpiDesc">0</div>
-    <div class="kpi-label">Descarregando</div>
+    <div class="kpi-label">Descarga</div>
   </div>
   <div class="kpi-card kpi-retorno" data-fstatus="retorno" onclick="toggleStatus('retorno')">
     <div class="kpi-number" id="kpiRetorno">0</div>
@@ -613,11 +634,11 @@
   </div>
   <div class="kpi-card kpi-garagem" data-fstatus="garagem" onclick="toggleStatus('garagem')">
     <div class="kpi-number" id="kpiGaragem">0</div>
-    <div class="kpi-label">Na Garagem</div>
+    <div class="kpi-label">Garagem</div>
   </div>
-  <div class="kpi-card kpi-manut" onclick="toggleManut()" title="Mostrar só quem tem manutenção">
+  <div class="kpi-card kpi-manut" onclick="toggleManut()" title="Caminhões com manutenção ou pendência — toque para mostrar só eles">
     <div class="kpi-number" id="kpiManut">0</div>
-    <div class="kpi-label">🔧 Caminhões com manutenção ou pendência<br><span id="kpiManutSub" style="text-transform:none;letter-spacing:0;font-weight:600"></span></div>
+    <div class="kpi-label">🔧 Manut.<span id="kpiManutSub" style="display:none"></span></div>
   </div>
 </div>
 
