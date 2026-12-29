@@ -1368,24 +1368,46 @@ var rpPorFrota = {};
 var rpLista = [];          // status de todos os caminhões (Rotas e Pontos) — fonte principal do quadro
 var fonteRotas = false;    // true = quadro montado pelo rastreador; false = planilha de programação (reserva)
 var RP_GRUPO = {NA_GARAGEM:'garagem', CARREGANDO:'viagem', INDO_CARREGAR:'viagem', EM_ROTA:'viagem', DESCARREGANDO:'desc', VOLTANDO:'retorno'};
+var RP_CACHE_KEY = 'twm_rp_status_cache', RP_CACHE_MAX = 3 * 3600000;   // última resposta boa fica no aparelho (até 3 h)
+var rpErro = '', rpRecebidoEm = 0, _rpPedido = null;
+function rpAplicarLista(lista, quando) {
+  var novo = {};
+  lista.forEach(function(s) { if (s.frota) novo[chaveFlex(s.frota)] = s; if (s.placa) novo['P' + String(s.placa).toUpperCase().replace(/[^A-Z0-9]/g, '')] = s; });
+  rpPorFrota = novo; rpLista = lista; rpRecebidoEm = quando || Date.now();
+}
+function rpLerCache() {
+  try { var c = JSON.parse(localStorage.getItem(RP_CACHE_KEY) || 'null'); if (c && Array.isArray(c.status) && Date.now() - c.t < RP_CACHE_MAX) return c; } catch (e) {}
+  return null;
+}
+// Busca o status no Rotas e Pontos. Se já existe resposta guardada, devolve na hora (o quadro não espera)
+// e a resposta nova redesenha o quadro quando chegar. Espera até 30 s (o servidor pode demorar na 1ª chamada).
 function carregarRotasStatus() {
   if (!RP_URL_PAINEL) return Promise.resolve();
   var u = {}; try { u = JSON.parse(localStorage.getItem('twm_user_cache') || '{}') || {}; } catch (e) {}
-  if (!u.email || !u.sessionToken) return Promise.resolve();
-  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  var to = setTimeout(function(){ try { ctl && ctl.abort(); } catch (e) {} }, 9000);
-  return fetch(RP_URL_PAINEL + '?action=rp_status&email=' + encodeURIComponent(u.email) + '&token=' + encodeURIComponent(u.sessionToken) + '&_=' + Date.now(),
-               ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
-    .then(function(r) { return r.json(); })
-    .then(function(res) {
-      clearTimeout(to);
-      if (!res || !res.ok || !res.status) return;
-      var novo = {};
-      res.status.forEach(function(s) { if (s.frota) novo[chaveFlex(s.frota)] = s; if (s.placa) novo['P' + String(s.placa).toUpperCase().replace(/[^A-Z0-9]/g, '')] = s; });
-      rpPorFrota = novo;
-      rpLista = res.status;
-    })
-    .catch(function() { clearTimeout(to); });
+  if (!u.email || !u.sessionToken) { rpErro = 'sem login'; return Promise.resolve(); }
+  if (!rpLista.length) { var c = rpLerCache(); if (c) rpAplicarLista(c.status, c.t); }
+  var tinha = rpLista.length > 0;
+  if (!_rpPedido) {
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var to = setTimeout(function(){ try { ctl && ctl.abort(); } catch (e) {} }, 30000);
+    _rpPedido = fetch(RP_URL_PAINEL + '?action=rp_status&email=' + encodeURIComponent(u.email) + '&token=' + encodeURIComponent(u.sessionToken) + '&_=' + Date.now(),
+                 ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        clearTimeout(to); _rpPedido = null;
+        if (!res || !res.ok || !res.status) { rpErro = (res && (res.msg || res.codigo)) || 'resposta inválida'; return false; }
+        rpErro = '';
+        rpAplicarLista(res.status, Date.now());
+        try { localStorage.setItem(RP_CACHE_KEY, JSON.stringify({t: Date.now(), status: res.status})); } catch (e) {}
+        return true;
+      })
+      .catch(function(e) { clearTimeout(to); _rpPedido = null; rpErro = (e && e.name === 'AbortError') ? 'o servidor demorou mais de 30 s' : 'sem conexão com o servidor'; return false; });
+    if (tinha) {   // já tem o guardado: não segura o quadro; quando a resposta nova chegar, redesenha
+      _rpPedido.then(function(ok) { if (!ok || !window.fleetData) return; montarFrotaDeRotas(); aplicarStatusGps(); renderDashboard(); });
+      return Promise.resolve();
+    }
+  }
+  return _rpPedido;
 }
 function rpDoVeiculo(v) { return rpPorFrota[chaveFlex(frotaLabel(v.cavalo))] || rpPorFrota[chaveFlex(v.cavalo)] || rpPorFrota['P' + String(v.cavalo || '').toUpperCase().replace(/[^A-Z0-9]/g, '')] || null; }
 // ── Quadro montado pelo rastreador (Rotas e Pontos + cerca da garagem da Sascar) ──
@@ -1808,7 +1830,9 @@ function renderDashboard() {
   });
 
   document.getElementById('timestamp').textContent =
-    'Última atualização: ' + new Date().toLocaleString('pt-BR') + (fonteRotas ? ' · fonte: rastreador (Rotas e Pontos)' : ' · fonte: planilha de programação');
+    'Última atualização: ' + new Date().toLocaleString('pt-BR') + (fonteRotas
+      ? ' · fonte: rastreador (Rotas e Pontos)' + (rpErro && rpRecebidoEm ? ' — dados de ' + new Date(rpRecebidoEm).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) + ' (' + rpErro + ')' : '')
+      : ' · fonte: planilha de programação' + (rpErro ? ' (rastreador não respondeu: ' + rpErro + ')' : ''));
 }
 
 // ── MODAL ───────────────────────────────────────────────────────
@@ -2361,7 +2385,7 @@ setInterval(function(){ if(!document.hidden) atualizarMural(); }, 30000);
 // Rotas e Pontos a cada 60s (o servidor recalcula de 5 em 5 min)
 setInterval(function() {
   if (document.hidden || !RP_URL_PAINEL) return;
-  carregarRotasStatus().then(function() { if (fonteRotas) montarFrotaDeRotas(); aplicarStatusGps(); renderDashboard(); });
+  carregarRotasStatus().then(function() { montarFrotaDeRotas(); aplicarStatusGps(); renderDashboard(); });
 }, 60000);
 
 // GPS a cada 30s — atualiza posição e status sem recarregar a planilha
