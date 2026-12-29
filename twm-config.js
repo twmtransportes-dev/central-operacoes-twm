@@ -13,7 +13,7 @@ var TWM_SASCAR_URL = 'https://script.google.com/macros/s/AKfycbxDoXS4NmT-6iC3bUC
 
 /* URL da implantação do script "Rotas e Pontos" (termina em /exec). Vazia = módulo ainda não ligado
    (a tela do módulo mostra o aviso e o Status Logístico segue como antes). */
-var TWM_ROTAS_URL = '';
+var TWM_ROTAS_URL = 'https://script.google.com/macros/s/AKfycbwjo7_Wn70DsGWpu62zs3aPF594psLSgtuIG-432g7OT8ZYZgMahBbEcWKwvGHnqqtW/exec';
 
 /* URL da implantação do script "Socorro" (termina em /exec). Vazia = módulo Emergência e Socorro ainda não ligado
    (o motorista vê o aviso para ligar para a TWM; a Manutenção e a tela inicial não procuram socorros). */
