@@ -124,7 +124,8 @@ var STATUS_INFO = {
 var ORDEM_STATUS = ['CARREGANDO','EM_ROTA','DESCARREGANDO','VOLTANDO','PARADO','INDO_CARREGAR','NO_POSTO','NA_OFICINA','EM_DESLOCAMENTO','NA_GARAGEM','SEM_SINAL'];
 var TIPO_INFO = {GARAGEM:['🏠','#4338CA'], CARREGAMENTO:['⛽','#F59E0B'], CLIENTE:['📦','#EA580C'], POSTO:['⛽','#A16207'], OFICINA:['🔧','#B91C1C'], APOIO:['☕','#0F766E'], 'A DEFINIR':['❔','#64748B']};
 var S = {aba:'agora', dados:null, erro:'', carregando:false, bloqueado:false, semServidor:false, filtroSt:'', busca:'', ptTipo:'', ptSit:'', ptBusca:'',
-         vg:{periodo:'mes', de:'', ate:'', frota:'', dados:null, carregando:false, erro:''}, marcando:false, form:null, salvando:false};
+         vg:{periodo:'mes', de:'', ate:'', frota:'', dados:null, carregando:false, erro:''}, marcando:false, form:null, salvando:false,
+         cli:{lista:null, carregando:false, indisponivel:false, busca:''}};
 
 function URL_RP(){ try { return String(window.TWM_ROTAS_URL || S.urlServidor || '').trim(); } catch(e){ return ''; } }
 // Se a configuração guardada ainda não tem a URL, relê o twm-config.js direto do servidor (ninguém precisa limpar cache).
@@ -242,6 +243,76 @@ function abaAgora(){
   return h;
 }
 
+// ── CADASTRO DE CLIENTES (pontos de entrega) ───────────────────────────
+// [codigo, fantasia, razao, endereco, cidade, uf, cnpj, lat, lon, pontos] — lat/lon = centro da cidade
+var CLI_CACHE='twm_rotas_clientes';
+function norm(x){ return String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim(); }
+async function carregarClientes(forcar){
+  var c=S.cli; if(c.carregando || c.indisponivel) return;
+  if(!forcar && !c.lista){ try{ var k=JSON.parse(localStorage.getItem(CLI_CACHE)||'null'); if(k && k.lista && Date.now()-k.t<12*3600000){ c.lista=k.lista; desenhar(); return; } }catch(e){} }
+  if(c.lista && !forcar) return;
+  c.carregando=true;
+  var j=await api('rp_clientes', {}, 60000);
+  c.carregando=false;
+  if(j.ok && Array.isArray(j.clientes)){ c.lista=j.clientes; try{ localStorage.setItem(CLI_CACHE, JSON.stringify({t:Date.now(), lista:j.clientes})); }catch(e){} }
+  else if(/Ação desconhecida/i.test(j.msg||'')) c.indisponivel=true;   // script antigo: some a parte de clientes
+  desenhar();
+}
+function cliPorCod(cod){ var l=S.cli.lista||[]; for(var i=0;i<l.length;i++) if(String(l[i][0])===String(cod)) return l[i]; return null; }
+var CLI_PALAVRAS_FRACAS={R:1,RUA:1,AV:1,AVENIDA:1,ROD:1,RODOVIA:1,ESTR:1,ESTRADA:1,DOUTOR:1,DR:1,DE:1,DA:1,DO:1,DAS:1,DOS:1,E:1,PRES:1,PRESIDENTE:1,ENG:1,ENGENHEIRO:1,SN:1,KM:1,AL:1,PC:1,TV:1,SEM:1,NOME:1,UNNAMED:1,ROAD:1,ACESSO:1,BR:1,MG:1,SP:1,GO:1,DF:1,RJ:1,ES:1,BA:1};
+function cliPalavras(x){ var o={}; norm(x).split(' ').forEach(function(t){ if(t && !CLI_PALAVRAS_FRACAS[t] && !(/^\d+$/.test(t) && t.length>3)) o[t]=1; }); return o; }
+// clientes do cadastro na mesma cidade do ponto; "mesma rua" quando o nome da rua bate
+function sugestoesCliente(p){
+  if(!S.cli.lista || p.CLIENTE || (p.TIPO!=='A DEFINIR' && p.TIPO!=='CLIENTE')) return [];
+  var m=String(p.ENDERECO||'').match(/^(.*)·\s*(.+)\/([A-Za-z]{2})\s*$/); if(!m) return [];
+  var rua=cliPalavras(m[1]), cid=norm(m[2]), uf=m[3].toUpperCase(), nr=Object.keys(rua).length;
+  var out=S.cli.lista.filter(function(c){ return norm(c[4])===cid && String(c[5]).toUpperCase()===uf; }).map(function(c){
+    var rc=cliPalavras(c[3]), com=0; Object.keys(rua).forEach(function(t){ if(rc[t]) com++; });
+    return {c:c, rua: nr>0 && com/nr>=0.6};
+  });
+  out.sort(function(a,b){ return (b.rua?1:0)-(a.rua?1:0); });
+  if(out.some(function(x){ return x.rua; })) out=out.filter(function(x){ return x.rua; });
+  return out.slice(0,4);
+}
+function blocoClientes(){
+  var c=S.cli; if(c.indisponivel) return '';
+  var h='<div class="box"><h3>📇 Clientes — pontos de entrega <small>'+(c.lista?c.lista.length+' no cadastro':(c.carregando?'carregando…':''))+'</small></h3>';
+  if(!c.lista){ return h+'<p>'+(c.carregando?'Carregando o cadastro de clientes…':'<a href="#" onclick="carregarClientes(true);return false" style="color:var(--blue2);font-weight:700">Carregar cadastro de clientes</a>')+'</p></div>'; }
+  h+='<p>A localização do cadastro é só a <b>cidade</b>. Para o cliente virar ponto de entrega, toque em <b>＋ Criar ponto de entrega</b> e marque no mapa o local exato da descarga. '
+    +'Nos pontos achados pelos caminhões aparece a sugestão 💡 de cliente da mesma cidade.</p>'
+    +'<input class="busca" id="buscaCli" style="margin-top:10px" placeholder="Buscar cliente, CNPJ, cidade…" value="'+esc(c.busca)+'" oninput="S.cli.busca=this.value;desenhar()">';
+  var q=norm(c.busca);
+  if(q.length>=2){
+    var qd=c.busca.replace(/\D/g,''), res=c.lista.filter(function(x){ return norm(x[1]+' '+x[2]+' '+x[4]+' '+x[5]+' '+x[0]).indexOf(q)>=0 || (qd.length>=4 && String(x[6]).replace(/\D/g,'').indexOf(qd)>=0); });
+    if(!res.length) h+='<div class="vazio" style="padding:12px">Nenhum cliente encontrado.</div>';
+    res.slice(0,25).forEach(function(x){
+      var pts=String(x[9]||'').split(',').filter(String);
+      h+='<div class="lin" data-twm-cor="manter" style="border-left-color:#EA580C"><div class="lin-txt"><b>'+esc(x[1])+'</b> <span class="mu" style="font-size:11px">cód. '+esc(x[0])+'</span>'
+        +(x[2]&&norm(x[2])!==norm(x[1])?'<div class="mu">'+esc(x[2])+'</div>':'')
+        +'<div class="mu" style="font-size:12px">'+esc(x[3])+' · '+esc(x[4])+'/'+esc(x[5])+(x[6]?' · '+esc(x[6]):'')+'</div>'
+        +'<div class="acoes">'+(pts.length?'<span style="font-size:12px;font-weight:700;color:#15803D">✔ ponto '+esc(pts.join(', '))+'</span>':'')
+        +'<a onclick="criarPontoDeCliente(\''+esc(x[0])+'\')">＋ Criar ponto de entrega</a></div></div></div>';
+    });
+    if(res.length>25) h+='<div class="mu" style="font-size:12px">Mostrando 25 de '+res.length+'. Refine a busca.</div>';
+  }
+  return h+'</div>';
+}
+function criarPontoDeCliente(cod){
+  var x=cliPorCod(cod); if(!x) return;
+  S.form={ID:'', NOME:x[1], TIPO:'CLIENTE', SITUACAO:'CONFIRMADO', RAIO_M:(S.dados.cfg&&S.dados.cfg.RAIO_PADRAO)||300, LATITUDE:'', LONGITUDE:'',
+          ENDERECO:x[3], CIDADE_UF:x[4]+'/'+x[5], CLIENTE:x[2]||x[1], PRODUTO:'', OBS:'', CLIENTE_COD:x[0]};
+  if(M.map && isFinite(+x[7]) && x[7]) { M.map.setView([+x[7],+x[8]], 13); M.enquadrado=true; }
+  formPonto();
+  toast('Agora toque em 🎯 Marcar no mapa e marque o local da descarga.');
+}
+function usarCliente(pid, cod){
+  var p=ptPorId(pid), x=cliPorCod(cod); if(!p||!x) return;
+  S.form=JSON.parse(JSON.stringify(p));
+  if(/^(Sem nome|Unnamed|Rod |Estr |R |Av |Acesso)/i.test(String(p.NOME)) || p.TIPO==='A DEFINIR') S.form.NOME=x[1];
+  S.form.TIPO='CLIENTE'; S.form.CLIENTE=x[2]||x[1]; S.form.CLIENTE_COD=x[0];
+  formPonto();
+}
+
 // ── ABA PONTOS ─────────────────────────────────────────────────────────
 function pontosVisiveis(){
   var q=S.ptBusca.trim().toUpperCase();
@@ -259,6 +330,8 @@ function abaPontos(){
     +'<p>Garagem, carregamentos (REGAP e bases), clientes, postos, oficinas e pontos de apoio. O status dos caminhões e as viagens usam esta lista. '
     +'Os pontos <b>a confirmar</b> foram achados sozinhos pelas paradas dos caminhões — confira o nome e o tipo.</p>'
     +'<p style="margin-top:10px"><button class="btn" onclick="abrirPonto()">＋ Novo ponto</button></p></div>';
+  if(!S.cli.lista && !S.cli.carregando && !S.cli.indisponivel) setTimeout(function(){ carregarClientes(); }, 0);
+  h+=blocoClientes();
   var tipos=['','CARREGAMENTO','CLIENTE','A DEFINIR','POSTO','OFICINA','APOIO','GARAGEM'];
   h+='<div class="chips">'+tipos.map(function(t){ return '<button class="'+(S.ptTipo===t?'on':'')+'" onclick="S.ptTipo=\''+t+'\';desenhar()">'+(t?(TIPO_INFO[t][0]+' '+t):'Todos os tipos')+'</button>'; }).join('')+'</div>';
   h+='<div class="chips">'+[['','Ativos'],['A CONFIRMAR','A confirmar'],['CONFIRMADO','Confirmados'],['DESCARTADO','Descartados']].map(function(x){ return '<button class="'+(S.ptSit===x[0]?'on':'')+'" onclick="S.ptSit=\''+x[0]+'\';desenhar()">'+x[1]+'</button>'; }).join('')+'</div>';
@@ -275,6 +348,9 @@ function abaPontos(){
       +(p.ENDERECO?'<div class="mu">'+esc(p.ENDERECO)+'</div>':'')
       +'<div class="mu" style="font-size:11.5px">Área: '+num(p.RAIO_M)+' m · '+num(p.VISITAS)+' visita(s) · '+num(p.CAMINHOES)+' caminhão(ões)'+(p.ULTIMA_VISITA?' · última '+esc(dataBr(p.ULTIMA_VISITA)):'')+'</div>'
       +(p.OBS?'<div class="mu" style="font-size:11.5px">'+esc(p.OBS)+'</div>':'')
+      +(function(){ var sg=sugestoesCliente(p); if(!sg.length) return '';
+          return '<div style="font-size:12px;margin-top:5px;line-height:1.6">💡 '+(sg[0].rua?'<b>Mesma rua</b> de um cliente: ':'Clientes nesta cidade: ')
+            +sg.map(function(o){ return '<a style="color:var(--blue2);font-weight:700;cursor:pointer" onclick="usarCliente(\''+esc(p.ID)+'\',\''+esc(o.c[0])+'\')">'+esc(o.c[1])+'</a>'; }).join(' · ')+'</div>'; })()
       +'<div class="acoes"><a onclick="abrirPonto(\''+esc(p.ID)+'\')">✏️ Editar</a><a onclick="focar('+(+String(p.LATITUDE).replace(',','.'))+','+(+String(p.LONGITUDE).replace(',','.'))+',15)">📍 No mapa</a>'
       +(p.SITUACAO==='A CONFIRMAR'?'<a onclick="confirmarPonto(\''+esc(p.ID)+'\')">✔ Confirmar</a>':'')
       +(p.TIPO!=='GARAGEM'&&p.SITUACAO!=='DESCARTADO'?'<a style="color:#DC2626" onclick="descartarPonto(\''+esc(p.ID)+'\')">✕ Descartar</a>':'')
@@ -300,12 +376,18 @@ function formPonto(){
     +'<div><label>Área (raio em metros)</label><input class="inp" id="f-RAIO_M" inputmode="numeric" value="'+esc(f.RAIO_M)+'"></div>'
     +'<div><label>Cidade/UF</label><input class="inp" id="f-CIDADE_UF" value="'+esc(f.CIDADE_UF)+'"></div>'
     +'<div class="full"><label>Endereço</label><input class="inp" id="f-ENDERECO" value="'+esc(f.ENDERECO)+'"></div>'
-    +'<div><label>Cliente / empresa</label><input class="inp" id="f-CLIENTE" value="'+esc(f.CLIENTE)+'" placeholder="Ex.: Vibra, Vale, Petrobras"></div>'
+    +'<div><label>Cliente / empresa</label><input class="inp" id="f-CLIENTE" list="dl-clientes" value="'+esc(f.CLIENTE)+'" placeholder="Ex.: Vibra, Vale, Petrobras" onchange="ligarCodCliente(this.value)">'
+    +(f.CLIENTE_COD!==undefined&&f.CLIENTE_COD!==''?'<div class="mu" style="font-size:11px;margin-top:3px">Ligado ao cadastro: cód. '+esc(f.CLIENTE_COD)+'</div>':'')
+    +(S.cli.lista?'<datalist id="dl-clientes">'+S.cli.lista.slice(0,1500).map(function(x){ return '<option value="'+esc(x[2]||x[1])+'">'+esc(x[1]+' — '+x[4]+'/'+x[5])+'</option>'; }).join('')+'</datalist>':'')+'</div>'
     +'<div><label>Produto</label><input class="inp" id="f-PRODUTO" value="'+esc(f.PRODUTO)+'" placeholder="Ex.: QAV, Diesel S10"></div>'
     +'<div class="full"><label>Observação</label><input class="inp" id="f-OBS" value="'+esc(f.OBS)+'"></div>'
     +'</div><div class="info" style="margin-top:12px">A <b>área</b> é o círculo em volta do ponto: entrou nele, o caminhão está no ponto. Para refinaria e bases grandes use 400–800 m; para um cliente pequeno, 150–300 m.</div>'
     +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="btn sec" onclick="fecharModal()">Cancelar</button><button class="btn" id="f-salvar" '+(S.salvando?'disabled':'')+' onclick="salvarPonto()">'+(S.salvando?'Salvando…':'Salvar')+'</button></div>';
   $('modal').innerHTML=h; $('mbg').classList.add('on');
+}
+function ligarCodCliente(v){
+  if(!S.form) return; var q=norm(v), x=(S.cli.lista||[]).filter(function(c){ return norm(c[2])===q || norm(c[1])===q; });
+  S.form.CLIENTE_COD = x.length===1 ? x[0][0] : '';
 }
 function lerForm(campos){ campos.forEach(function(k){ var el=$('f-'+k); if(el) S.form[k]=el.value; }); }
 var CAMPOS_PT=['NOME','TIPO','SITUACAO','LATITUDE','LONGITUDE','RAIO_M','CIDADE_UF','ENDERECO','CLIENTE','PRODUTO','OBS'];
@@ -318,6 +400,7 @@ function marcarNoMapa(){
 async function salvarPonto(){
   lerForm(CAMPOS_PT);
   var f=S.form, d={}; CAMPOS_PT.forEach(function(k){ d[k]=f[k]; }); if(f.ID) d.ID=f.ID; if(f.TIPO==='GARAGEM') d.TIPO='GARAGEM';
+  if(f.CLIENTE_COD!==undefined && f.CLIENTE_COD!=='') d.CLIENTE_COD=f.CLIENTE_COD;
   d.LATITUDE=String(d.LATITUDE).replace(',','.'); d.LONGITUDE=String(d.LONGITUDE).replace(',','.');
   if(!String(d.NOME).trim()){ toast('Dê um nome ao ponto.'); return; }
   if(!isFinite(+d.LATITUDE)||!isFinite(+d.LONGITUDE)||d.LATITUDE===''||d.LONGITUDE===''){ toast('Marque o ponto no mapa ou informe latitude e longitude.'); return; }
@@ -326,6 +409,7 @@ async function salvarPonto(){
   S.salvando=false;
   if(!j.ok){ formPonto(); toast(j.msg||'Não foi possível salvar.'); return; }
   fecharModal(); toast('Ponto salvo.'); carregar();
+  if(d.CLIENTE_COD!==undefined){ try{ localStorage.removeItem(CLI_CACHE); }catch(e){} S.cli.lista=null; carregarClientes(true); }
 }
 async function confirmarPonto(id){
   var j=await api('rp_ponto_salvar', {dados: JSON.stringify({ID:id, SITUACAO:'CONFIRMADO'})});
