@@ -1363,8 +1363,10 @@ function sasGarTexto(g) {
 // ── Rotas e Pontos (status em tempo real pelos pontos cadastrados) ─────────
 // Script próprio do módulo Rotas e Pontos: "Carregando na REGAP", "Em rota para o Aeroporto de Brasília",
 // "Descarregando", "Voltando para a garagem". Sem a URL ou se o script falhar, o painel segue como antes.
-var RP_URL_PAINEL = (typeof TWM_ROTAS_URL !== 'undefined' && TWM_ROTAS_URL) || '';
+var RP_URL_PAINEL = (typeof TWM_ROTAS_URL !== 'undefined' && TWM_ROTAS_URL) || 'https://script.google.com/macros/s/AKfycbwjo7_Wn70DsGWpu62zs3aPF594psLSgtuIG-432g7OT8ZYZgMahBbEcWKwvGHnqqtW/exec';
 var rpPorFrota = {};
+var rpLista = [];          // status de todos os caminhões (Rotas e Pontos) — fonte principal do quadro
+var fonteRotas = false;    // true = quadro montado pelo rastreador; false = planilha de programação (reserva)
 var RP_GRUPO = {NA_GARAGEM:'garagem', CARREGANDO:'viagem', INDO_CARREGAR:'viagem', EM_ROTA:'viagem', DESCARREGANDO:'desc', VOLTANDO:'retorno'};
 function carregarRotasStatus() {
   if (!RP_URL_PAINEL) return Promise.resolve();
@@ -1379,12 +1381,38 @@ function carregarRotasStatus() {
       clearTimeout(to);
       if (!res || !res.ok || !res.status) return;
       var novo = {};
-      res.status.forEach(function(s) { if (s.frota) novo[chaveFlex(s.frota)] = s; });
+      res.status.forEach(function(s) { if (s.frota) novo[chaveFlex(s.frota)] = s; if (s.placa) novo['P' + String(s.placa).toUpperCase().replace(/[^A-Z0-9]/g, '')] = s; });
       rpPorFrota = novo;
+      rpLista = res.status;
     })
     .catch(function() { clearTimeout(to); });
 }
-function rpDoVeiculo(v) { return rpPorFrota[chaveFlex(frotaLabel(v.cavalo))] || rpPorFrota[chaveFlex(v.cavalo)] || null; }
+function rpDoVeiculo(v) { return rpPorFrota[chaveFlex(frotaLabel(v.cavalo))] || rpPorFrota[chaveFlex(v.cavalo)] || rpPorFrota['P' + String(v.cavalo || '').toUpperCase().replace(/[^A-Z0-9]/g, '')] || null; }
+// ── Quadro montado pelo rastreador (Rotas e Pontos + cerca da garagem da Sascar) ──
+// Fora da garagem = em viagem (carregando, em rota, parado na estrada…); descarregando e voltando têm coluna própria.
+// A planilha de programação só entra se o Rotas e Pontos não responder.
+var RP_NAO_CAMINHAO = {TWM0001: 1};   // rastreador da sede
+function rpGrupoQuadro(s) {
+  if (s.status === 'NA_GARAGEM') return 'garagem';
+  if (s.status === 'DESCARREGANDO') return 'desc';
+  if (s.status === 'VOLTANDO' || (s.status === 'PARADO' && !s.carregado && /Voltando/.test(s.texto || ''))) return 'retorno';
+  if (s.status === 'SEM_SINAL') {
+    var g = sasGarPorFrota[chaveFlex(s.frota || '')];
+    if ((g && g.na_garagem === true) || /último: Na garagem/.test(s.texto || '')) return 'garagem';
+  }
+  return 'viagem';
+}
+function montarFrotaDeRotas() {
+  var lista = (rpLista || []).filter(function(s) { return (s.frota || s.placa) && !RP_NAO_CAMINHAO[String(s.placa || '').toUpperCase()]; });
+  if (!lista.length) { fonteRotas = false; return false; }
+  fleetData = lista.map(function(s) {
+    return { status: rpGrupoQuadro(s), cavalo: String(s.frota || s.placa).trim().toUpperCase(), motorista: String(s.motorista || '').trim(),
+             rota: s.rota || '', cliente: s.destino || '', material: '', qt: '', carreta1: '', carreta2: '', agend: '', carreg: '',
+             raw: {}, fonte: 'rotas', rpBase: s };
+  });
+  fonteRotas = true;
+  return true;
+}
 function rpValido(rp) { if (!rp || !rp.status || rp.status === 'SEM_SINAL') return false; var ms = sasMs(rp.posicao_em); return !!ms && Date.now() - ms < 130 * 60000; }
 function rpGrupo(rp) {
   if (RP_GRUPO[rp.status]) return RP_GRUPO[rp.status];
@@ -1423,7 +1451,7 @@ function aplicarStatusGps() {
   fleetData.forEach(function(v) {
     var g = gpsDoVeiculo(v);
     v.gps = g || null;
-    if (!g) return;
+    if (!g || v.fonte === 'rotas') return;
     // posição velha (mais de 15 min) não é confiável para mudar o status
     if (g.minutos_atras !== null && g.minutos_atras > 15) return;
     var k = statusDoGps(g);
@@ -1467,6 +1495,7 @@ function carregarTudo() {
     carregarGaragemSascar(),
     carregarRotasStatus()
   ]).then(function() {
+    montarFrotaDeRotas();      // rastreador primeiro; sem ele, fica a planilha
     aplicarStatusGps();
     var ls = document.getElementById('loadingState');
     if (ls) ls.style.display = 'none';
@@ -1779,7 +1808,7 @@ function renderDashboard() {
   });
 
   document.getElementById('timestamp').textContent =
-    'Última atualização: ' + new Date().toLocaleString('pt-BR');
+    'Última atualização: ' + new Date().toLocaleString('pt-BR') + (fonteRotas ? ' · fonte: rastreador (Rotas e Pontos)' : ' · fonte: planilha de programação');
 }
 
 // ── MODAL ───────────────────────────────────────────────────────
@@ -1889,7 +1918,17 @@ function openModal(v) {
     return String(d);
   };
 
-  const rows = [
+  const rb = v.rpBase || v.rp || {};
+  const rows = v.fonte === 'rotas' ? [
+    ['Placa',       esc(rb.placa || v.cavalo || '—')],
+    ['Situação',    esc(rb.texto || '—')],
+    ['Destino',     esc(rb.destino || '—')],
+    ['Rota',        esc(rb.rota || '—')],
+    ['Carregou em', esc(rb.carregado && rb.origem ? rb.origem : '—')],
+    ['Motorista',   esc(rb.motorista || '—')],
+    ['Desde',       rb.desde ? esc(sasHora(rb.desde)) : '—'],
+    ['Posição',     rb.posicao_em ? esc(sasHora(rb.posicao_em)) : '—'],
+  ] : [
     ['Placa',       v.cavalo   || '—'],
     ['Rota',        v.rota     || '—'],
     ['Cliente',     v.cliente  || '—'],
@@ -2322,7 +2361,7 @@ setInterval(function(){ if(!document.hidden) atualizarMural(); }, 30000);
 // Rotas e Pontos a cada 60s (o servidor recalcula de 5 em 5 min)
 setInterval(function() {
   if (document.hidden || !RP_URL_PAINEL) return;
-  carregarRotasStatus().then(function() { aplicarStatusGps(); renderDashboard(); });
+  carregarRotasStatus().then(function() { if (fonteRotas) montarFrotaDeRotas(); aplicarStatusGps(); renderDashboard(); });
 }, 60000);
 
 // GPS a cada 30s — atualiza posição e status sem recarregar a planilha
