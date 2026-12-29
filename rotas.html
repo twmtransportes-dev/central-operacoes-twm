@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111827">
+<title>TWM — Rotas e Pontos</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+(function(){var p='auto';try{p=localStorage.getItem('twm_tema')||'auto';}catch(e){}var h=new Date().getHours();var claro=p==='claro'||(p!=='escuro'&&h>=6&&h<18);if(claro)document.documentElement.classList.add('light');})();
+</script>
+<style>
+:root{--bg:#0A0A0F;--bg2:#0F0F18;--brd:rgba(255,255,255,.06);--brd2:rgba(255,255,255,.13);--tx:#F0EEF8;--mu:#7A7890;--blue2:#60A5FA;--azul:#3D63B8;--green:#10B981;--red:#EF4444;--amber:#F59E0B}
+.light{--bg:#F4F3FF;--bg2:#fff;--brd:rgba(0,0,0,.07);--brd2:rgba(0,0,0,.13);--tx:#1A1A2E;--mu:#6B6880;--blue2:#1D4ED8}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.hd{background:#111827;padding:0 14px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1000}
+.hd-title{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#fff;white-space:nowrap}
+.hd-back{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.8);text-decoration:none;white-space:nowrap}
+.tabs{display:flex;gap:6px;padding:10px 14px 0;max-width:1000px;margin:0 auto}
+.tabs button{flex:1;padding:10px 4px;border:1px solid var(--brd2);border-radius:11px;background:var(--bg2);color:var(--tx);font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;cursor:pointer}
+.tabs button.on{background:var(--azul);border-color:var(--azul);color:#fff}
+.content{padding:12px 14px 60px;max-width:1000px;margin:0 auto}
+.box{background:var(--bg2);border:1px solid var(--brd2);border-radius:14px;padding:14px;margin-bottom:12px}
+.box h3{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.box h3 small{margin-left:auto;font-family:'Barlow',sans-serif;font-size:11px;font-weight:600;color:var(--mu);text-transform:none;letter-spacing:0}
+.box p{font-size:13px;color:var(--mu);line-height:1.45}
+.btn{display:inline-block;padding:10px 14px;border:none;border-radius:11px;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;background:var(--azul);color:#fff;cursor:pointer}
+.btn:disabled{opacity:.55}.btn.sec{background:transparent;border:1px solid var(--brd2);color:var(--tx)}.btn.peq{padding:6px 10px;font-size:12.5px}
+.btn.verm{background:#B91C1C}
+.st{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dot{width:14px;height:14px;border-radius:50%;flex:0 0 14px;background:var(--mu)}
+.dot.g{background:var(--green)}.dot.a{background:var(--amber)}.dot.r{background:var(--red)}
+.st-txt{flex:1;min-width:160px}.st-txt b{display:block;font-size:15px}.st-txt span{font-size:12px;color:var(--mu)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.kpi{background:var(--bg2);border:1px solid var(--brd2);border-radius:12px;padding:10px;cursor:pointer}
+.kpi.on{outline:2px solid var(--azul)}
+.kpi b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:900;line-height:1}
+.kpi span{display:block;font-size:10.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-top:4px}
+.busca,.inp,select.inp,textarea.inp{width:100%;padding:11px;border:1px solid var(--brd2);border-radius:11px;background:var(--bg2);color:var(--tx);font-size:16px;font-family:inherit;outline:none}
+.busca{margin-bottom:10px}
+.lin{display:flex;gap:10px;align-items:flex-start;background:var(--bg2);border:1px solid var(--brd2);border-left:5px solid #64748B;border-radius:12px;padding:10px 11px;margin-bottom:7px}
+.lin-fr{font-family:'Barlow Condensed',sans-serif;font-size:21px;font-weight:900;line-height:1;min-width:70px}
+.lin-fr small{display:block;font-family:'Barlow',sans-serif;font-size:10.5px;font-weight:600;color:var(--mu);margin-top:3px}
+.lin-txt{flex:1;min-width:0;font-size:13px;line-height:1.4}.lin-txt b{font-size:14.5px}
+.mu{color:var(--mu)}
+.tag{display:inline-block;font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 7px;color:#fff;white-space:nowrap;vertical-align:1px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{padding:7px 11px;border-radius:20px;border:1px solid var(--brd2);background:var(--bg2);color:var(--tx);font:700 12.5px 'Barlow',sans-serif;cursor:pointer}
+.chips button.on{background:var(--azul);border-color:var(--azul);color:#fff}
+.acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.acoes a{font-size:12.5px;font-weight:700;color:var(--blue2);text-decoration:none;cursor:pointer}
+.vazio{text-align:center;color:var(--mu);padding:26px 10px;font-size:14px}
+.info{font-size:12.5px;color:var(--mu);background:rgba(96,165,250,.08);border:1px solid rgba(96,165,250,.25);border-radius:10px;padding:9px 11px;margin-bottom:10px;line-height:1.45}
+.err{font-size:13px;color:var(--red);margin-top:6px}
+.tb-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.tb{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
+.tb th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--mu);padding:7px 6px;border-bottom:1px solid var(--brd2);white-space:nowrap}
+.tb td{padding:7px 6px;border-bottom:1px solid var(--brd);vertical-align:top}
+.tb td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pf{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+.pf>div{flex:1 1 140px;min-width:0}
+.pf label,.fm label{font-size:11px;font-weight:800;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px}
+.fm{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fm .full{grid-column:1/-1}
+@media(max-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.fm{grid-template-columns:1fr}}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2000;display:none;align-items:flex-end;justify-content:center}
+.modal-bg.on{display:flex}
+.modal{background:var(--bg2);border-radius:18px 18px 0 0;width:100%;max-width:640px;max-height:90vh;overflow-y:auto;padding:18px 16px calc(env(safe-area-inset-bottom) + 20px)}
+@media(min-width:700px){.modal-bg{align-items:center}.modal{border-radius:18px}}
+.modal h2{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:900;text-transform:uppercase;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.modal h2 button{background:none;border:none;color:var(--mu);font-size:22px;cursor:pointer}
+#mapa-box{max-width:1000px;margin:12px auto 0;padding:0 14px}
+#mapa{height:330px;border-radius:14px;border:1px solid var(--brd2);overflow:hidden;background:var(--bg2)}
+@media(min-width:760px){#mapa{height:430px}}
+.marcando #mapa{outline:3px solid #F59E0B;cursor:crosshair}
+.aviso-marcar{display:none;background:#F59E0B;color:#1A1A2E;font-weight:800;font-size:13px;border-radius:10px;padding:8px 10px;margin-top:6px;text-align:center}
+.marcando .aviso-marcar{display:block}
+.leaflet-popup-content{margin:10px 12px;font-family:'Barlow',sans-serif;font-size:13px;line-height:1.45;color:#1A1A2E;min-width:180px}
+.resumo-rota{border-top:1px solid var(--brd);padding:9px 0}
+.resumo-rota:first-child{border-top:none}
+</style>
+<!-- cores de status e tipos de ponto: ficam fora da troca de cores do visual -->
+<style data-twm-cor="manter">
+.s-CARREGANDO{border-left-color:#F59E0B!important}.s-EM_ROTA{border-left-color:#7C3AED!important}.s-DESCARREGANDO{border-left-color:#EA580C!important}
+.s-VOLTANDO{border-left-color:#10B981!important}.s-PARADO{border-left-color:#DC2626!important}.s-NA_GARAGEM{border-left-color:#4338CA!important}
+.s-INDO_CARREGAR{border-left-color:#0EA5E9!important}.s-SEM_SINAL{border-left-color:#9CA3AF!important}.s-EM_DESLOCAMENTO{border-left-color:#64748B!important}
+.s-NO_POSTO,.s-NA_OFICINA{border-left-color:#A16207!important}
+.tk{display:inline-flex;align-items:center;padding:3px 7px;border-radius:12px;color:#fff;font:800 11.5px/1 'Barlow',sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);border:2px solid #fff;transform:translate(-50%,-50%);position:absolute}
+</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>if(!window.L){document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"><\/script>');}</script>
+<link rel="stylesheet" href="twm-visual.css">
+<script src="twm-visual.js"></script>
+<script src="twm-config.js"></script>
+</head>
+<body>
+<div class="hd"><a class="hd-back" href="index.html">‹ Início</a><div class="hd-title">📍 Rotas e Pontos</div><div style="width:50px"></div></div>
+<div class="tabs" id="tabs" style="display:none">
+  <button data-aba="agora" class="on">📡 Agora</button><button data-aba="pontos">📍 Pontos</button><button data-aba="rotas">🛣 Rotas</button><button data-aba="viagens">🧾 Viagens</button>
+</div>
+<div id="mapa-box" style="display:none"><div id="mapa"></div><div class="aviso-marcar">Toque no mapa no lugar do ponto (centro da área)</div></div>
+<div class="content" id="app"><div class="vazio">Carregando…</div></div>
+
+<div class="modal-bg" id="mbg" onclick="if(event.target===this)fecharModal()"><div class="modal" id="modal"></div></div>
+
+<script>
+// Rotas e Pontos — os dados vêm do script próprio do módulo ("Rotas e Pontos"), que lê as posições
+// que a Integração Sascar já guarda (sem consulta extra à Sascar). O celular só fala com esse script.
+var CACHE_KEY = 'twm_rotas_cache';
+var STATUS_INFO = {
+  CARREGANDO:      ['Carregando',        '#F59E0B'],
+  INDO_CARREGAR:   ['Indo carregar',     '#0EA5E9'],
+  EM_ROTA:         ['Em rota (carregado)','#7C3AED'],
+  DESCARREGANDO:   ['Descarregando',     '#EA580C'],
+  VOLTANDO:        ['Voltando',          '#10B981'],
+  PARADO:          ['Parado',            '#DC2626'],
+  NA_GARAGEM:      ['Na garagem',        '#4338CA'],
+  NO_POSTO:        ['No posto',          '#A16207'],
+  NA_OFICINA:      ['Na oficina',        '#A16207'],
+  EM_DESLOCAMENTO: ['Em deslocamento',   '#64748B'],
+  SEM_SINAL:       ['Sem sinal',         '#9CA3AF']
+};
+var ORDEM_STATUS = ['CARREGANDO','EM_ROTA','DESCARREGANDO','VOLTANDO','PARADO','INDO_CARREGAR','NO_POSTO','NA_OFICINA','EM_DESLOCAMENTO','NA_GARAGEM','SEM_SINAL'];
+var TIPO_INFO = {GARAGEM:['🏠','#4338CA'], CARREGAMENTO:['⛽','#F59E0B'], CLIENTE:['📦','#EA580C'], POSTO:['⛽','#A16207'], OFICINA:['🔧','#B91C1C'], APOIO:['☕','#0F766E'], 'A DEFINIR':['❔','#64748B']};
+var S = {aba:'agora', dados:null, erro:'', carregando:false, bloqueado:false, semServidor:false, filtroSt:'', busca:'', ptTipo:'', ptSit:'', ptBusca:'',
+         vg:{periodo:'mes', de:'', ate:'', frota:'', dados:null, carregando:false, erro:''}, marcando:false, form:null, salvando:false};
+
+function URL_RP(){ try { return String(window.TWM_ROTAS_URL || S.urlServidor || '').trim(); } catch(e){ return ''; } }
+// Se a configuração guardada ainda não tem a URL, relê o twm-config.js direto do servidor (ninguém precisa limpar cache).
+async function garantirUrl(){
+  if (URL_RP()) return true;
+  try {
+    var r = await fetch('twm-config.js?v=' + Date.now(), {cache: 'no-store'});
+    var m = (await r.text()).match(/TWM_ROTAS_URL\s*=\s*'([^']*)'/);
+    if (m && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(m[1])) { S.urlServidor = m[1]; return true; }
+  } catch(e) {}
+  return false;
+}
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function $(id){ return document.getElementById(id); }
+function user(){ try{ return JSON.parse(localStorage.getItem('twm_user_cache')||'null')||{}; }catch(e){ return {}; } }
+function num(x, dec){ var n=+x; if(x===''||x===null||x===undefined||!isFinite(n)) return '—'; return n.toLocaleString('pt-BR',{minimumFractionDigits:dec||0, maximumFractionDigits:dec||0}); }
+function msTxt(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/); return m? new Date(m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':00-03:00').getTime() : 0; }
+function dataBr(t){ var m=String(t||'').match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/); return m? m[3]+'/'+m[2]+' '+m[4]+':'+m[5] : ''; }
+function quando(ms){ if(!ms) return '—'; var d=Math.round((Date.now()-ms)/60000); if(d<1) return 'agora'; if(d<60) return 'há '+d+' min'; if(d<1440) return 'há '+Math.floor(d/60)+'h'+String(d%60).padStart(2,'0'); return new Date(ms).toLocaleDateString('pt-BR'); }
+function lerCache(){ try{ var c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null'); return (c && c.pontos) ? c : null; }catch(e){ return null; } }
+function gravarCache(d){ try{ localStorage.setItem(CACHE_KEY, JSON.stringify(d)); }catch(e){} }
+function toast(t){ var el=$('toastRp'); if(!el){ el=document.createElement('div'); el.id='toastRp'; el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:3000;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90%'; document.body.appendChild(el); } el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(function(){ el.style.display='none'; }, 3200); }
+
+async function api(acao, extra, tempo){
+  var u=user(), q=new URLSearchParams({action:acao, email:u.email||'', token:u.sessionToken||'', _:Date.now()});
+  Object.keys(extra||{}).forEach(function(k){ q.set(k, extra[k]); });
+  var ctrl=(typeof AbortController!=='undefined')?new AbortController():null, t=ctrl?setTimeout(function(){ ctrl.abort(); }, tempo||45000):null;
+  try{ var r=await fetch(URL_RP()+'?'+q.toString(), ctrl?{signal:ctrl.signal}:{}); var j=await r.json(); return (j && typeof j==='object') ? j : {ok:false,msg:'Resposta inesperada.'}; }
+  catch(e){ return {ok:false, rede:true, msg:'Sem conexão com o servidor.'}; }
+  finally{ if(t) clearTimeout(t); }
+}
+function negado(j){ if(j && (j.codigo==='SESSAO_INVALIDA' || j.codigo==='SEM_PERMISSAO')){ S.bloqueado=true; S.erro=j.msg; return true; } return false; }
+
+async function carregar(forcar){
+  if(!(await garantirUrl())){ S.semServidor=true; desenhar(); return; }
+  if(S.carregando) return;
+  S.carregando=true; desenhar();
+  var j = forcar ? await api('rp_atualizar', {}, 120000) : null;
+  if(j && negado(j)){ S.carregando=false; S.bloqueado=false; S.erro=''; }   // atualizar é só do master: segue lendo
+  j=await api('rp_dados', {}, 60000);
+  S.carregando=false;
+  if(negado(j)){ desenhar(); return; }
+  if(j.ok){ S.dados=j; S.erro=''; S.semServidor=false; gravarCache(j); }
+  else if(j.rede && !S.dados){ S.erro='Sem conexão com o servidor do módulo.'; }
+  else if(/Ação desconhecida|doGet|não encontrada/i.test(j.msg||'')){ S.semServidor=true; }
+  else S.erro=j.msg||'Não foi possível ler os dados.';
+  desenhar();
+}
+
+// ── desenho geral ──────────────────────────────────────────────────────
+function desenhar(){
+  var app=$('app'), tabs=$('tabs');
+  if(S.semServidor){ tabs.style.display='none'; $('mapa-box').style.display='none';
+    app.innerHTML='<div class="box"><h3>⏳ Módulo aguardando o servidor</h3><p>O script do módulo <b>Rotas e Pontos</b> ainda não foi implantado (ou a URL ainda não está no app). '
+      +'Assim que ele estiver no ar, esta tela passa a mostrar sozinha o status dos caminhões, os pontos e as rotas — sem precisar limpar nada no celular.</p>'
+      +'<p style="margin-top:10px"><button class="btn sec" onclick="S.semServidor=false;S.urlServidor=\'\';carregar()">Tentar de novo</button></p></div>'; return; }
+  if(S.bloqueado){ tabs.style.display='none'; $('mapa-box').style.display='none';
+    app.innerHTML='<div class="box"><h3>🔒 Sem acesso</h3><p>'+esc(S.erro)+'</p><p style="margin-top:8px">O módulo é liberado para o administrador master e para quem tem a coluna <b>RASTREAMENTO</b> (ou ROTAS / LOGISTICA) marcada no cadastro de usuários.</p></div>'; return; }
+  tabs.style.display='flex';
+  Array.prototype.forEach.call(tabs.querySelectorAll('button'), function(b){ b.classList.toggle('on', b.getAttribute('data-aba')===S.aba); });
+  var mostraMapa = S.aba==='agora' || S.aba==='pontos';
+  $('mapa-box').style.display = mostraMapa ? 'block' : 'none';
+  var h='';
+  if(!S.dados){ h = S.erro ? '<div class="box"><h3>⚠ Sem dados</h3><p>'+esc(S.erro)+'</p><p style="margin-top:10px"><button class="btn" onclick="carregar()">Tentar de novo</button></p></div>' : '<div class="vazio">Buscando dados…</div>'; app.innerHTML=h; return; }
+  if(S.aba==='agora') h=abaAgora();
+  else if(S.aba==='pontos') h=abaPontos();
+  else if(S.aba==='rotas') h=abaRotas();
+  else h=abaViagens();
+  var foco = document.activeElement && document.activeElement.id, pos = foco && document.activeElement.selectionStart;
+  app.innerHTML=h;
+  if(foco && $(foco)){ $(foco).focus(); try{ $(foco).setSelectionRange(pos,pos); }catch(e){} }
+  if(mostraMapa) desenharMapa();
+}
+function cabecalho(){
+  var d=S.dados, dot='g', tit='Status atualizado '+quando(d.atualizado_em), sub='';
+  if(!d.atualizado_em){ dot='a'; tit='Aguardando a primeira leitura (a rotina roda de 5 em 5 minutos)'; }
+  else if(Date.now()-d.atualizado_em>20*60000){ dot='a'; }
+  if(d.erro && d.erro_em>(d.atualizado_em||0)){ dot='r'; sub='Última rodada falhou: '+d.erro; }
+  return '<div class="box"><div class="st"><div class="dot '+dot+'"></div><div class="st-txt"><b>'+esc(tit)+'</b><span>Posições da Sascar · status recalculado a cada 5 minutos</span>'
+    +(sub?'<div class="err">'+esc(sub)+'</div>':'')+(S.erro?'<div class="err">'+esc(S.erro)+'</div>':'')+'</div>'
+    +'<button class="btn" '+(S.carregando?'disabled':'')+' onclick="carregar('+(d.eu&&d.eu.master?'true':'false')+')">'+(S.carregando?'Atualizando…':'↻ Atualizar')+'</button></div></div>';
+}
+function tagSt(s){ var i=STATUS_INFO[s]||[s,'#64748B']; return '<span class="tag" data-twm-cor="manter" style="background:'+i[1]+'">'+esc(i[0])+'</span>'; }
+function tagTipo(t){ var i=TIPO_INFO[t]||['•','#64748B']; return '<span class="tag" data-twm-cor="manter" style="background:'+i[1]+'">'+i[0]+' '+esc(t)+'</span>'; }
+function tagSit(s){ return s==='CONFIRMADO'?'<span class="tag" style="background:#15803D">✔ Confirmado</span>':s==='DESCARTADO'?'<span class="tag" style="background:#6B7280">Descartado</span>':'<span class="tag" style="background:#B45309">A confirmar</span>'; }
+
+// ── ABA AGORA ──────────────────────────────────────────────────────────
+function abaAgora(){
+  var d=S.dados, lista=(d.status||[]).filter(function(s){ return String(s.placa).toUpperCase()!=='TWM0001'; }), cont={};
+  lista.forEach(function(s){ cont[s.status]=(cont[s.status]||0)+1; });
+  var h=cabecalho();
+  h+='<div class="grid">'+['CARREGANDO','EM_ROTA','DESCARREGANDO','VOLTANDO','PARADO','INDO_CARREGAR','NA_GARAGEM','SEM_SINAL'].map(function(k){
+    return '<div class="kpi'+(S.filtroSt===k?' on':'')+'" onclick="S.filtroSt=S.filtroSt===\''+k+'\'?\'\':\''+k+'\';desenhar()"><b data-twm-cor="manter" style="color:'+STATUS_INFO[k][1]+'">'+(cont[k]||0)+'</b><span>'+STATUS_INFO[k][0]+'</span></div>'; }).join('')+'</div>';
+  h+='<input class="busca" id="buscaAgora" placeholder="Buscar frota, placa, motorista, cliente…" value="'+esc(S.busca)+'" oninput="S.busca=this.value;desenhar()">';
+  var q=S.busca.trim().toUpperCase().replace(/[\s-]/g,'');
+  var vis=lista.filter(function(s){ if(S.filtroSt && s.status!==S.filtroSt) return false; if(!q) return true;
+    return (String(s.frota)+s.placa+s.motorista+s.texto+s.destino+s.ponto).toUpperCase().replace(/[\s-]/g,'').indexOf(q)>=0; });
+  vis.sort(function(a,b){ var oa=ORDEM_STATUS.indexOf(a.status), ob=ORDEM_STATUS.indexOf(b.status); if(oa!==ob) return oa-ob; return String(a.frota||'~'+a.placa).localeCompare(String(b.frota||'~'+b.placa),'pt-BR',{numeric:true}); });
+  if(!vis.length) h+='<div class="vazio">'+(lista.length?'Nenhum caminhão nesse filtro.':'Ainda sem status — a primeira rodada acontece em até 5 minutos depois que o script entra no ar.')+'</div>';
+  vis.forEach(function(s){
+    h+='<div class="lin s-'+esc(s.status)+'"><div class="lin-fr">'+esc(s.frota||s.placa)+(s.frota?'<small>'+esc(s.placa)+'</small>':'')+'</div><div class="lin-txt">'
+      +tagSt(s.status)+(s.carregado?' <span class="tag" style="background:#7C3AED">carregado</span>':'')+'<br><b>'+esc(s.texto)+'</b>'
+      +(s.motorista?'<div class="mu">👤 '+esc(s.motorista)+'</div>':'')
+      +(s.carregado&&s.origem?'<div class="mu">Carregou em '+esc(s.origem)+'</div>':'')
+      +'<div class="mu" style="font-size:11.5px">Desde '+esc(dataBr(s.desde))+' · posição '+esc(quando(msTxt(s.posicao_em)))+'</div>'
+      +(isFinite(+s.lat)&&s.lat?'<div class="acoes"><a onclick="focar('+(+s.lat)+','+(+s.lon)+')">📍 No mapa</a></div>':'')+'</div></div>';
+  });
+  h+='<div class="info" style="margin-top:12px">Como o status é decidido: <b>entrou</b> na área de um ponto cadastrado → Carregando / Descarregando / Na garagem. '
+    +'Saiu carregado → o sistema acompanha de quais <b>clientes cadastrados</b> o caminhão está se aproximando e mostra o destino provável. '
+    +'Descarregou → Voltando para a garagem. Quanto mais clientes e carregamentos confirmados na aba <b>📍 Pontos</b>, mais certeiro fica.</div>';
+  return h;
+}
+
+// ── ABA PONTOS ─────────────────────────────────────────────────────────
+function pontosVisiveis(){
+  var q=S.ptBusca.trim().toUpperCase();
+  return (S.dados.pontos||[]).filter(function(p){
+    if(S.ptSit==='DESCARTADO'){ if(p.SITUACAO!=='DESCARTADO') return false; }
+    else { if(p.SITUACAO==='DESCARTADO') return false; if(S.ptSit && p.SITUACAO!==S.ptSit) return false; }
+    if(S.ptTipo && p.TIPO!==S.ptTipo) return false;
+    if(q && (String(p.NOME)+p.ENDERECO+p.CIDADE_UF+p.CLIENTE+p.ID).toUpperCase().indexOf(q)<0) return false;
+    return true; });
+}
+function abaPontos(){
+  var d=S.dados, todos=(d.pontos||[]).filter(function(p){ return p.SITUACAO!=='DESCARTADO'; }), h='';
+  var aConf=todos.filter(function(p){ return p.SITUACAO==='A CONFIRMAR'; }).length;
+  h+='<div class="box"><h3>📍 Pontos cadastrados <small>'+todos.length+' ativos · '+aConf+' a confirmar</small></h3>'
+    +'<p>Garagem, carregamentos (REGAP e bases), clientes, postos, oficinas e pontos de apoio. O status dos caminhões e as viagens usam esta lista. '
+    +'Os pontos <b>a confirmar</b> foram achados sozinhos pelas paradas dos caminhões — confira o nome e o tipo.</p>'
+    +'<p style="margin-top:10px"><button class="btn" onclick="abrirPonto()">＋ Novo ponto</button></p></div>';
+  var tipos=['','CARREGAMENTO','CLIENTE','A DEFINIR','POSTO','OFICINA','APOIO','GARAGEM'];
+  h+='<div class="chips">'+tipos.map(function(t){ return '<button class="'+(S.ptTipo===t?'on':'')+'" onclick="S.ptTipo=\''+t+'\';desenhar()">'+(t?(TIPO_INFO[t][0]+' '+t):'Todos os tipos')+'</button>'; }).join('')+'</div>';
+  h+='<div class="chips">'+[['','Ativos'],['A CONFIRMAR','A confirmar'],['CONFIRMADO','Confirmados'],['DESCARTADO','Descartados']].map(function(x){ return '<button class="'+(S.ptSit===x[0]?'on':'')+'" onclick="S.ptSit=\''+x[0]+'\';desenhar()">'+x[1]+'</button>'; }).join('')+'</div>';
+  h+='<input class="busca" id="buscaPt" placeholder="Buscar ponto, cidade, cliente…" value="'+esc(S.ptBusca)+'" oninput="S.ptBusca=this.value;desenhar()">';
+  var vis=pontosVisiveis();
+  var ord={GARAGEM:0,CARREGAMENTO:1,CLIENTE:2,'A DEFINIR':3,POSTO:4,OFICINA:5,APOIO:6};
+  vis.sort(function(a,b){ return (ord[a.TIPO]-ord[b.TIPO]) || ((+b.VISITAS||0)-(+a.VISITAS||0)); });
+  if(!vis.length) h+='<div class="vazio">Nenhum ponto nesse filtro.</div>';
+  vis.forEach(function(p){
+    var cor=(TIPO_INFO[p.TIPO]||['','#64748B'])[1];
+    h+='<div class="lin" data-twm-cor="manter" style="border-left-color:'+cor+'"><div class="lin-txt"><b>'+esc(p.NOME)+'</b> <span class="mu" style="font-size:11px">'+esc(p.ID)+'</span><br>'
+      +tagTipo(p.TIPO)+' '+tagSit(p.SITUACAO)
+      +(p.CLIENTE?'<div>🏢 '+esc(p.CLIENTE)+(p.PRODUTO?' · '+esc(p.PRODUTO):'')+'</div>':(p.PRODUTO?'<div>'+esc(p.PRODUTO)+'</div>':''))
+      +(p.ENDERECO?'<div class="mu">'+esc(p.ENDERECO)+'</div>':'')
+      +'<div class="mu" style="font-size:11.5px">Área: '+num(p.RAIO_M)+' m · '+num(p.VISITAS)+' visita(s) · '+num(p.CAMINHOES)+' caminhão(ões)'+(p.ULTIMA_VISITA?' · última '+esc(dataBr(p.ULTIMA_VISITA)):'')+'</div>'
+      +(p.OBS?'<div class="mu" style="font-size:11.5px">'+esc(p.OBS)+'</div>':'')
+      +'<div class="acoes"><a onclick="abrirPonto(\''+esc(p.ID)+'\')">✏️ Editar</a><a onclick="focar('+(+String(p.LATITUDE).replace(',','.'))+','+(+String(p.LONGITUDE).replace(',','.'))+',15)">📍 No mapa</a>'
+      +(p.SITUACAO==='A CONFIRMAR'?'<a onclick="confirmarPonto(\''+esc(p.ID)+'\')">✔ Confirmar</a>':'')
+      +(p.TIPO!=='GARAGEM'&&p.SITUACAO!=='DESCARTADO'?'<a style="color:#DC2626" onclick="descartarPonto(\''+esc(p.ID)+'\')">✕ Descartar</a>':'')
+      +(p.SITUACAO==='DESCARTADO'?'<a onclick="descartarPonto(\''+esc(p.ID)+'\',true)">↺ Restaurar</a>':'')+'</div></div></div>';
+  });
+  return h;
+}
+function ptPorId(id){ return (S.dados.pontos||[]).filter(function(p){ return String(p.ID)===String(id); })[0]||null; }
+function abrirPonto(id){
+  var p = id ? ptPorId(id) : null;
+  S.form = p ? JSON.parse(JSON.stringify(p)) : {ID:'', NOME:'', TIPO:'CLIENTE', SITUACAO:'CONFIRMADO', RAIO_M:400, LATITUDE:'', LONGITUDE:'', ENDERECO:'', CIDADE_UF:'', CLIENTE:'', PRODUTO:'', OBS:''};
+  formPonto();
+}
+function formPonto(){
+  var f=S.form, tipos=(S.dados.tipos||['CARREGAMENTO','CLIENTE','POSTO','OFICINA','APOIO','A DEFINIR']).filter(function(t){ return t!=='GARAGEM' || f.TIPO==='GARAGEM'; });
+  var h='<h2>'+(f.ID?'Editar ponto '+esc(f.ID):'Novo ponto')+'<button onclick="fecharModal()">✕</button></h2><div class="fm">'
+    +'<div class="full"><label>Nome</label><input class="inp" id="f-NOME" value="'+esc(f.NOME)+'" placeholder="Ex.: Aeroporto de Brasília (BR Aviation)"></div>'
+    +'<div><label>Tipo</label><select class="inp" id="f-TIPO" '+(f.TIPO==='GARAGEM'?'disabled':'')+'>'+tipos.map(function(t){ return '<option'+(t===f.TIPO?' selected':'')+'>'+t+'</option>'; }).join('')+'</select></div>'
+    +'<div><label>Situação</label><select class="inp" id="f-SITUACAO">'+['CONFIRMADO','A CONFIRMAR'].map(function(t){ return '<option'+(t===f.SITUACAO?' selected':'')+'>'+t+'</option>'; }).join('')+'</select></div>'
+    +'<div><label>Latitude</label><input class="inp" id="f-LATITUDE" inputmode="decimal" value="'+esc(String(f.LATITUDE).replace(',','.'))+'"></div>'
+    +'<div><label>Longitude</label><input class="inp" id="f-LONGITUDE" inputmode="decimal" value="'+esc(String(f.LONGITUDE).replace(',','.'))+'"></div>'
+    +'<div class="full"><button class="btn sec peq" onclick="marcarNoMapa()">🎯 Marcar no mapa</button> <span class="mu" style="font-size:12px">ou cole a latitude/longitude do Google Maps</span></div>'
+    +'<div><label>Área (raio em metros)</label><input class="inp" id="f-RAIO_M" inputmode="numeric" value="'+esc(f.RAIO_M)+'"></div>'
+    +'<div><label>Cidade/UF</label><input class="inp" id="f-CIDADE_UF" value="'+esc(f.CIDADE_UF)+'"></div>'
+    +'<div class="full"><label>Endereço</label><input class="inp" id="f-ENDERECO" value="'+esc(f.ENDERECO)+'"></div>'
+    +'<div><label>Cliente / empresa</label><input class="inp" id="f-CLIENTE" value="'+esc(f.CLIENTE)+'" placeholder="Ex.: Vibra, Vale, Petrobras"></div>'
+    +'<div><label>Produto</label><input class="inp" id="f-PRODUTO" value="'+esc(f.PRODUTO)+'" placeholder="Ex.: QAV, Diesel S10"></div>'
+    +'<div class="full"><label>Observação</label><input class="inp" id="f-OBS" value="'+esc(f.OBS)+'"></div>'
+    +'</div><div class="info" style="margin-top:12px">A <b>área</b> é o círculo em volta do ponto: entrou nele, o caminhão está no ponto. Para refinaria e bases grandes use 400–800 m; para um cliente pequeno, 150–300 m.</div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="btn sec" onclick="fecharModal()">Cancelar</button><button class="btn" id="f-salvar" '+(S.salvando?'disabled':'')+' onclick="salvarPonto()">'+(S.salvando?'Salvando…':'Salvar')+'</button></div>';
+  $('modal').innerHTML=h; $('mbg').classList.add('on');
+}
+function lerForm(campos){ campos.forEach(function(k){ var el=$('f-'+k); if(el) S.form[k]=el.value; }); }
+var CAMPOS_PT=['NOME','TIPO','SITUACAO','LATITUDE','LONGITUDE','RAIO_M','CIDADE_UF','ENDERECO','CLIENTE','PRODUTO','OBS'];
+function fecharModal(){ $('mbg').classList.remove('on'); S.form=null; S.marcando=false; document.body.classList.remove('marcando'); }
+function marcarNoMapa(){
+  lerForm(CAMPOS_PT); $('mbg').classList.remove('on'); S.marcando=true; document.body.classList.add('marcando');
+  if(S.aba!=='pontos'){ S.aba='pontos'; desenhar(); }
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+async function salvarPonto(){
+  lerForm(CAMPOS_PT);
+  var f=S.form, d={}; CAMPOS_PT.forEach(function(k){ d[k]=f[k]; }); if(f.ID) d.ID=f.ID; if(f.TIPO==='GARAGEM') d.TIPO='GARAGEM';
+  d.LATITUDE=String(d.LATITUDE).replace(',','.'); d.LONGITUDE=String(d.LONGITUDE).replace(',','.');
+  if(!String(d.NOME).trim()){ toast('Dê um nome ao ponto.'); return; }
+  if(!isFinite(+d.LATITUDE)||!isFinite(+d.LONGITUDE)||d.LATITUDE===''||d.LONGITUDE===''){ toast('Marque o ponto no mapa ou informe latitude e longitude.'); return; }
+  S.salvando=true; formPonto();
+  var j=await api('rp_ponto_salvar', {dados: JSON.stringify(d)});
+  S.salvando=false;
+  if(!j.ok){ formPonto(); toast(j.msg||'Não foi possível salvar.'); return; }
+  fecharModal(); toast('Ponto salvo.'); carregar();
+}
+async function confirmarPonto(id){
+  var j=await api('rp_ponto_salvar', {dados: JSON.stringify({ID:id, SITUACAO:'CONFIRMADO'})});
+  if(!j.ok){ toast(j.msg||'Não foi possível confirmar.'); return; } toast('Ponto confirmado.'); carregar();
+}
+async function descartarPonto(id, restaurar){
+  var p=ptPorId(id); if(!restaurar && !confirm('Descartar o ponto "'+(p?p.NOME:id)+'"? Ele deixa de ser usado no status (dá para restaurar depois).')) return;
+  var j=await api('rp_ponto_excluir', {dados: JSON.stringify({ID:id, restaurar:!!restaurar})});
+  if(!j.ok){ toast(j.msg||'Não foi possível.'); return; } toast(restaurar?'Ponto restaurado.':'Ponto descartado.'); carregar();
+}
+
+// ── ABA ROTAS ──────────────────────────────────────────────────────────
+function abaRotas(){
+  var rotas=(S.dados.rotas||[]).filter(function(r){ return r.SITUACAO!=='DESCARTADO'; }), h='';
+  h+='<div class="box"><h3>🛣 Rotas <small>'+rotas.length+'</small></h3><p>Cada rota liga um carregamento a um cliente. Elas são criadas <b>sozinhas</b> quando o sistema detecta a primeira viagem completa '
+    +'(carregou → descarregou), e você dá o nome que quiser: "Rota Aeroporto de Brasília", "Rota Vale Congonhas"… Também dá para cadastrar antes.</p>'
+    +'<p style="margin-top:10px"><button class="btn" onclick="abrirRota()">＋ Nova rota</button></p></div>';
+  if(!rotas.length) h+='<div class="vazio">Nenhuma rota ainda. A primeira aparece quando um caminhão completar carregamento → descarga num cliente cadastrado.</div>';
+  rotas.sort(function(a,b){ return (+b.VIAGENS||0)-(+a.VIAGENS||0); });
+  rotas.forEach(function(r){
+    h+='<div class="lin" style="border-left-color:#7C3AED"><div class="lin-txt"><b>'+esc(r.NOME)+'</b> <span class="mu" style="font-size:11px">'+esc(r.ID)+'</span> '+tagSit(r.SITUACAO)+'<br>'
+      +'⛽ '+esc(r.ORIGEM)+' → 📦 '+esc(r.DESTINO)
+      +'<div class="mu" style="font-size:12px">'+num(r.VIAGENS)+' viagem(ns)'+(r.KM_MEDIO!==''?' · '+num(r.KM_MEDIO)+' km de ida (média)':'')+(r.HORAS_MEDIA!==''?' · '+num(r.HORAS_MEDIA,1)+' h de ida':'')
+      +(r.PRODUTO?' · '+esc(r.PRODUTO):'')+(r.ULTIMA_VIAGEM?' · última '+esc(dataBr(r.ULTIMA_VIAGEM)):'')+'</div>'
+      +'<div class="acoes"><a onclick="abrirRota(\''+esc(r.ID)+'\')">✏️ Editar / nome</a><a onclick="S.aba=\'viagens\';S.vg.rota=\''+esc(r.ID)+'\';abrirViagens()">🧾 Viagens desta rota</a></div></div></div>';
+  });
+  return h;
+}
+function abrirRota(id){
+  var r = id ? (S.dados.rotas||[]).filter(function(x){ return x.ID===id; })[0] : null;
+  var pts=(S.dados.pontos||[]).filter(function(p){ return p.SITUACAO!=='DESCARTADO'; });
+  var op=function(tipo, sel){ return pts.filter(function(p){ return p.TIPO===tipo; }).map(function(p){ return '<option value="'+esc(p.ID)+'"'+(p.ID===sel?' selected':'')+'>'+esc(p.NOME)+'</option>'; }).join(''); };
+  var h='<h2>'+(r?'Rota '+esc(r.ID):'Nova rota')+'<button onclick="fecharModal()">✕</button></h2><div class="fm">'
+    +(r?'<div class="full mu">⛽ '+esc(r.ORIGEM)+' → 📦 '+esc(r.DESTINO)+'</div>'
+       :'<div class="full"><label>Carregamento (origem)</label><select class="inp" id="r-ORIGEM_ID"><option value="">Escolha…</option>'+op('CARREGAMENTO')+'</select></div>'
+        +'<div class="full"><label>Cliente (destino)</label><select class="inp" id="r-DESTINO_ID"><option value="">Escolha…</option>'+op('CLIENTE')+'</select></div>')
+    +'<div class="full"><label>Nome da rota</label><input class="inp" id="r-NOME" value="'+esc(r?r.NOME:'')+'" placeholder="Ex.: Rota Aeroporto de Brasília"></div>'
+    +'<div><label>Situação</label><select class="inp" id="r-SITUACAO">'+['CONFIRMADO','A CONFIRMAR','DESCARTADO'].map(function(t){ return '<option'+(r&&r.SITUACAO===t||(!r&&t==='CONFIRMADO')?' selected':'')+'>'+t+'</option>'; }).join('')+'</select></div>'
+    +'<div><label>Produto</label><input class="inp" id="r-PRODUTO" value="'+esc(r?r.PRODUTO:'')+'" placeholder="Ex.: QAV"></div>'
+    +'<div class="full"><label>Observação</label><input class="inp" id="r-OBS" value="'+esc(r?r.OBS:'')+'" placeholder="Ex.: trecho de terra no final, só bitrem 9 eixos"></div></div>'
+    +(!r?'<div class="info" style="margin-top:10px">Se o cliente ainda não existe, cadastre primeiro na aba 📍 Pontos (tipo CLIENTE).</div>':'')
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn sec" onclick="fecharModal()">Cancelar</button><button class="btn" onclick="salvarRota(\''+(r?esc(r.ID):'')+'\')">Salvar</button></div>';
+  $('modal').innerHTML=h; $('mbg').classList.add('on');
+}
+async function salvarRota(id){
+  var d={NOME:$('r-NOME').value, SITUACAO:$('r-SITUACAO').value, PRODUTO:$('r-PRODUTO').value, OBS:$('r-OBS').value};
+  if(id) d.ID=id; else { d.ORIGEM_ID=$('r-ORIGEM_ID').value; d.DESTINO_ID=$('r-DESTINO_ID').value; }
+  var j=await api('rp_rota_salvar', {dados: JSON.stringify(d)});
+  if(!j.ok){ toast(j.msg||'Não foi possível salvar.'); return; }
+  fecharModal(); toast('Rota salva.'); carregar();
+}
+
+// ── ABA VIAGENS ────────────────────────────────────────────────────────
+function iso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function periodo(){
+  var h=new Date(), v=S.vg;
+  if(v.periodo==='mes') return [iso(new Date(h.getFullYear(),h.getMonth(),1)), iso(h)];
+  if(v.periodo==='ant') return [iso(new Date(h.getFullYear(),h.getMonth()-1,1)), iso(new Date(h.getFullYear(),h.getMonth(),0))];
+  if(v.periodo==='ano') return [h.getFullYear()+'-01-01', iso(h)];
+  return [v.de||iso(new Date(h.getFullYear(),h.getMonth(),1)), v.ate||iso(h)];
+}
+async function abrirViagens(){
+  S.aba='viagens'; var p=periodo(), v=S.vg; v.carregando=true; v.erro=''; desenhar();
+  var j=await api('rp_viagens', {de:p[0], ate:p[1], frota:v.frota||''}, 60000);
+  v.carregando=false;
+  if(negado(j)){ desenhar(); return; }
+  if(j.ok){ v.dados=j; v.chave=p.join('|')+'|'+(v.frota||''); } else v.erro=j.msg||'Não foi possível ler as viagens.';
+  desenhar();
+}
+function hhmm(min){ if(min===''||min===null||!isFinite(+min)) return '—'; min=Math.round(+min); return Math.floor(min/60)+'h'+String(min%60).padStart(2,'0'); }
+function abaViagens(){
+  var v=S.vg, p=periodo(), h='';
+  h+='<div class="box"><h3>🧾 Viagens</h3><div class="pf">'
+    +'<div><label>Período</label><select class="inp" id="vg-per" onchange="S.vg.periodo=this.value;desenhar();if(this.value!==\'per\')abrirViagens()">'
+    +[['mes','Este mês'],['ant','Mês passado'],['ano','Este ano'],['per','Escolher datas']].map(function(x){ return '<option value="'+x[0]+'"'+(v.periodo===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></div>'
+    +(v.periodo==='per'?'<div><label>De</label><input type="date" class="inp" id="vg-de" value="'+esc(p[0])+'" onchange="S.vg.de=this.value"></div><div><label>Até</label><input type="date" class="inp" id="vg-ate" value="'+esc(p[1])+'" onchange="S.vg.ate=this.value"></div>':'')
+    +'<div><label>Frota</label><input class="inp" id="vg-fr" value="'+esc(v.frota)+'" placeholder="Todas" onchange="S.vg.frota=this.value"></div>'
+    +'<div style="flex:0 0 auto"><button class="btn" onclick="abrirViagens()" '+(v.carregando?'disabled':'')+'>'+(v.carregando?'Buscando…':'Buscar')+'</button></div></div>'
+    +(v.erro?'<div class="err">'+esc(v.erro)+'</div>':'')+'</div>';
+  if(!v.dados){ h+= v.carregando?'<div class="vazio">Buscando viagens…</div>':'<div class="vazio">Escolha o período e toque em Buscar.</div>'; return h; }
+  var lista=v.dados.viagens||[];
+  if(v.rota) { lista=lista.filter(function(x){ return x.ROTA_ID===v.rota; }); h+='<div class="info">Mostrando só a rota <b>'+esc(v.rota)+'</b> · <a href="#" onclick="S.vg.rota=\'\';desenhar();return false">ver todas</a></div>'; }
+  if(!lista.length){ h+='<div class="vazio">Nenhuma viagem nesse período. As viagens começam a ser registradas a partir da implantação do módulo (carregou → descarregou → voltou).</div>'; return h; }
+  // médias por rota e por caminhão (só viagens com km e litros medidos)
+  var porRota={};
+  lista.forEach(function(x){ var k=x.ROTA||(x.DESTINO?('Sem rota — '+x.DESTINO):'Sem destino'); var r=porRota[k]=porRota[k]||{n:0,km:0,l:0,fr:{}};
+    r.n++; var km=+x.KM_IDA, l=+x.LITROS_IDA; if(km>0&&l>0){ r.km+=km; r.l+=l; var f=r.fr[x.FROTA]=r.fr[x.FROTA]||{n:0,km:0,l:0}; f.n++; f.km+=km; f.l+=l; } });
+  h+='<div class="box"><h3>⛽ Médias por rota <small>trecho carregado (carregamento → cliente)</small></h3>';
+  Object.keys(porRota).sort(function(a,b){ return porRota[b].n-porRota[a].n; }).forEach(function(k){
+    var r=porRota[k], fr=Object.keys(r.fr).map(function(f){ var o=r.fr[f]; return {f:f, n:o.n, m:o.km/o.l}; }).sort(function(a,b){ return b.m-a.m; });
+    h+='<div class="resumo-rota"><b>'+esc(k)+'</b> <span class="mu">· '+r.n+' viagem(ns)'+(r.l?' · média '+num(r.km/r.l,2)+' km/L':' · sem litros medidos')+'</span>'
+      +(fr.length?'<div class="mu" style="font-size:12px;margin-top:3px">'+fr.map(function(o){ return esc(o.f)+': <b style="color:var(--tx)">'+num(o.m,2)+'</b> km/L'+(o.n>1?' ('+o.n+')':''); }).join(' · ')+'</div>':'')+'</div>';
+  });
+  h+='<div class="info" style="margin:8px 0 0">Compare caminhões <b>na mesma rota</b>: estrada de terra, serra e distância pesam igual para todos. A separação por tipo de equipamento (truck × bitrem 9 eixos) entra na próxima etapa, junto com as metas.</div></div>';
+  h+='<div class="box"><h3>Lista <small>'+lista.length+' viagem(ns)</small><button class="btn sec peq" style="margin-left:8px" onclick="exportarViagens()">⬇ Excel</button></h3><div class="tb-wrap"><table class="tb"><thead><tr>'
+    +'<th>Frota</th><th>Motorista</th><th>Rota / destino</th><th>Saiu garagem</th><th>Carregou</th><th>Chegou cliente</th><th>Saiu cliente</th><th>Fim</th><th class="n">KM ida</th><th class="n">L ida</th><th class="n">km/L ida</th><th class="n">KM total</th><th class="n">km/L total</th><th class="n">Paradas</th></tr></thead><tbody>';
+  lista.forEach(function(x){
+    h+='<tr><td><b>'+esc(x.FROTA)+'</b></td><td>'+esc(x.MOTORISTA)+'</td><td>'+esc(x.ROTA||x.DESTINO||'—')+(x.DESTINO_CONFIRMADO==='PROVÁVEL'?' <span class="mu">(provável)</span>':'')+(x.SITUACAO==='EM ANDAMENTO'?' <span class="tag" style="background:#7C3AED">em andamento</span>':'')+'<div class="mu" style="font-size:11px">de '+esc(x.ORIGEM||'—')+'</div></td>'
+      +'<td>'+esc(dataBr(x.SAIDA_GARAGEM))+'</td><td>'+esc(dataBr(x.CHEGADA_CARREG))+(x.SAIDA_CARREG?' → '+esc(dataBr(x.SAIDA_CARREG).slice(6)):'')+'</td><td>'+esc(dataBr(x.CHEGADA_CLIENTE))+'</td><td>'+esc(dataBr(x.SAIDA_CLIENTE))+'</td><td>'+esc(dataBr(x.FIM_EM))+'</td>'
+      +'<td class="n">'+num(x.KM_IDA)+'</td><td class="n">'+num(x.LITROS_IDA)+'</td><td class="n"><b>'+num(x.KML_IDA,2)+'</b></td><td class="n">'+num(x.KM_TOTAL)+'</td><td class="n">'+num(x.KML_TOTAL,2)+'</td><td class="n">'+(+x.PARADAS_N||0)+(x.PARADAS_MIN?' · '+hhmm(x.PARADAS_MIN):'')+'</td></tr>';
+  });
+  h+='</tbody></table></div></div>';
+  return h;
+}
+function exportarViagens(){
+  var lista=(S.vg.dados&&S.vg.dados.viagens)||[]; if(S.vg.rota) lista=lista.filter(function(x){ return x.ROTA_ID===S.vg.rota; });
+  var cols=['ID','FROTA','PLACA','MOTORISTA','ROTA','ORIGEM','DESTINO','DESTINO_CONFIRMADO','SAIDA_GARAGEM','CHEGADA_CARREG','SAIDA_CARREG','CHEGADA_CLIENTE','SAIDA_CLIENTE','FIM_EM','KM_IDA','LITROS_IDA','KML_IDA','KM_TOTAL','LITROS_TOTAL','KML_TOTAL','PARADAS_N','PARADAS_MIN','SITUACAO'];
+  var q=function(v){ v=(v===null||v===undefined)?'':String(v); if(/^-?\d+(\.\d+)?$/.test(v)) v=v.replace('.',','); return '"'+v.replace(/"/g,'""')+'"'; };
+  var csv='\uFEFF'+[cols.join(';')].concat(lista.map(function(x){ return cols.map(function(c){ return q(x[c]); }).join(';'); })).join('\n');
+  var p=periodo(), a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download='viagens_'+p[0]+'_a_'+p[1]+'.csv'; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+}
+
+// ── MAPA ───────────────────────────────────────────────────────────────
+var M={map:null, camada:null, enquadrado:false};
+function twmFundoMapa(mapa){
+  var osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19});
+  var esriRua=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:19});
+  var sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri, Maxar',maxZoom:19});
+  var ok=0, erro=0, trocado=false, rua=osm;
+  osm.on('tileload',function(){ ok++; });
+  osm.on('tileerror',function(){ erro++; if(trocado||ok>0||erro<4) return; trocado=true; rua=esriRua; if(mapa.hasLayer(osm)){ try{ mapa.removeLayer(osm); }catch(e){} esriRua.addTo(mapa); } });
+  osm.addTo(mapa);
+  var Ctl=L.Control.extend({options:{position:'topright'}, onAdd:function(){ var b=L.DomUtil.create('button'); b.type='button'; b.textContent='🛰 Satélite';
+    b.style.cssText='background:#fff;border:2px solid rgba(0,0,0,.2);border-radius:8px;padding:5px 9px;font:700 12px sans-serif;cursor:pointer;color:#1E3A8A';
+    L.DomEvent.disableClickPropagation(b);
+    b.onclick=function(){ if(mapa.hasLayer(sat)){ mapa.removeLayer(sat); rua.addTo(mapa); b.textContent='🛰 Satélite'; } else { try{ mapa.removeLayer(rua); }catch(e){} sat.addTo(mapa); b.textContent='🗺 Mapa'; } };
+    return b; }});
+  mapa.addControl(new Ctl());
+}
+function n(v){ return +String(v).replace(',','.'); }
+function desenharMapa(){
+  if(!window.L) return;
+  if(!M.map){
+    M.map=L.map('mapa',{zoomControl:true}).setView([-19.96,-44.11],8);
+    twmFundoMapa(M.map); M.camada=L.layerGroup().addTo(M.map);
+    M.map.on('click', function(e){
+      if(!S.marcando || !S.form) return;
+      S.form.LATITUDE=e.latlng.lat.toFixed(6); S.form.LONGITUDE=e.latlng.lng.toFixed(6);
+      S.marcando=false; document.body.classList.remove('marcando'); formPonto();
+    });
+  }
+  M.camada.clearLayers();
+  var b=[];
+  (S.dados.pontos||[]).forEach(function(p){
+    if(p.SITUACAO==='DESCARTADO') return; var la=n(p.LATITUDE), lo=n(p.LONGITUDE); if(!isFinite(la)||!isFinite(lo)) return;
+    if(S.aba==='pontos' && S.ptTipo && p.TIPO!==S.ptTipo) return;
+    var cor=(TIPO_INFO[p.TIPO]||['','#64748B'])[1];
+    L.circle([la,lo],{radius:+p.RAIO_M||400,color:cor,weight:2,fillOpacity:.15,dashArray:p.SITUACAO==='A CONFIRMAR'?'5 5':null}).addTo(M.camada)
+      .bindPopup('<b>'+esc(p.NOME)+'</b><br>'+esc(p.TIPO)+' · '+esc(p.SITUACAO)+'<br>'+num(p.VISITAS)+' visita(s)<br><a href="#" onclick="abrirPonto(\''+esc(p.ID)+'\');return false">✏️ Editar</a>');
+    if(S.aba==='pontos') L.marker([la,lo],{icon:L.divIcon({className:'',html:'<span class="tk" data-twm-cor="manter" style="background:'+cor+'">'+(TIPO_INFO[p.TIPO]||['•'])[0]+'</span>',iconSize:[0,0]})}).addTo(M.camada)
+      .bindPopup('<b>'+esc(p.NOME)+'</b><br><a href="#" onclick="abrirPonto(\''+esc(p.ID)+'\');return false">✏️ Editar</a>');
+    if(S.aba==='pontos') b.push([la,lo]);
+  });
+  if(S.aba==='agora'){
+    (S.dados.status||[]).forEach(function(s){
+      if(!s.lat||!isFinite(+s.lat)) return; if(S.filtroSt && s.status!==S.filtroSt) return;
+      var cor=(STATUS_INFO[s.status]||['','#64748B'])[1];
+      L.marker([+s.lat,+s.lon],{icon:L.divIcon({className:'',html:'<span class="tk" data-twm-cor="manter" style="background:'+cor+'">'+esc(s.frota||s.placa)+'</span>',iconSize:[0,0]})}).addTo(M.camada)
+        .bindPopup('<b>'+esc(s.frota||s.placa)+'</b> '+esc((STATUS_INFO[s.status]||[s.status])[0])+'<br>'+esc(s.texto)+(s.motorista?'<br>👤 '+esc(s.motorista):''));
+      b.push([+s.lat,+s.lon]);
+    });
+  }
+  var enq = !M.enquadrado && b.length; if(enq) M.enquadrado=true;
+  setTimeout(function(){ M.map.invalidateSize(); if(enq){ try{ M.map.fitBounds(b,{padding:[25,25],maxZoom:12}); }catch(e){} } }, 60);
+}
+function focar(la,lo,z){ if(!M.map) return; window.scrollTo({top:0,behavior:'smooth'}); M.map.setView([la,lo], z||13); }
+
+// ── início ─────────────────────────────────────────────────────────────
+Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function(b){
+  b.onclick=function(){ S.aba=b.getAttribute('data-aba'); M.enquadrado=false; if(S.aba==='viagens' && !S.vg.dados) abrirViagens(); else desenhar(); };
+});
+(function(){
+  var u=user(); if(!u.email){ location.href='index.html'; return; }
+  var c=lerCache(); if(c){ S.dados=c; }
+  desenhar(); carregar();
+  setInterval(function(){ if(!document.hidden && !S.form && (S.aba==='agora'||S.aba==='pontos')) carregar(); }, 60000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && !S.form) carregar(); });
+})();
+</script>
+</body>
+</html>

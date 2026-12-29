@@ -11,6 +11,10 @@ var TWM_SUPABASE_MONITOR_URL = 'https://script.google.com/macros/s/AKfycbwKY_LNg
    (o módulo Rastreamento mostra o passo a passo). Usuário e senha da Sascar NUNCA ficam aqui: só no servidor. */
 var TWM_SASCAR_URL = 'https://script.google.com/macros/s/AKfycbxDoXS4NmT-6iC3bUCeaiY1-c7JpgDvLds50oCkXxZidpcA5BXnCCD_PdWQ2hlBBRcX/exec';
 
+/* URL da implantação do script "Rotas e Pontos" (termina em /exec). Vazia = módulo ainda não ligado
+   (a tela do módulo mostra o aviso e o Status Logístico segue como antes). */
+var TWM_ROTAS_URL = '';
+
 /* URL da implantação do script "Socorro" (termina em /exec). Vazia = módulo Emergência e Socorro ainda não ligado
    (o motorista vê o aviso para ligar para a TWM; a Manutenção e a tela inicial não procuram socorros). */
 var TWM_SOCORRO_URL = 'https://script.google.com/macros/s/AKfycbw17YRrsjff80DKoFa4LVeMsSRK1DGlFEPkq-Dq8l-MuMoFoOP8EVQSxAw-T96VbpO_/exec';

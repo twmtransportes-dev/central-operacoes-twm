@@ -1360,6 +1360,44 @@ function sasGarTexto(g) {
   return '';
 }
 
+// ── Rotas e Pontos (status em tempo real pelos pontos cadastrados) ─────────
+// Script próprio do módulo Rotas e Pontos: "Carregando na REGAP", "Em rota para o Aeroporto de Brasília",
+// "Descarregando", "Voltando para a garagem". Sem a URL ou se o script falhar, o painel segue como antes.
+var RP_URL_PAINEL = (typeof TWM_ROTAS_URL !== 'undefined' && TWM_ROTAS_URL) || '';
+var rpPorFrota = {};
+var RP_GRUPO = {NA_GARAGEM:'garagem', CARREGANDO:'viagem', INDO_CARREGAR:'viagem', EM_ROTA:'viagem', DESCARREGANDO:'desc', VOLTANDO:'retorno'};
+function carregarRotasStatus() {
+  if (!RP_URL_PAINEL) return Promise.resolve();
+  var u = {}; try { u = JSON.parse(localStorage.getItem('twm_user_cache') || '{}') || {}; } catch (e) {}
+  if (!u.email || !u.sessionToken) return Promise.resolve();
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var to = setTimeout(function(){ try { ctl && ctl.abort(); } catch (e) {} }, 9000);
+  return fetch(RP_URL_PAINEL + '?action=rp_status&email=' + encodeURIComponent(u.email) + '&token=' + encodeURIComponent(u.sessionToken) + '&_=' + Date.now(),
+               ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+      clearTimeout(to);
+      if (!res || !res.ok || !res.status) return;
+      var novo = {};
+      res.status.forEach(function(s) { if (s.frota) novo[chaveFlex(s.frota)] = s; });
+      rpPorFrota = novo;
+    })
+    .catch(function() { clearTimeout(to); });
+}
+function rpDoVeiculo(v) { return rpPorFrota[chaveFlex(frotaLabel(v.cavalo))] || rpPorFrota[chaveFlex(v.cavalo)] || null; }
+function rpValido(rp) { if (!rp || !rp.status || rp.status === 'SEM_SINAL') return false; var ms = sasMs(rp.posicao_em); return !!ms && Date.now() - ms < 130 * 60000; }
+function rpGrupo(rp) {
+  if (RP_GRUPO[rp.status]) return RP_GRUPO[rp.status];
+  if (rp.status === 'PARADO') return rp.carregado ? 'viagem' : (/Voltando/.test(rp.texto || '') ? 'retorno' : null);
+  return null;
+}
+function rpCurto(rp) { return String(rp.texto || '').split(' · ')[0]; }
+function rpLinhaCard(v) {
+  var rp = v.rp; if (!rpValido(rp)) return '';
+  if (rp.status === 'NA_GARAGEM' && sasGarTexto(v.sasGar)) return '';   // a linha da garagem já mostra
+  return '<div class="truck-gps" style="color:#7C3AED;font-weight:700">📍 ' + esc(rpCurto(rp)) + '</div>';
+}
+
 // Converte o status do GPS para a chave usada pelo painel
 function statusDoGps(g) {
   if (!g) return null;
@@ -1403,6 +1441,14 @@ function aplicarStatusGps() {
     if (!ms || Date.now() - ms > 30 * 60000) return;
     if (v.status !== 'garagem') { if (!v.statusPlanilha) v.statusPlanilha = v.status; v.status = 'garagem'; }
   });
+  // Rotas e Pontos (rastreador + pontos cadastrados) → status real da viagem
+  fleetData.forEach(function(v) {
+    var rp = rpDoVeiculo(v);
+    v.rp = rp;
+    if (!rpValido(rp)) return;
+    var k = rpGrupo(rp);
+    if (k && STATUS_META[k] && v.status !== k) { if (!v.statusPlanilha) v.statusPlanilha = v.status; v.status = k; }
+  });
 }
 
 // ── CARREGAR TUDO E SÓ ENTÃO RENDERIZAR ───────────────────────
@@ -1418,7 +1464,8 @@ function carregarTudo() {
     carregarManutencao(),
     carregarPendencias(),
     carregarGPS(),
-    carregarGaragemSascar()
+    carregarGaragemSascar(),
+    carregarRotasStatus()
   ]).then(function() {
     aplicarStatusGps();
     var ls = document.getElementById('loadingState');
@@ -1724,6 +1771,7 @@ function renderDashboard() {
         + (v.semViagem ? '<div class="truck-sem-viagem">sem viagem programada</div>' : '<div class="truck-driver">' + esc(shortName(v.motorista)) + '</div>')
         + gpsHtml
         + (sasGarTexto(v.sasGar) ? '<div class="truck-gps" style="color:#4F46E5;font-weight:700">' + sasGarTexto(v.sasGar) + '</div>' : '')
+        + rpLinhaCard(v)
         + (carreg ? '<div class="truck-load' + (urgente ? ' urgente' : '') + '">🕐 ' + carreg + '</div>' : '')
         + (alertHtml ? '<div class="truck-alerts">' + alertHtml + '</div>' : '');
       grid.appendChild(card);
@@ -1766,6 +1814,8 @@ function openModal(v) {
     }
   }
   if (sasGarTexto(v.sasGar)) badgeHtml += '<div style="font-size:12px;color:#4F46E5;font-weight:700;margin-top:6px">' + sasGarTexto(v.sasGar) + ' <span style="color:#8E8E93;font-weight:500">(rastreador Sascar)</span></div>';
+  if (rpValido(v.rp)) badgeHtml += '<div style="font-size:12.5px;color:#7C3AED;font-weight:700;margin-top:6px;line-height:1.4">📍 ' + esc(v.rp.texto) + '</div>'
+    + '<div style="font-size:11px;color:#8E8E93;margin-top:2px">' + (v.rp.motorista ? '👤 ' + esc(v.rp.motorista) + ' · ' : '') + (v.rp.carregado && v.rp.origem ? 'carregou em ' + esc(v.rp.origem) + ' · ' : '') + 'Rotas e Pontos (rastreador Sascar)' + (v.rp.desde ? ' · desde ' + esc(sasHora(v.rp.desde)) : '') + '</div>';
   document.getElementById('modalBadge').innerHTML = badgeHtml;
 
   var alertas = getAlertas(v);
@@ -2257,6 +2307,12 @@ document.addEventListener('visibilitychange', function(){ if (!document.hidden) 
 // alerta do mural: checa mais rápido (15s) para o alerta ser responsivo
 atualizarMural();
 setInterval(function(){ if(!document.hidden) atualizarMural(); }, 30000);
+
+// Rotas e Pontos a cada 60s (o servidor recalcula de 5 em 5 min)
+setInterval(function() {
+  if (document.hidden || !RP_URL_PAINEL) return;
+  carregarRotasStatus().then(function() { aplicarStatusGps(); renderDashboard(); });
+}, 60000);
 
 // GPS a cada 30s — atualiza posição e status sem recarregar a planilha
 setInterval(function() {
