@@ -248,11 +248,13 @@ function abaAgora(){
 // lat_cidade/lon_cidade = centro da cidade; lat/lon = posição achada no Google Maps (precisão EXATO / RUA / CIDADE / NAO_ACHOU)
 var CLI_CACHE='twm_rotas_clientes';
 function norm(x){ return String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim(); }
+// Mostra na hora a lista guardada no aparelho e SEMPRE busca a atualizada no servidor (no máx. a cada 5 min),
+// porque a localização dos clientes vai sendo preenchida aos poucos pelo Google Maps.
 async function carregarClientes(forcar){
   var c=S.cli; if(c.carregando || c.indisponivel) return;
-  if(!forcar && !c.lista){ try{ var k=JSON.parse(localStorage.getItem(CLI_CACHE)||'null'); if(k && k.lista && Date.now()-k.t<12*3600000){ c.lista=k.lista; desenhar(); return; } }catch(e){} }
-  if(c.lista && !forcar) return;
-  c.carregando=true;
+  if(!c.lista){ try{ var k=JSON.parse(localStorage.getItem(CLI_CACHE)||'null'); if(k && k.lista){ c.lista=k.lista; desenhar(); } }catch(e){} }
+  if(!forcar && c.buscadoEm && Date.now()-c.buscadoEm<5*60000) return;
+  c.carregando=true; c.buscadoEm=Date.now();
   var j=await api('rp_clientes', {}, 60000);
   c.carregando=false;
   if(j.ok && Array.isArray(j.clientes)){ c.lista=j.clientes; try{ localStorage.setItem(CLI_CACHE, JSON.stringify({t:Date.now(), lista:j.clientes})); }catch(e){} }
@@ -354,7 +356,7 @@ function abaPontos(){
     +'<p>Garagem, carregamentos (REGAP e bases), clientes, postos, oficinas e pontos de apoio. O status dos caminhões e as viagens usam esta lista. '
     +'Os pontos <b>a confirmar</b> foram achados sozinhos pelas paradas dos caminhões — confira o nome e o tipo.</p>'
     +'<p style="margin-top:10px"><button class="btn" onclick="abrirPonto()">＋ Novo ponto</button></p></div>';
-  if(!S.cli.lista && !S.cli.carregando && !S.cli.indisponivel) setTimeout(function(){ carregarClientes(); }, 0);
+  if(!S.cli.carregando && !S.cli.indisponivel && (!S.cli.lista || !S.cli.buscadoEm || Date.now()-S.cli.buscadoEm>5*60000)) setTimeout(function(){ carregarClientes(); }, 0);
   h+=blocoClientes();
   var tipos=['','CARREGAMENTO','CLIENTE','A DEFINIR','POSTO','OFICINA','APOIO','GARAGEM'];
   h+='<div class="chips">'+tipos.map(function(t){ return '<button class="'+(S.ptTipo===t?'on':'')+'" onclick="S.ptTipo=\''+t+'\';desenhar()">'+(t?(TIPO_INFO[t][0]+' '+t):'Todos os tipos')+'</button>'; }).join('')+'</div>';
