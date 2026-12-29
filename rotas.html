@@ -182,7 +182,7 @@ function desenhar(){
       +'Assim que ele estiver no ar, esta tela passa a mostrar sozinha o status dos caminhões, os pontos e as rotas — sem precisar limpar nada no celular.</p>'
       +'<p style="margin-top:10px"><button class="btn sec" onclick="S.semServidor=false;S.urlServidor=\'\';carregar()">Tentar de novo</button></p></div>'; return; }
   if(S.bloqueado){ tabs.style.display='none'; $('mapa-box').style.display='none';
-    app.innerHTML='<div class="box"><h3>🔒 Sem acesso</h3><p>'+esc(S.erro)+'</p><p style="margin-top:8px">O módulo é liberado para o administrador master e para quem tem a coluna <b>RASTREAMENTO</b> (ou ROTAS / LOGISTICA) marcada no cadastro de usuários.</p></div>'; return; }
+    app.innerHTML='<div class="box"><h3>🔒 Sem acesso</h3><p>'+esc(S.erro)+'</p><p style="margin-top:8px">O módulo é liberado para o administrador master e para quem tem a credencial <b>ROTAS E PONTOS</b> marcada em Segurança (cadastro de usuários).</p></div>'; return; }
   tabs.style.display='flex';
   Array.prototype.forEach.call(tabs.querySelectorAll('button'), function(b){ b.classList.toggle('on', b.getAttribute('data-aba')===S.aba); });
   var souMaster = !!(S.dados && S.dados.eu && S.dados.eu.master);
@@ -466,7 +466,7 @@ function abaCfg(){
     +'<b>Novo cliente ou base de carregamento:</b> aba 📍 Pontos → <b>＋ Novo ponto</b> → nome, tipo, marque no mapa (ou cole a latitude/longitude do Google Maps) e ajuste a área.<br>'
     +'<b>Ponto achado pelo sistema:</b> aba 📍 Pontos → filtro <b>A confirmar</b> → Editar (nome e tipo) e Confirmar, ou Descartar.<br>'
     +'<b>Nova rota:</b> aba 🛣 Rotas → <b>＋ Nova rota</b> → carregamento, cliente e nome. As rotas criadas sozinhas pelo sistema também podem ser renomeadas ali.<br>'
-    +'<b>Quem pode cadastrar:</b> o master e quem tem a coluna RASTREAMENTO (ou ROTAS / LOGISTICA) marcada no cadastro de usuários. As configurações desta aba: só o master.</p>'
+    +'<b>Quem pode usar e cadastrar:</b> o master e quem tem a credencial <b>ROTAS E PONTOS</b> marcada no módulo 🔐 Segurança. As configurações desta aba: só o master.</p>'
     +(d.planilha_url?'<p style="margin-top:8px">Os dados ficam na planilha <a href="'+esc(d.planilha_url)+'" target="_blank" rel="noopener" style="color:var(--blue2);font-weight:700">DataLink — Rotas e Pontos</a> (Google Drive da TWM).</p>':'')+'</div>';
   return h;
 }
