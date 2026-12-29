@@ -1441,7 +1441,13 @@ function rpGrupo(rp) {
   if (rp.status === 'PARADO') return rp.carregado ? 'viagem' : (/Voltando/.test(rp.texto || '') ? 'retorno' : null);
   return null;
 }
-function rpCurto(rp) { return String(rp.texto || '').split(' · ')[0]; }
+function rpCurto(rp) {
+  var base = String(rp.texto || '').split(' · ')[0], cid = String(rp.local || '').split(' · ').pop();
+  if (rp.status === 'EM_ROTA') return rp.destino ? 'Indo para ' + rp.destino : 'Em rota, carregado' + (cid ? ' · ' + cid : '');
+  if (rp.status === 'VOLTANDO') return 'Voltando p/ garagem' + (cid ? ' · ' + cid : '');
+  if (rp.status === 'INDO_CARREGAR') return 'Indo carregar' + (cid ? ' · ' + cid : '');
+  return base;
+}
 function rpLinhaCard(v) {
   var rp = v.rp; if (!rpValido(rp)) return '';
   if (rp.status === 'NA_GARAGEM' && sasGarTexto(v.sasGar)) return '';   // a linha da garagem já mostra
@@ -1563,7 +1569,7 @@ function textoBuscaVeiculo(v, alertas) {
   var rp = v.rpBase || v.rp || {}, partes = [
     frotaLabel(v.cavalo), v.cavalo, v.motorista, v.rota, v.cliente, v.material, v.qt, v.carreta1, v.carreta2, v.agend, v.carreg,
     (STATUS_META[v.status] || {}).label, v.statusPlanilha,
-    rp.placa, rp.frota, rp.texto, rp.destino, rp.origem, rp.ponto, rp.rota, rp.motorista, rp.status, rp.carregado ? 'carregado' : '',
+    rp.placa, rp.frota, rp.texto, rp.destino, rp.origem, rp.ponto, rp.rota, rp.motorista, rp.status, rp.local, rp.carregado ? 'carregado' : '',
     (v.rp && v.rp !== rp) ? [v.rp.texto, v.rp.destino, v.rp.origem, v.rp.ponto].join(' ') : '',
     v.sasGar ? sasGarTexto(v.sasGar) : '',
     v.gps ? [v.gps.texto, v.gps.cidade, v.gps.local, v.gps.endereco, v.gps.status].join(' ') : '',
@@ -1961,9 +1967,12 @@ function openModal(v) {
   };
 
   const rb = v.rpBase || v.rp || {};
+  const carretasRp = (function() { try { return getAlertas(v).alvos.filter(function(a) { return a.tipo === 'carreta'; }).map(function(a) { return frotaLabel(a.label); }); } catch (e) { return []; } })();
   const rows = v.fonte === 'rotas' ? [
     ['Placa',       esc(rb.placa || v.cavalo || '—')],
+    ['Onde está',   rb.local ? esc(rb.local) + (rb.posicao_em ? ' <span style="color:#8E8E93;font-weight:500">(' + esc(sasHora(rb.posicao_em)) + ')</span>' : '') : '—'],
     ['Situação',    esc(rb.texto || '—')],
+    ['Carretas',    carretasRp.length ? esc(carretasRp.join(' + ')) : '—'],
     ['Destino',     esc(rb.destino || '—')],
     ['Rota',        esc(rb.rota || '—')],
     ['Carregou em', esc(rb.carregado && rb.origem ? rb.origem : '—')],
