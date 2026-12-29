@@ -519,6 +519,37 @@ function abrirPercurso(frota, dia){
     })
     .catch(function(){ document.getElementById('trjSub').textContent='Sem conexão com o servidor.'; });
 }
+// Traça o percurso PELAS ESTRADAS ligando os pontos gravados (serviço público de rotas OSRM / OpenStreetMap).
+// Faz em blocos de até 40 pontos; se o serviço não responder, fica a linha em reta (tracejada).
+// Guarda no aparelho para não pedir de novo o mesmo trecho.
+var TRJ_OSRM = 'https://router.project-osrm.org/route/v1/driving/';
+function trjPelasEstradas(ll, reta, camada){
+  var chave='twm_trj_'+ll.length+'_'+ll[0].join(',')+'_'+ll[ll.length-1].join(',');
+  try{ var g=JSON.parse(localStorage.getItem(chave)||'null'); if(g && g.c){ trjDesenharEstrada(g.c, g.km, reta, camada); return; } }catch(e){}
+  var blocos=[], i=0; while(i<ll.length-1){ blocos.push(ll.slice(i, Math.min(i+40, ll.length))); i+=39; }
+  Promise.all(blocos.map(function(b){
+    var q=b.map(function(p){ return p[1].toFixed(5)+','+p[0].toFixed(5); }).join(';');
+    var ctl=(typeof AbortController!=='undefined')?new AbortController():null, to=setTimeout(function(){ try{ ctl&&ctl.abort(); }catch(e){} }, 15000);
+    return fetch(TRJ_OSRM+q+'?overview=full&geometries=geojson&continue_straight=false', ctl?{signal:ctl.signal}:{})
+      .then(function(r){ clearTimeout(to); return r.json(); })
+      .then(function(j){ if(!j || j.code!=='Ok' || !j.routes || !j.routes[0]) throw new Error('rota'); return {c: j.routes[0].geometry.coordinates.map(function(c){ return [c[1],c[0]]; }), km: j.routes[0].distance/1000}; });
+  })).then(function(res){
+    if(camada!==trjCamada) return;                                    // usuário já trocou de dia/caminhão
+    var c=[], km=0; res.forEach(function(r){ c=c.concat(r.c); km+=r.km; });
+    // trecho absurdo (estrada muito mais longa que o caminho em reta): mantém a reta
+    var kmReta=0; for(var k=1;k<ll.length;k++) kmReta+=map.distance(ll[k-1], ll[k])/1000;
+    if(km > kmReta*2.2 + 5) return;
+    try{ localStorage.setItem(chave, JSON.stringify({c:c.map(function(p){ return [+p[0].toFixed(5), +p[1].toFixed(5)]; }), km:km})); }catch(e){}
+    trjDesenharEstrada(c, km, reta, camada);
+  }).catch(function(){ /* sem serviço de rotas: fica a reta tracejada */ });
+}
+function trjDesenharEstrada(c, km, reta, camada){
+  if(camada!==trjCamada) return;
+  try{ camada.removeLayer(reta); }catch(e){}
+  L.polyline(c,{color:'#1D4ED8',weight:8,opacity:.22}).addTo(camada);
+  L.polyline(c,{color:'#2563EB',weight:4.5,opacity:.95}).addTo(camada);
+  var el=document.getElementById('trjKm'); if(el) el.textContent='≈ '+sasNum(km)+' km (pelas estradas)';
+}
 function fecharPercurso(){
   trjAtual=null; document.getElementById('trjBox').classList.add('hidden');
   document.getElementById('recenterBtn').style.display='flex';
@@ -533,8 +564,8 @@ function desenharPercurso(d){
     var ll=dd.pontos.filter(function(p){ return isFinite(p[1])&&isFinite(p[2]); }).map(function(p){ return [p[1],p[2]]; });
     nPts+=ll.length; todos=todos.concat(ll);
     if(ll.length>1){
-      L.polyline(ll,{color:'#1D4ED8',weight:7,opacity:.25}).addTo(trjCamada);
-      L.polyline(ll,{color:'#2563EB',weight:4,opacity:.95}).addTo(trjCamada);
+      var reta=L.polyline(ll,{color:'#2563EB',weight:3,opacity:.7,dashArray:'6 7'}).addTo(trjCamada);   // provisório: em reta
+      trjPelasEstradas(ll, reta, trjCamada);
     }
     dd.pontos.forEach(function(p){ if(!isFinite(p[1])) return;
       L.circleMarker([p[1],p[2]],{radius:3,color:'#1E40AF',weight:1,fillColor:'#fff',fillOpacity:1}).bindTooltip(p[0]+' · '+p[3]+' km/h',{direction:'top'}).addTo(trjCamada); });
@@ -556,7 +587,7 @@ function desenharPercurso(d){
   document.getElementById('trjTit').textContent='🧭 Percurso · '+tit+(d.placa?' ('+d.placa+')':'');
   var rp=rpDaFrota(d.frota, d.placa);
   document.getElementById('trjSub').textContent = (nPts ? sasDataBr(d.de+' 00:00').slice(0,5) : 'Sem percurso gravado nesse dia') + (rp && rp.motorista ? ' · 👤 '+rp.motorista : '') + (rp && rp.texto && d.de===trjDiaIso(0) ? ' · '+String(rp.texto).split(' · ')[0] : '');
-  document.getElementById('trjResumo').innerHTML = nPts ? '<span>≈ '+sasNum(d.km_aprox)+' km</span><span>'+par.length+' parada(s) de 15 min+</span><span>'+trjDur(tot)+' parado</span><span>'+nPts+' pontos</span>' : '';
+  document.getElementById('trjResumo').innerHTML = nPts ? '<span id="trjKm">≈ '+sasNum(d.km_aprox)+' km (em reta)</span><span>'+par.length+' parada(s) de 15 min+</span><span>'+trjDur(tot)+' parado</span><span>'+nPts+' pontos</span>' : '';
   var h='';
   if(!nPts && !par.length) h='<div style="color:#6B6880;padding:6px 0 4px">O percurso é gravado de 5 em 5 minutos desde 29/12/2026. Escolha outro dia ou confira se o caminhão tem rastreador ligado.</div>';
   par.forEach(function(q,i){
