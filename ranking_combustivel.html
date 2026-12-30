@@ -19,8 +19,10 @@
   --safe-top:env(safe-area-inset-top,0px);
   --safe-bot:env(safe-area-inset-bottom,0px);
 }
+/* Modo escuro do celular só vale no visual antigo. No visual padrão do DataLink (html.twm-v) quem cuida
+   do claro/escuro é o twm-visual.js; sem isto o texto ficava claro sobre fundo claro (apagado). */
 @media (prefers-color-scheme: dark){
-  :root{
+  :root:not(.twm-v){
     --bg:#0E1512; --card:#182220; --card2:#1F2B27;
     --txt:#ECF1EE; --txt2:#9AA7A1; --txt3:#6C7A74;
     --sep:rgba(255,255,255,.10);
@@ -290,7 +292,7 @@ input,select{font-family:inherit;font-size:16px}
   background:var(--verde-claro);color:var(--verde-esc);border-radius:12px;padding:11px 14px;
   font-size:12.5px;line-height:1.5;margin-top:12px;
 }
-@media (prefers-color-scheme: dark){.aviso{color:#9FE3C1}}
+@media (prefers-color-scheme: dark){:root:not(.twm-v) .aviso{color:#9FE3C1}}
 .aviso.alerta{background:rgba(201,138,14,.14);color:var(--ambar)}
 
 .toast{
@@ -319,6 +321,11 @@ details.sas{margin-top:12px}
 details.sas summary{cursor:pointer;font-weight:700;font-size:14px;padding:8px 0}
 .sas-filtro{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
 .sas-filtro select{flex:1 1 160px;padding:8px;border-radius:10px;border:1px solid var(--sep);background:transparent;color:inherit;font:inherit}
+</style>
+<style data-twm-cor="manter">
+/* Avisos legíveis no visual padrão (o fundo virava azul forte com texto azul por cima) */
+html.twm-v .aviso:not(.alerta){background:#EAF1FB !important;color:#1E3A6E !important}
+html.twm-v .aviso.alerta{background:#FDF3E1 !important;color:#8A5A00 !important}
 </style>
 </head>
 <body>
