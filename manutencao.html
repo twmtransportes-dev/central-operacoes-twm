@@ -190,6 +190,7 @@ html,body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--tx);mi
 /* ── FULL CARD MODAL ─────────────────────────────── */
 .card.sos-g{border:2px solid #DC2626!important;animation:sosPulseG 1.6s infinite}
 .card.sos-g.at{border-color:#F59E0B!important;animation:none}
+.card.destaque-novo{outline:3px solid #3D63B8;outline-offset:2px;transition:outline-color .4s}
 @keyframes sosPulseG{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.45)}50%{box-shadow:0 0 0 7px rgba(220,38,38,0)}}
 .sos-chip{display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:#DC2626;color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.3px;padding:3px 8px;border-radius:7px}
 .sos-chip.at{background:#F59E0B;color:#111}
@@ -1400,7 +1401,7 @@ function render(){
   // Conta EQUIPAMENTOS (cavalo e cada carreta), não cards: "VP-183 RB-175/176" = 3.
   // O mesmo equipamento em dois cards conta uma vez só.
   var _eqVistos={};
-  lista.forEach(function(o){ unidadesDaFrota(o.frota).forEach(function(u){ if(u) _eqVistos[u.toUpperCase()]=1; }); });
+  lista.forEach(function(o){ unidadesDaFrota(o.frota).forEach(function(u){ if(u) _eqVistos[_unKey(u)]=1; }); });
   var _nEq=Object.keys(_eqVistos).length;
   document.getElementById('cnt-all').textContent=_nEq||grupos.length;
   prioBarra(grupos);
@@ -1466,14 +1467,66 @@ function pendenciasDoConjunto(os){
 // Um card por EQUIPAMENTO: reúne todas as O.S. (de dias/checklists diferentes) da mesma frota.
 // Cada O.S. continua com o seu número; cada serviço mostra a sua O.S. e o seu status.
 function chaveFrota(f){ return String(f||'').trim().replace(/\s+/g,' ').toUpperCase(); }
+// ════ REGRA DE OURO (não tirar): UM CARD POR EQUIPAMENTO ════
+// Toda O.S. aberta do mesmo caminhão entra no MESMO card, não importa a data, a hora, a origem
+// (Check List, Manutenção, Preventivas, retorno) nem como a frota foi escrita:
+// "VP-183", "VP-183 RB-175/176", "VPL-183", "vp183" → card do VP-183.
+// O card é do CAVALO; carreta sozinha (RB-175) entra no card do cavalo que está com ela aberto;
+// se nenhum estiver, ganha o próprio card. Cada O.S. continua com o seu número dentro do card.
+// Assim nenhum pedido novo fica perdido no fim da lista e esquecido aberto.
+function _unKey(u){ return String(u||'').toUpperCase().replace(/-0+(?=\d)/,'-'); }
+function _unCarreta(u){ return /^R[A-Z]*-\d+$/.test(u); }
 function agruparPorFrota(lista){
-  var mapa={}, ordem=[];
+  var mapa={}, ordem=[], porUn={}, soCarreta=[];
+  function grupo(k,o){
+    if(!mapa[k]){ mapa[k]={chave:k,frota:o.frota||'—',oss:[],_uns:[]}; ordem.push(k); }
+    return mapa[k];
+  }
+  function por(g,o,uns){
+    g.oss.push(o);
+    uns.forEach(function(u){ if(g._uns.indexOf(u)<0) g._uns.push(u); if(!porUn[u]) porUn[u]=g.chave; });
+  }
   lista.forEach(function(o){
-    var k=chaveFrota(o.frota)||'—';
-    if(!mapa[k]){ mapa[k]={chave:k,frota:o.frota||'—',oss:[]}; ordem.push(k); }
-    mapa[k].oss.push(o);
+    var uns=[]; try{ uns=unidadesDaFrota(o.frota).map(_unKey).filter(Boolean); }catch(e){ uns=[]; }
+    var cav=uns.filter(function(u){ return !_unCarreta(u); })[0];
+    if(!uns.length){ por(grupo(chaveFrota(o.frota)||'—',o),o,[]); return; }
+    if(!cav){ soCarreta.push({o:o,uns:uns}); return; }
+    por(grupo(cav,o),o,uns);
   });
-  return ordem.map(function(k){ return mapa[k]; });
+  // carreta sozinha: vai para o card que já tem essa carreta (cavalo com ela, ou outra O.S. só dela)
+  soCarreta.forEach(function(x){
+    var k=null; x.uns.forEach(function(u){ if(!k && porUn[u]) k=porUn[u]; });
+    por(k?mapa[k]:grupo(x.uns[0],x.o),x.o,x.uns);
+  });
+  return ordem.map(function(k){
+    var g=mapa[k];
+    // nome mostrado no card: o de uma O.S. que cobre todos os equipamentos do card; senão junta todos
+    if(g.oss.length>1 && g._uns.length){
+      var cobre=null;
+      g.oss.forEach(function(o){
+        if(cobre) return;
+        var u2=[]; try{ u2=unidadesDaFrota(o.frota).map(_unKey); }catch(e){}
+        if(g._uns.every(function(u){ return u2.indexOf(u)>=0; })) cobre=o.frota;
+      });
+      if(cobre) g.frota=cobre;
+      else {
+        var cavs=g._uns.filter(function(u){ return !_unCarreta(u); }), cars=g._uns.filter(_unCarreta);
+        try{ g.frota=frotaPadrao(cavs.concat(cars)); }catch(e){}
+      }
+    }
+    delete g._uns;
+    return g;
+  });
+}
+// Card aberto deste equipamento (para avisar que a O.S. nova entrou nele)
+function cardAbertoDaFrota(frota, ignorarId){
+  try{
+    var lst=lerOS().filter(function(o){ return o.id!==ignorarId && COLS.indexOf(o.status)>=0 && o.status!=='concl'; });
+    var alvo={id:'__novo__',frota:frota,status:'aberta'};
+    var gs=agruparPorFrota(lst.concat([alvo]));
+    for(var i=0;i<gs.length;i++){ if(gs[i].oss.indexOf(alvo)>=0) return gs[i].oss.length>1?gs[i]:null; }
+  }catch(e){}
+  return null;
 }
 function renderCardGrupo(g){
   var oss=g.oss.slice().sort(function(x,y){return (x.ts||0)-(y.ts||0);});
@@ -2034,8 +2087,11 @@ function salvarNovaOS(){
   };
   var nLav=0; try{ nLav=lavDaOS(os,os.servicos); }catch(e){}
   if(nLav) os.historico.push({txt:'Lavagem registrada no módulo Lavagem',ts:Date.now()});
+  var _cardJa=null; try{ _cardJa=cardAbertoDaFrota(frota, null); }catch(e){}
   ordens.unshift(os); salvarOS(); sync(os); fM('m-nova'); render();
-  toast('✅ O.S. '+frota+' aberta com '+itensFinal.length+' manutenção(ões)'+(nLav?' · 🧽 lavagem registrada no módulo Lavagem':''),'ok');
+  toast((_cardJa?'✅ Entrou no card já aberto do '+_cardJa.frota+' ('+itensFinal.length+' manutenção(ões))'
+                :'✅ O.S. '+frota+' aberta com '+itensFinal.length+' manutenção(ões)')+(nLav?' · 🧽 lavagem registrada no módulo Lavagem':''),'ok');
+  if(_cardJa){ try{ setTimeout(function(){ var c=document.querySelector('.card[data-oids~="'+os.id+'"]'); if(c){ c.scrollIntoView({behavior:'smooth',block:'center'}); c.classList.add('destaque-novo'); setTimeout(function(){ c.classList.remove('destaque-novo'); },2500); } },150); }catch(e){} }
 }
 
 
