@@ -165,6 +165,33 @@ input,select{font-family:inherit;font-size:16px}
 .item .dir b.neg{color:var(--txt3)}
 .item .dir span{font-size:11.5px;color:var(--txt2)}
 
+.toque{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.item.toque:active,.pod.toque:active{opacity:.75}
+.meu-det{display:block;width:100%;border:0;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:13px;font-weight:600;padding:10px;cursor:pointer}
+/* ---------- detalhe do motorista ---------- */
+.det-top{text-align:center;margin:2px 0 14px}
+.det-top .av{width:58px;height:58px;font-size:19px;margin:0 auto 8px;border-radius:50%;background:var(--card2);color:var(--txt2);font-weight:650;display:grid;place-items:center;position:relative;overflow:hidden;box-shadow:var(--sombra)}
+.det-top h4{margin:0;font-size:18px;font-weight:680}
+.det-top p{margin:3px 0 0;font-size:13px;color:var(--txt2)}
+.det-eco{font-size:34px;font-weight:760;color:var(--verde);letter-spacing:-1px;margin-top:6px}
+.det-eco.neg{color:var(--vermelho)}
+.det-grade{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.det-grade div{background:var(--card);border-radius:var(--r-sm);padding:10px 12px;box-shadow:var(--sombra)}
+.det-grade b{display:block;font-size:17px;font-weight:680}
+.det-grade span{font-size:11.5px;color:var(--txt2)}
+.det-cam{background:var(--card);border-radius:var(--r-sm);padding:12px;box-shadow:var(--sombra);margin-bottom:8px}
+.det-cam-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.det-cam-t b{font-size:15.5px}
+.det-cam-t small{font-size:11.5px;color:var(--txt2);text-align:right}
+.det-cam table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+.det-cam td{padding:4px 0;border-top:.5px solid var(--sep)}
+.det-cam td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.det-alerta{font-size:11.5px;color:var(--ambar);margin-top:6px}
+.det-expl{background:var(--card);color:var(--txt);border-radius:var(--r-sm);padding:12px 14px;font-size:13.5px;line-height:1.5;box-shadow:var(--sombra)}
+.det-expl b{font-weight:680}
+.det-expl ol{margin:8px 0 0;padding-left:20px}
+.det-expl li{margin:4px 0}
+.det-conta{background:var(--card2);border:.5px solid var(--sep);border-radius:9px;padding:8px 10px;margin:8px 0;font-variant-numeric:tabular-nums;font-size:13px}
 .faixa-corte{
   padding:9px 14px;background:var(--card2);font-size:11.5px;color:var(--txt2);
   display:flex;align-items:center;gap:7px;
@@ -480,6 +507,18 @@ details.sas summary{cursor:pointer;font-weight:700;font-size:14px;padding:8px 0}
   </div>
 </div>
 
+<!-- ====== detalhe do motorista (como o percentual foi calculado) ====== -->
+<div class="sheet" id="shDet" onclick="if(event.target===this)fecharSheet('shDet')">
+  <div class="sheet-in">
+    <div class="sheet-topo">
+      <span style="width:60px"></span>
+      <h3>Como foi calculado</h3>
+      <button class="btn txt" style="width:auto;padding:4px" onclick="fecharSheet('shDet')">Fechar</button>
+    </div>
+    <div class="sheet-corpo" id="corpoDet"></div>
+  </div>
+</div>
+
 <!-- ====== fotos dos motoristas ====== -->
 <div class="sheet" id="shFotos">
   <div class="sheet-in">
@@ -538,6 +577,7 @@ const USUARIO = usuarioAtual();
 
 /* ---------- estado ---------- */
 let CFG = null, LINHAS = [], PERIODOS = [], PERIODO = '', RANK = [], DESCARTE = null, ABAS = [], FOTOS = {};
+let DET_R = null;   // último ranking desenhado (para o detalhe de cada motorista)
 let HIST = null, ANOS = [];
 
 const CFG_PADRAO = {
@@ -855,6 +895,7 @@ function kmMinEfetivo(cfg){
 function calcularRanking(linhas, cfg){
   const desc = {zeradas:0, curtas:0, absurdas:0, kmDescartado:0};
   const porMotorista = {};
+  const porVeiculo = {};   // média de cada caminhão no período, somando todos os motoristas
 
   for(const L of linhas){
     const km = +L.km || 0, lt = +L.litros || 0;
@@ -870,12 +911,19 @@ function calcularRanking(linhas, cfg){
       : (+cfg.metas[norm(L.modelo)] || +cfg.metaGlobal || 1);
 
     const m = porMotorista[chave] || (porMotorista[chave] = {
-      nome:L.motorista, km:0, litros:0, litrosMeta:0, fvSoma:0, modelos:{}
+      nome:L.motorista, km:0, litros:0, litrosMeta:0, fvSoma:0, modelos:{}, veics:{}
     });
     m.km += km; m.litros += lt;
     m.litrosMeta += km/meta;
     m.fvSoma += (+L.faixaVerde||0) * km;
     m.modelos[L.modelo] = (m.modelos[L.modelo]||0) + km;
+    // detalhe por caminhão (para a tela de detalhe do motorista)
+    const semMetaPropria = cfg.modoMeta!=='global' && !(+cfg.metas[norm(L.modelo)]);
+    const kv = norm(L.veiculo) || ('MOD:'+norm(L.modelo));
+    const v = m.veics[kv] || (m.veics[kv] = {veiculo:L.veiculo||'', modelo:L.modelo||'', km:0, litros:0, litrosMeta:0, meta, semMetaPropria});
+    v.km += km; v.litros += lt; v.litrosMeta += km/meta;
+    const pv = porVeiculo[kv] || (porVeiculo[kv] = {km:0, litros:0, motoristas:{}});
+    pv.km += km; pv.litros += lt; pv.motoristas[chave] = 1;
   }
 
   const exigido = +cfg.metaPct || 0;
@@ -890,6 +938,10 @@ function calcularRanking(linhas, cfg){
       faixaVerde: m.fvSoma/m.km,
       modelo: modeloTop ? modeloTop[0] : '',
       qtdModelos: Object.keys(m.modelos).length,
+      veiculos: Object.entries(m.veics).map(([k,v])=>({
+        chave:k, veiculo:v.veiculo, modelo:v.modelo, km:v.km, litros:v.litros, meta:v.meta, semMetaPropria:v.semMetaPropria,
+        rend: v.km/v.litros, litrosMeta:v.litrosMeta, ecoPct: ((v.litrosMeta - v.litros)/v.litrosMeta)*100
+      })).sort((a,b)=> b.km-a.km),
       elegivel: m.km >= kmMinEfetivo(cfg),
       premio: 0
     };
@@ -906,7 +958,9 @@ function calcularRanking(linhas, cfg){
   lista.filter(x=>!x.elegivel).sort((a,b)=> b.ecoPct-a.ecoPct).forEach(x=>{ x.pos=null; });
 
   DESCARTE = desc;
-  return {rank:dentro, fora:lista.filter(x=>!x.elegivel), total:lista.length};
+  const mediaVeic = {};
+  Object.keys(porVeiculo).forEach(k=>{ const p=porVeiculo[k]; mediaVeic[k] = {rend:p.km/p.litros, km:p.km, motoristas:Object.keys(p.motoristas).length}; });
+  return {rank:dentro, fora:lista.filter(x=>!x.elegivel), total:lista.length, mediaVeic};
 }
 
 function calcularPremio(x, pos, cfg, exigido){
@@ -945,7 +999,7 @@ function desenhar(){
   }
 
   const r = calcularRanking(LINHAS, CFG);
-  RANK = r.rank;
+  RANK = r.rank; DET_R = r;
 
   const publicado = ehSas(PERIODO) ? !!CFG.sasPublicado : !!CFG.publicado;
   if(!publicado && !USUARIO.admin){
@@ -965,6 +1019,7 @@ function desenhar(){
   if(eu) h += cardMotorista(eu, r);
   h += blocoPodio(RANK);
   h += blocoLista(RANK, eu);
+  h += blocoFora(r.fora, eu);
   if(HIST && HIST.comps && HIST.comps.length > 1 && eu){
     h += `<button class="btn sec" style="margin-top:12px" onclick="abrirHistorico()">Ver minha evolução mês a mês</button>`;
   }
@@ -1041,6 +1096,7 @@ function cardMotorista(x, r){
       <div><b>${nf(x.metaKml,2)}</b><span>km/L da meta</span></div>
       <div><b>${nf(x.ecoLitros,0)} L</b><span>economizados</span></div>
     </div>
+    <button class="meu-det" data-k="${esc(norm(x.nome))}" onclick="abrirDetalhe(this.dataset.k)">Ver como foi calculado ›</button>
   </section>`;
 }
 
@@ -1052,7 +1108,7 @@ function blocoPodio(rank){
   <div class="secao-tit"><h3>${ehAno(PERIODO)?'Pódio do ano':'Pódio'}</h3><span>${ehAno(PERIODO)?esc(anoDe(PERIODO)):esc(rotuloPeriodo(PERIODO))}</span></div>
   <div class="podio">
     ${ordem.map((x,i)=>`
-      <div class="pod ${cls[i]}">
+      <div class="pod ${cls[i]} toque" data-k="${esc(norm(x.nome))}" onclick="abrirDetalhe(this.dataset.k)">
         <div class="foto">${esc(iniciais(x.nome))}${foto(x.nome)}</div>
         <div class="medalha">${med[i]}</div>
         <div class="nome">${esc(primeiroUltimo(x.nome))}</div>
@@ -1062,26 +1118,30 @@ function blocoPodio(rank){
   </div>`;
 }
 
+// Todos os motoristas na disputa (antes parava no 20º). Toque em qualquer um abre o detalhe.
 function blocoLista(rank, eu){
-  const top = rank.slice(0, TOP_PUBLICO);
   const inicio = rank.length>=3 ? 3 : 0;
-  const visiveis = top.slice(inicio);
+  const visiveis = rank.slice(inicio);
+  if(!visiveis.length) return '';
   const meuNome = eu ? norm(eu.nome) : '';
-  const forade = eu && eu.pos && eu.pos > TOP_PUBLICO;
-
-  let h = `<div class="secao-tit"><h3>${inicio?'4º ao '+Math.min(TOP_PUBLICO,rank.length)+'º':'Classificação'}</h3><span>${rank.length} na disputa</span></div>`;
+  let h = `<div class="secao-tit"><h3>${inicio?(rank.length>4?'4º ao '+rank.length+'º':'4º'):'Classificação'}</h3><span>${rank.length} na disputa · toque para ver o cálculo</span></div>`;
   h += '<div class="lista">';
   h += visiveis.map(x=> itemLinha(x, norm(x.nome)===meuNome)).join('');
-  if(forade){
-    h += `<div class="faixa-corte">sua posição</div>` + itemLinha(eu, true);
-  }
   h += '</div>';
   return h;
+}
+// Quem dirigiu mas ainda não tem o mínimo de km: aparece também, sem posição.
+function blocoFora(fora, eu){
+  if(!fora || !fora.length) return '';
+  const meuNome = eu ? norm(eu.nome) : '';
+  const lst = fora.slice().sort((a,b)=> b.km-a.km);
+  return `<div class="secao-tit"><h3>Fora da apuração</h3><span>${lst.length} · menos de ${nf(kmMinEfetivo(CFG),0)} km</span></div>`
+    + '<div class="lista">' + lst.map(x=> itemLinha(x, norm(x.nome)===meuNome)).join('') + '</div>';
 }
 
 function itemLinha(x, destaque){
   return `
-  <div class="item${destaque?' eu':''}">
+  <div class="item toque${destaque?' eu':''}" data-k="${esc(norm(x.nome))}" onclick="abrirDetalhe(this.dataset.k)">
     <div class="pos">${x.pos||'—'}</div>
     ${avatarLista(x.nome)}
     <div class="cen">
@@ -1093,6 +1153,77 @@ function itemLinha(x, destaque){
       ${podeVerPremio(x) ? `<span>${x.premio?brl(x.premio):'—'}</span>` : ''}
     </div>
   </div>`;
+}
+
+/* ============================================================
+   DETALHE DO MOTORISTA — toque no pódio, na lista ou no próprio card.
+   Mostra os caminhões que ele dirigiu, km, litros, média, meta e
+   a conta da economia explicada em linguagem simples.
+   ============================================================ */
+function abrirDetalhe(k){
+  const r = DET_R; if(!r) return;
+  const x = r.rank.find(y=> norm(y.nome)===k) || r.fora.find(y=> norm(y.nome)===k);
+  if(!x) return;
+  const exigido = +CFG.metaPct || 0;
+  const litrosMeta = x.km / (x.metaKml || 1);
+  const pos = x.pos ? `${x.pos}º de ${r.rank.length} na disputa` : `Fora da apuração (rodou ${nf(x.km,0)} km; o mínimo é ${nf(kmMinEfetivo(CFG),0)} km)`;
+  const neg = x.ecoPct < 0;
+  const anual = ehAno(PERIODO);
+  const vs = x.veiculos || [];
+
+  let h = `<div class="det-top">
+      <div class="av">${esc(iniciais(x.nome))}${foto(x.nome)}</div>
+      <h4>${esc(x.nome)}</h4>
+      <p>${esc(pos)} · ${esc(anual?anoDe(PERIODO):rotuloPeriodo(PERIODO))}</p>
+      <div class="det-eco${neg?' neg':''}">${x.ecoPct>0?'+':''}${nf(x.ecoPct,1)}%</div>
+      <p>${neg?'gastou mais diesel que a meta':'de economia em relação à meta'}${podeVerPremio(x)&&x.pos?' · prêmio '+(x.premio?brl(x.premio):'R$ 0'):''}</p>
+    </div>
+    <div class="det-grade">
+      <div><b>${nf(x.km,0)} km</b><span>rodados</span></div>
+      <div><b>${nf(x.litros,0)} L</b><span>diesel gasto</span></div>
+      <div><b>${nf(x.rend,2)} km/L</b><span>média que ele fez</span></div>
+      <div><b>${nf(x.metaKml,2)} km/L</b><span>meta${vs.length>1?' (dos caminhões dirigidos)':' do caminhão'}</span></div>
+      <div><b>${nf(litrosMeta,0)} L</b><span>diesel que a meta permitia</span></div>
+      <div><b>${neg?'':'+'}${nf(x.ecoLitros,0)} L</b><span>${neg?'gastos acima da meta':'economizados'}</span></div>
+    </div>`;
+
+  h += `<div class="secao-tit" style="margin-top:18px"><h3>${vs.length>1?'Caminhões que dirigiu':'Caminhão que dirigiu'}</h3><span>${vs.length}</span></div>`;
+  h += vs.map(v=>{
+    const mv = (r.mediaVeic||{})[v.chave];
+    const nome = v.veiculo || v.modelo || '—';
+    return `<div class="det-cam">
+      <div class="det-cam-t"><b>${esc(nome)}</b><small>${esc(v.veiculo?v.modelo:'')}</small></div>
+      <table>
+        <tr><td>KM que ele rodou neste caminhão</td><td>${nf(v.km,0)} km</td></tr>
+        <tr><td>Diesel gasto</td><td>${nf(v.litros,0)} L</td></tr>
+        <tr><td>Média dele neste caminhão</td><td>${nf(v.rend,2)} km/L</td></tr>
+        <tr><td>Meta do caminhão</td><td>${nf(v.meta,2)} km/L</td></tr>
+        ${mv && v.veiculo ? `<tr><td>Média do caminhão no período${mv.motoristas>1?' ('+mv.motoristas+' motoristas)':''}</td><td>${nf(mv.rend,2)} km/L</td></tr>` : ''}
+        <tr><td>Economia neste caminhão</td><td style="color:${v.ecoPct<0?'var(--vermelho)':'var(--verde)'}">${v.ecoPct>0?'+':''}${nf(v.ecoPct,1)}%</td></tr>
+      </table>
+      ${USUARIO.admin && v.semMetaPropria ? `<div class="det-alerta">⚠ Este modelo não tem meta própria na Config; está usando a meta única (${nf(v.meta,2)} km/L). Cadastre a meta do modelo para o percentual ficar justo.</div>` : ''}
+    </div>`;
+  }).join('');
+
+  h += `<div class="secao-tit" style="margin-top:18px"><h3>Entenda o percentual</h3></div>
+    <div class="det-expl">
+      Cada caminhão tem uma <b>meta de consumo</b> (quantos km ele deve fazer com 1 litro), definida pela empresa para o modelo dele. Assim quem dirige um caminhão mais pesado não sai prejudicado.
+      <ol>
+        <li>Com os km rodados, a meta mostra quanto diesel <b>poderia</b> ser gasto:
+          <div class="det-conta">${nf(x.km,0)} km ÷ ${nf(x.metaKml,2)} km/L = <b>${nf(litrosMeta,0)} litros</b></div></li>
+        <li>Foram gastos de verdade <b>${nf(x.litros,0)} litros</b>.</li>
+        <li>A diferença, dividida pelo que a meta permitia, é a economia:
+          <div class="det-conta">(${nf(litrosMeta,0)} − ${nf(x.litros,0)}) ÷ ${nf(litrosMeta,0)} = <b>${x.ecoPct>0?'+':''}${nf(x.ecoPct,1)}%</b></div></li>
+      </ol>
+      Percentual <b>positivo</b>: gastou menos diesel que a meta (bom). <b>Negativo</b>: gastou mais. Quanto maior, melhor colocado.
+      ${exigido>0?`<br>Para ganhar prêmio é preciso economizar pelo menos <b>${nf(exigido,1)}%</b>`+(kmMinEfetivo(CFG)>0?` e rodar no mínimo <b>${nf(kmMinEfetivo(CFG),0)} km</b> no período`:'')+'.':''}
+      ${vs.length>1?'<br>Quem dirigiu mais de um caminhão tem a meta de cada um somada pelos km rodados em cada caminhão.':''}
+    </div>
+    <div style="height:calc(20px + var(--safe-bot))"></div>`;
+
+  document.getElementById('corpoDet').innerHTML = h;
+  document.getElementById('corpoDet').scrollTop = 0;
+  document.getElementById('shDet').classList.add('on');
 }
 
 function blocoAdmin(r){
