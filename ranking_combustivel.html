@@ -364,14 +364,27 @@ html.twm-v .aviso.alerta{background:#FDF3E1 !important;color:#8A5A00 !important}
         <label>Como a meta é definida</label>
         <div class="bloco">
           <div class="campo">
-            <span>Critério<small>Por modelo compara cada motorista com o consumo típico do caminhão que ele dirigiu.</small></span>
+            <span>Critério<small id="txtModoMeta">Por modelo compara cada motorista com o consumo típico do caminhão que ele dirigiu.</small></span>
             <select id="cfgModoMeta" onchange="alternarModoMeta()">
+              <option value="historico">Média do caminhão + %</option>
               <option value="modelo">Por modelo</option>
               <option value="global">Meta única</option>
             </select>
           </div>
+          <div class="campo" id="linhaHistMeses">
+            <span>Média do caminhão de<small>período usado como base (antes do mês apurado)</small></span>
+            <select id="cfgHistMeses">
+              <option value="1">Mês anterior</option>
+              <option value="3">Últimos 3 meses</option>
+              <option value="6">Últimos 6 meses</option>
+            </select>
+          </div>
+          <div class="campo" id="linhaHistPct">
+            <span>Melhoria exigida (%)<small>a meta é a média do caminhão + este percentual. Ex.: média 2,00 km/L + 10% = meta 2,20 km/L</small></span>
+            <input type="number" id="cfgHistPct" step="0.5" min="0" max="50">
+          </div>
           <div class="campo" id="linhaMetaGlobal">
-            <span>Meta única<small>km/L exigido de toda a frota</small></span>
+            <span>Meta única<small id="txtMetaGlobal">km/L exigido de toda a frota</small></span>
             <input type="number" id="cfgMetaGlobal" step="0.01" min="0.5" max="10">
           </div>
           <div class="campo">
@@ -382,7 +395,7 @@ html.twm-v .aviso.alerta{background:#FDF3E1 !important;color:#8A5A00 !important}
       </div>
 
       <div class="grupo" id="grupoMetas">
-        <label>Meta por modelo (km/L)</label>
+        <label id="tituloMetasModelo">Meta por modelo (km/L)</label>
         <input class="metas-busca" id="buscaMeta" placeholder="Buscar modelo" oninput="renderMetas()">
         <div class="bloco" id="listaMetas"></div>
         <button class="btn txt" style="margin-top:8px" onclick="sugerirMetas()">Calcular metas a partir do histórico</button>
@@ -813,6 +826,7 @@ async function carregarPeriodo(p){
     SAS.dados = j;
     LINHAS = j ? linhasSascar(j) : [];
     if(j) gravarCache();
+    await prepararBase();
     desenhar();
     return;
   }
@@ -827,7 +841,84 @@ async function carregarPeriodo(p){
     LINHAS = j.linhas || []; PERIODO = p;
     gravarCache();
   }catch(e){ LINHAS = []; }
+  await prepararBase();
   desenhar();
+}
+
+/* ============================================================
+   META PELA MÉDIA DO PRÓPRIO CAMINHÃO (critério "historico")
+   Base = km ÷ litros do caminhão nos meses anteriores ao apurado
+   (Sascar quando o mês existe lá; senão o relatório da telemetria).
+   Meta = base × (1 + melhoria%). Caminhão sem base suficiente usa a
+   meta do modelo (ou a única). Nada aqui grava dados.
+   ============================================================ */
+let BASE_HIST = null;            // {chave, mapa:{veic:{rend,km,litros}}, meses:[], semBase:0}
+const _baseCache = {};           // mês → {veic:{km,litros}}
+function chaveVeic(v){
+  const k = String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!k) return '';
+  let m = k.match(/^([A-Z]+?)L?(\d+)$/);
+  if(m && (m[1]==='VP'||m[1]==='RB')) return m[1]+(+m[2]);
+  if(/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(k)) return 'P:'+k;        // placa
+  m = k.match(/^([A-Z]+)(\d+)$/);
+  return m ? m[1]+(+m[2]) : k;
+}
+// placa → frota (Sascar já carregada e Cadastro da Frota guardado no aparelho)
+function _aliasVeic(){
+  const a = {};
+  try{ Object.values(SAS.cache||{}).forEach(j=> (j&&j.caminhoes||[]).forEach(c=>{ if(c.placa && c.frota) a['P:'+String(c.placa).toUpperCase().replace(/[^A-Z0-9]/g,'')] = chaveVeic(c.frota); })); }catch(e){}
+  try{ const g = JSON.parse(localStorage.getItem('twm_cad_frota_v1')||'null'); (g&&g.d&&g.d.itens||[]).forEach(it=>{ if(it.placa && it.frota) a['P:'+String(it.placa).toUpperCase().replace(/[^A-Z0-9]/g,'')] = chaveVeic(it.frota); }); }catch(e){}
+  return a;
+}
+function chaveCanon(v, alias){ const k = chaveVeic(v); return (alias && alias[k]) || k; }
+function _ymDe(p){ const m = String(p||'').match(/(\d{4})-(\d{2})$/); return m ? m[1]+'-'+m[2] : ''; }
+function _ymMenos(ym, n){ let [a,m] = ym.split('-').map(Number); m -= n; while(m<1){ m+=12; a--; } return a+'-'+String(m).padStart(2,'0'); }
+async function _baseDoMes(ym){
+  if(_baseCache[ym]) return _baseCache[ym];
+  let out = null;
+  try{
+    if((SAS.meses||[]).includes(ym)){
+      const j = await sasCarregarMes(ym);
+      if(j && Array.isArray(j.caminhoes)){
+        out = {};
+        j.caminhoes.forEach(c=>{ const k = chaveVeic(c.frota||c.placa); if(!k || !(+c.km>0) || !(+c.litros>0)) return;
+          const o = out[k] || (out[k] = {km:0, litros:0}); o.km += +c.km; o.litros += +c.litros; });
+      }
+    }
+    if(!out && (PERIODOS||[]).includes(ym)){
+      const j = await chamar('rkDados', {competencia:ym});
+      const alias = _aliasVeic();
+      out = {};
+      (j.linhas||[]).forEach(L=>{
+        const km = +L.km||0, lt = +L.litros||0; if(km<=0 || lt<=0) return;
+        if(km < (+CFG.kmLinha||0)) return;
+        const r = km/lt; if(r > (+CFG.rendMax||99) || r < 0.3) return;
+        const k = chaveCanon(L.veiculo, alias); if(!k) return;
+        const o = out[k] || (out[k] = {km:0, litros:0}); o.km += km; o.litros += lt;
+      });
+    }
+  }catch(e){ out = null; }
+  if(out) _baseCache[ym] = out;
+  return out;
+}
+async function prepararBase(){
+  BASE_HIST = null;
+  try{
+    if(!CFG || CFG.modoMeta !== 'historico' || ehAno(PERIODO)) return;
+    const ym = _ymDe(PERIODO); if(!ym) return;
+    const n = Math.max(1, Math.min(12, +CFG.histMeses || 3));
+    const chave = ym+'|'+n;
+    const mapa = {}, usados = [];
+    for(let i=1; i<=n; i++){
+      const mes = _ymMenos(ym, i);
+      const b = await _baseDoMes(mes);
+      if(!b) continue;
+      usados.push(mes);
+      Object.keys(b).forEach(k=>{ const o = mapa[k] || (mapa[k] = {km:0, litros:0}); o.km += b[k].km; o.litros += b[k].litros; });
+    }
+    Object.keys(mapa).forEach(k=>{ const o = mapa[k]; if(o.km < 300 || o.litros <= 0) delete mapa[k]; else o.rend = o.km/o.litros; });
+    BASE_HIST = {chave, mapa, meses:usados.sort(), alias:_aliasVeic()};
+  }catch(e){ BASE_HIST = null; }
 }
 function trocarPeriodo(p){ carregarPeriodo(p); }
 
@@ -922,9 +1013,15 @@ function calcularRanking(linhas, cfg){
 
     const chave = norm(L.motorista);
     if(!chave) continue;
-    const meta = cfg.modoMeta==='global'
+    let meta = cfg.modoMeta==='global'
       ? (+cfg.metaGlobal||1)
       : (+cfg.metas[norm(L.modelo)] || +cfg.metaGlobal || 1);
+    let origemMeta = cfg.modoMeta==='global' ? 'global' : (+cfg.metas[norm(L.modelo)] ? 'modelo' : 'global');
+    let baseRend = 0;
+    if(cfg.modoMeta==='historico' && BASE_HIST && BASE_HIST.mapa){
+      const b = BASE_HIST.mapa[chaveCanon(L.veiculo, BASE_HIST.alias)];
+      if(b && b.rend > 0){ baseRend = b.rend; meta = b.rend * (1 + (+cfg.histPct||0)/100); origemMeta = 'hist'; }
+    }
 
     const m = porMotorista[chave] || (porMotorista[chave] = {
       nome:L.motorista, km:0, litros:0, litrosMeta:0, fvSoma:0, modelos:{}, veics:{}
@@ -934,9 +1031,9 @@ function calcularRanking(linhas, cfg){
     m.fvSoma += (+L.faixaVerde||0) * km;
     m.modelos[L.modelo] = (m.modelos[L.modelo]||0) + km;
     // detalhe por caminhão (para a tela de detalhe do motorista)
-    const semMetaPropria = cfg.modoMeta!=='global' && !(+cfg.metas[norm(L.modelo)]);
+    const semMetaPropria = cfg.modoMeta!=='global' && origemMeta==='global';
     const kv = norm(L.veiculo) || ('MOD:'+norm(L.modelo));
-    const v = m.veics[kv] || (m.veics[kv] = {veiculo:L.veiculo||'', modelo:L.modelo||'', km:0, litros:0, litrosMeta:0, meta, semMetaPropria});
+    const v = m.veics[kv] || (m.veics[kv] = {veiculo:L.veiculo||'', modelo:L.modelo||'', km:0, litros:0, litrosMeta:0, meta, semMetaPropria, origemMeta, baseRend});
     v.km += km; v.litros += lt; v.litrosMeta += km/meta;
     const pv = porVeiculo[kv] || (porVeiculo[kv] = {km:0, litros:0, motoristas:{}});
     pv.km += km; pv.litros += lt; pv.motoristas[chave] = 1;
@@ -956,6 +1053,7 @@ function calcularRanking(linhas, cfg){
       qtdModelos: Object.keys(m.modelos).length,
       veiculos: Object.entries(m.veics).map(([k,v])=>({
         chave:k, veiculo:v.veiculo, modelo:v.modelo, km:v.km, litros:v.litros, meta:v.meta, semMetaPropria:v.semMetaPropria,
+        origemMeta:v.origemMeta, baseRend:v.baseRend,
         rend: v.km/v.litros, litrosMeta:v.litrosMeta, ecoPct: ((v.litrosMeta - v.litros)/v.litrosMeta)*100
       })).sort((a,b)=> b.km-a.km),
       elegivel: m.km >= kmMinEfetivo(cfg),
@@ -1176,6 +1274,12 @@ function itemLinha(x, destaque){
    Mostra os caminhões que ele dirigiu, km, litros, média, meta e
    a conta da economia explicada em linguagem simples.
    ============================================================ */
+function rotuloBase(){
+  const n = +CFG.histMeses || 3;
+  const ms = (BASE_HIST && BASE_HIST.meses) || [];
+  const txt = n===1 ? 'no mês anterior' : 'nos '+n+' meses anteriores';
+  return ms.length && ms.length < n ? txt+' (com dados de '+ms.map(rotuloPeriodo).join(', ')+')' : txt;
+}
 function abrirDetalhe(k){
   const r = DET_R; if(!r) return;
   const x = r.rank.find(y=> norm(y.nome)===k) || r.fora.find(y=> norm(y.nome)===k);
@@ -1213,17 +1317,21 @@ function abrirDetalhe(k){
         <tr><td>KM que ele rodou neste caminhão</td><td>${nf(v.km,0)} km</td></tr>
         <tr><td>Diesel gasto</td><td>${nf(v.litros,0)} L</td></tr>
         <tr><td>Média dele neste caminhão</td><td>${nf(v.rend,2)} km/L</td></tr>
-        <tr><td>Meta do caminhão</td><td>${nf(v.meta,2)} km/L</td></tr>
-        ${mv && v.veiculo ? `<tr><td>Média do caminhão no período${mv.motoristas>1?' ('+mv.motoristas+' motoristas)':''}</td><td>${nf(mv.rend,2)} km/L</td></tr>` : ''}
+        ${v.origemMeta==='hist' ? `<tr><td>Média do caminhão antes (base da meta)</td><td>${nf(v.baseRend,2)} km/L</td></tr>` : ''}
+        <tr><td>Meta do caminhão${v.origemMeta==='hist'?' (média + '+nf(+CFG.histPct||0,0)+'%)':''}</td><td>${nf(v.meta,2)} km/L</td></tr>
+        ${mv && v.veiculo ? `<tr><td>Média do caminhão neste período${mv.motoristas>1?' ('+mv.motoristas+' motoristas)':''}</td><td>${nf(mv.rend,2)} km/L</td></tr>` : ''}
         <tr><td>Economia neste caminhão</td><td style="color:${v.ecoPct<0?'var(--vermelho)':'var(--verde)'}">${v.ecoPct>0?'+':''}${nf(v.ecoPct,1)}%</td></tr>
       </table>
-      ${USUARIO.admin && v.semMetaPropria ? `<div class="det-alerta">⚠ Este modelo não tem meta própria na Config; está usando a meta única (${nf(v.meta,2)} km/L). Cadastre a meta do modelo para o percentual ficar justo.</div>` : ''}
+      ${USUARIO.admin && CFG.modoMeta==='historico' && v.origemMeta!=='hist' ? `<div class="det-alerta">⚠ Este caminhão não tem histórico suficiente no período base (mínimo 300 km); está usando a meta ${v.origemMeta==='modelo'?'do modelo':'única'} (${nf(v.meta,2)} km/L).</div>`
+        : USUARIO.admin && v.semMetaPropria ? `<div class="det-alerta">⚠ Este modelo não tem meta própria na Config; está usando a meta única (${nf(v.meta,2)} km/L). Cadastre a meta do modelo para o percentual ficar justo.</div>` : ''}
     </div>`;
   }).join('');
 
   h += `<div class="secao-tit" style="margin-top:18px"><h3>Entenda o percentual</h3></div>
     <div class="det-expl">
-      Cada caminhão tem uma <b>meta de consumo</b> (quantos km ele deve fazer com 1 litro), definida pela empresa para o modelo dele. Assim quem dirige um caminhão mais pesado não sai prejudicado.
+      ${CFG.modoMeta==='historico'
+        ? `Cada caminhão é comparado <b>com ele mesmo</b>. A <b>meta de consumo</b> (quantos km ele deve fazer com 1 litro) é a média que o próprio caminhão fez ${esc(rotuloBase())}, mais <b>${nf(+CFG.histPct||0,0)}%</b> de melhoria. Assim peso, motor e tipo de carga não prejudicam ninguém.`
+        : `Cada caminhão tem uma <b>meta de consumo</b> (quantos km ele deve fazer com 1 litro), definida pela empresa para o modelo dele. Assim quem dirige um caminhão mais pesado não sai prejudicado.`}
       <ol>
         <li>Com os km rodados, a meta mostra quanto diesel <b>poderia</b> ser gasto:
           <div class="det-conta">${nf(x.km,0)} km ÷ ${nf(x.metaKml,2)} km/L = <b>${nf(litrosMeta,0)} litros</b></div></li>
@@ -1477,6 +1585,7 @@ function pintarContagemFotos(){
 function abrirConfig(){
   const v = (id,val)=> document.getElementById(id).value = val;
   v('cfgModoMeta', CFG.modoMeta); v('cfgMetaGlobal', CFG.metaGlobal); v('cfgMetaPct', CFG.metaPct);
+  v('cfgHistMeses', String(CFG.histMeses||3)); v('cfgHistPct', CFG.histPct!=null ? CFG.histPct : 10);
   v('cfgModoPremio', CFG.modoPremio); v('cfgValorPonto', CFG.valorPonto); v('cfgTeto', CFG.teto);
   v('cfgBonus1', (CFG.bonus||[])[0]||0); v('cfgBonus2', (CFG.bonus||[])[1]||0); v('cfgBonus3', (CFG.bonus||[])[2]||0);
   v('cfgKmMin', CFG.kmMin); v('cfgKmLinha', CFG.kmLinha); v('cfgRendMax', CFG.rendMax);
@@ -1527,9 +1636,20 @@ async function recarregarTudo(el){
   pintarSync();
 }
 function alternarModoMeta(){
-  const global = document.getElementById('cfgModoMeta').value === 'global';
-  document.getElementById('linhaMetaGlobal').classList.toggle('oculto', !global);
+  const modo = document.getElementById('cfgModoMeta').value;
+  const global = modo === 'global', hist = modo === 'historico';
+  document.getElementById('linhaMetaGlobal').classList.toggle('oculto', !global && !hist);
   document.getElementById('grupoMetas').classList.toggle('oculto', global);
+  document.getElementById('linhaHistMeses').classList.toggle('oculto', !hist);
+  document.getElementById('linhaHistPct').classList.toggle('oculto', !hist);
+  const t = document.getElementById('txtModoMeta');
+  if(t) t.textContent = hist ? 'Cada caminhão comparado com ele mesmo. Sem histórico, usa a meta do modelo ou a única.'
+                      : global ? 'Uma meta de km/L igual para a frota inteira.'
+                      : 'Por modelo compara cada motorista com o consumo típico do caminhão que ele dirigiu.';
+  const tg = document.getElementById('txtMetaGlobal');
+  if(tg) tg.textContent = hist ? 'km/L — reserva para caminhão sem histórico e sem meta de modelo' : 'km/L exigido de toda a frota';
+  const tm = document.getElementById('tituloMetasModelo');
+  if(tm) tm.textContent = hist ? 'Meta por modelo (km/L) — usada para caminhão sem histórico' : 'Meta por modelo (km/L)';
 }
 function alternarModoPremio(){
   const faixas = document.getElementById('cfgModoPremio').value === 'faixas';
@@ -1594,6 +1714,8 @@ function avisoQualidade(){
 async function salvarConfig(){
   const n = id => +document.getElementById(id).value;
   CFG.modoMeta   = document.getElementById('cfgModoMeta').value;
+  CFG.histMeses  = +document.getElementById('cfgHistMeses').value || 3;
+  CFG.histPct    = +document.getElementById('cfgHistPct').value || 0;
   CFG.metaGlobal = n('cfgMetaGlobal') || 1.9;
   CFG.metaPct    = n('cfgMetaPct');
   CFG.modoPremio = document.getElementById('cfgModoPremio').value;
@@ -1614,9 +1736,9 @@ async function salvarConfig(){
   try{
     await chamar('rkSalvarConfig', {config:CFG});
     try{ HIST = await chamar('rkHistorico', {}); montarAnos(); montarPeriodos(); }catch(e){}
-    gravarCache(); fecharSheet('shConfig'); desenhar(); toast('Configuração salva');
+    gravarCache(); fecharSheet('shConfig'); await prepararBase(); desenhar(); toast('Configuração salva');
   }catch(e){
-    gravarCache(); fecharSheet('shConfig'); desenhar();
+    gravarCache(); fecharSheet('shConfig'); try{ await prepararBase(); }catch(x){} desenhar();
     toast('Salvo neste aparelho — o servidor não respondeu');
   }
 }
