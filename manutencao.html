@@ -1513,7 +1513,8 @@ function agruparPorFrota(lista){
       });
       if(cobre) g.frota=cobre;
       else {
-        var cavs=g._uns.filter(function(u){ return !_unCarreta(u); }), cars=g._uns.filter(_unCarreta);
+        var _num=function(u){ var m=String(u).match(/(\d+)$/); return m?+m[1]:0; };
+        var cavs=g._uns.filter(function(u){ return !_unCarreta(u); }), cars=g._uns.filter(_unCarreta).sort(function(x,y){ return _num(x)-_num(y); });
         try{ g.frota=frotaPadrao(cavs.concat(cars)); }catch(e){}
       }
     }
