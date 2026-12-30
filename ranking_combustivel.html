@@ -168,7 +168,16 @@ input,select{font-family:inherit;font-size:16px}
 .toque{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .item.toque:active,.pod.toque:active{opacity:.75}
 .meu-det{display:block;width:100%;border:0;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:13px;font-weight:600;padding:10px;cursor:pointer}
-/* ---------- detalhe do motorista ---------- */
+/* ---------- detalhe do motorista ----------
+   Cores fixas (claras) de propósito: com o celular no modo escuro o texto ficava claro sobre fundo branco. */
+#corpoDet{background:#F1F3F2;color:#14201B}
+#corpoDet .det-top h4,#corpoDet .det-grade b,#corpoDet .det-cam-t b,#corpoDet .det-cam td,#corpoDet .det-expl,#corpoDet .det-expl b,#corpoDet .det-conta,#corpoDet .secao-tit h3{color:#14201B}
+#corpoDet .det-top p,#corpoDet .det-grade span,#corpoDet .det-cam-t small,#corpoDet .secao-tit span{color:#5B665F}
+#corpoDet .det-grade div,#corpoDet .det-cam,#corpoDet .det-expl{background:#FFFFFF;box-shadow:0 1px 2px rgba(20,32,27,.06),0 6px 20px rgba(20,32,27,.05)}
+#corpoDet .det-conta{background:#F3F5F4;border:1px solid rgba(20,32,27,.12)}
+#corpoDet .det-cam td{border-top:1px solid rgba(20,32,27,.10)}
+#corpoDet .det-top .av{background:#E6EAE8;color:#5B665F}
+#corpoDet .det-alerta{color:#B45309}
 .det-top{text-align:center;margin:2px 0 14px}
 .det-top .av{width:58px;height:58px;font-size:19px;margin:0 auto 8px;border-radius:50%;background:var(--card2);color:var(--txt2);font-weight:650;display:grid;place-items:center;position:relative;overflow:hidden;box-shadow:var(--sombra)}
 .det-top h4{margin:0;font-size:18px;font-weight:680}
