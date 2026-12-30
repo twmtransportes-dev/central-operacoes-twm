@@ -1493,10 +1493,13 @@ function agruparPorFrota(lista){
     if(!cav){ soCarreta.push({o:o,uns:uns}); return; }
     por(grupo(cav,o),o,uns);
   });
-  // carreta sozinha: vai para o card que já tem essa carreta (cavalo com ela, ou outra O.S. só dela)
+  // carreta sozinha: 1º o card que já cita essa carreta no título (cavalo com ela, ou outra O.S. só dela);
+  // 2º o card do cavalo em que ela está atrelada no Cadastro da Frota; senão, card próprio.
+  var atrel=_atrelMapa();
   soCarreta.forEach(function(x){
     var k=null; x.uns.forEach(function(u){ if(!k && porUn[u]) k=porUn[u]; });
-    por(k?mapa[k]:grupo(x.uns[0],x.o),x.o,x.uns);
+    if(!k){ x.uns.forEach(function(u){ if(!k && atrel[u]) k=atrel[u]; }); }   // chave = cavalo (pode ainda não ter card)
+    por(k?(mapa[k]||grupo(k,x.o)):grupo(x.uns[0],x.o),x.o,x.uns);
   });
   return ordem.map(function(k){
     var g=mapa[k];
@@ -1518,6 +1521,45 @@ function agruparPorFrota(lista){
     return g;
   });
 }
+// Carreta → cavalo em que está atrelada, pelo Cadastro da Frota guardado no aparelho
+// (o mesmo que os outros módulos usam). Sem cadastro no aparelho: mapa vazio, nada muda.
+var _atrelCache=null, _atrelTs=0;
+function _atrelMapa(){
+  if(_atrelCache && Date.now()-_atrelTs<60000) return _atrelCache;
+  var m={};
+  try{
+    var g=JSON.parse(localStorage.getItem('twm_cad_frota_v1')||'null');
+    var itens=(g&&g.d&&Array.isArray(g.d.itens))?g.d.itens:[];
+    itens.forEach(function(it){
+      if(!it || !Array.isArray(it.carretas) || !it.carretas.length) return;
+      var cv=_unKey(normalizaCod(it.frota)); if(!cv || _unCarreta(cv)) return;
+      it.carretas.forEach(function(c){ var k=_unKey(normalizaCod(c)); if(k && !m[k]) m[k]=cv; });
+    });
+  }catch(e){ m={}; }
+  _atrelCache=m; _atrelTs=Date.now(); return m;
+}
+// Atualiza o cadastro guardado (no máximo a cada 6 h), sem travar nada; se chegar, redesenha o board.
+function _atrelAtualizar(){
+  try{
+    var g=JSON.parse(localStorage.getItem('twm_cad_frota_v1')||'null');
+    if(g && g.ts && Date.now()-g.ts<6*3600000) return;
+  }catch(e){}
+  if(!SCRIPT_URL || !navigator.onLine) return;
+  var x; try{ x=new XMLHttpRequest(); }catch(e){ return; }
+  x.timeout=15000;
+  x.onload=function(){
+    try{
+      var d=JSON.parse(x.responseText);
+      if(d && d.ok && Array.isArray(d.itens)){
+        localStorage.setItem('twm_cad_frota_v1',JSON.stringify({ts:Date.now(),d:d}));
+        _atrelCache=null; render();
+      }
+    }catch(e){}
+  };
+  try{ x.open('GET',SCRIPT_URL+'?action=cadastroFrota&_='+Date.now(),true); x.send(); }catch(e){}
+}
+setTimeout(function(){ try{ _atrelAtualizar(); }catch(e){} }, 5000);
+
 // Card aberto deste equipamento (para avisar que a O.S. nova entrou nele)
 function cardAbertoDaFrota(frota, ignorarId){
   try{
@@ -1584,7 +1626,7 @@ function renderCardGrupo(g){
     '<div class="card-svs">' +
       oss.map(function(o){
         var svs=o.servicos||[];
-        return (porOS?'<div class="os-sep" onclick="abrirFC(\''+o.id+'\')" title="Abrir esta O.S.">'+esc(o.id)+' · '+esc(o.data_aber||'')+(o.origem==='checklist'?' · 📋':'')+(o.origem==='retorno'?' · 🏁':'')+(o.origem==='preventiva'?' · 🛢':'')+'</div>':'') +
+        return (porOS?'<div class="os-sep" onclick="abrirFC(\''+o.id+'\')" title="Abrir esta O.S.">'+esc(o.id)+(chaveFrota(normalizaCod(o.frota))!==chaveFrota(normalizaCod(g.frota))?' · <b>'+esc(o.frota)+'</b>':'')+' · '+esc(o.data_aber||'')+(o.origem==='checklist'?' · 📋':'')+(o.origem==='retorno'?' · 🏁':'')+(o.origem==='preventiva'?' · 🛢':'')+'</div>':'') +
         svs.map(function(sv){
           var st=sv.status||'aberta';
           var extra='';
