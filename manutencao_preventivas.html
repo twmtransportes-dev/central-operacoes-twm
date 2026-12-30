@@ -283,9 +283,10 @@ async function confirmarEnvio(frota){
     var desc=DESC_OS[c]+' ('+[sit,'KM '+km(v.km&&v.km.valor)].filter(String).join(' · ')+')'+(nota.length?' — '+nota.join(' · '):'');
     return {id:'SV-'+uidPv(), tipo:TIPO_OS[c]||'[44] OUTROS SERVIÇOS', descricao:desc, mecanico:'', tempo:'', status:'aberta', solucao:'', prioridade:prio, ts:agora};
   });
-  var os={id:'OS-PV-'+uidPv(), frota:v.frota, prioridade:prio, status:'aberta', origem:'preventiva', motorista:'', data_aber:hoje, servicos:servicos};
+  var quem=''; try{ var uq=JSON.parse(localStorage.getItem('twm_user_cache')||'{}'); quem=uq.nome||uq.email||''; }catch(e){}
+  var os={id:'OS-PV-'+uidPv(), frota:v.frota, prioridade:prio, status:'aberta', origem:'preventiva', motorista:'', aberto_por:quem, data_aber:hoje, servicos:servicos};
   b.disabled=true; b.textContent='⏳ Abrindo O.S.…';
-  var q=new URLSearchParams({action:'salvarManutencao', id_os:os.id, frota:os.frota, prioridade:prio, status:'aberta', origem:'preventiva', fornecedor:'', motorista:'', data_aber:hoje, servicos:JSON.stringify(servicos)});
+  var q=new URLSearchParams({action:'salvarManutencao', id_os:os.id, frota:os.frota, prioridade:prio, status:'aberta', origem:'preventiva', fornecedor:'', motorista:'', data_aber:hoje, servicos:JSON.stringify(servicos), aberto_por:quem});
   var ok=false;
   try{ var r=await fetch(PV_URL+'?'+q.toString()); var j=await r.json(); ok=!!(j&&j.ok); if(!ok) m.textContent=(j&&j.msg)||'Não foi possível abrir a O.S.'; }catch(e){ m.textContent='Sem conexão. Tente de novo.'; }
   b.disabled=false; b.textContent='📤 Abrir O.S. na Manutenção';

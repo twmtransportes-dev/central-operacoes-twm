@@ -1161,7 +1161,7 @@ function prevAceitar(idx, btn){
   var quem = ''; try { var u = JSON.parse(localStorage.getItem('twm_user_cache') || '{}'); quem = u.nome || u.email || ''; } catch (e) {}
   var frota = [cav].concat(r.alvos.filter(function(a){ return a.label !== cav; }).map(function(a){ return a.label; })).join(' ');
   var q = new URLSearchParams({ action: 'salvarManutencao', id_os: idOs, frota: frota, prioridade: 'normal', status: 'aberta', origem: 'retorno',
-    fornecedor: '', motorista: quem ? 'Aceito por ' + quem : '', data_aber: hj.br, servicos: JSON.stringify(svs) });
+    fornecedor: '', motorista: quem ? 'Aceito por ' + quem : '', data_aber: hj.br, servicos: JSON.stringify(svs), aberto_por: quem });
   if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
   fetch(SCRIPT_BASE + '?' + q.toString()).then(function(x){ return x.json(); }).then(function(j){
     if (!j || !j.ok) throw new Error((j && j.msg) || 'erro');

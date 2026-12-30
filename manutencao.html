@@ -1007,7 +1007,8 @@ function sync(os){
   var p=new URLSearchParams({action:'salvarManutencao',id_os:os.id,frota:os.frota,
     prioridade:os.prioridade,status:os.status,origem:os.origem||'manual',
     fornecedor:fornecedor,
-    motorista:os.motorista||'',data_aber:os.data_aber,servicos:JSON.stringify(os.servicos||[])});
+    motorista:os.motorista||'',data_aber:os.data_aber,servicos:JSON.stringify(os.servicos||[]),
+    aberto_por:os.aberto_por||''});   // quem abriu (script antigo ignora este campo)
   fetch(SCRIPT_URL+'?'+p.toString()).then(avisarOutrasTelas).catch(function(){});
 }
 
@@ -1294,6 +1295,7 @@ function carregarDoServidor(){
             // A planilha manda (mudanças feitas em outro aparelho).
             // Não mexe se este aparelho alterou a O.S. há menos de 2 min (ainda gravando).
             var recenteLocal = L._ts_sync && (Date.now()-L._ts_sync) < 120000;
+            if(o.aberto_por && !L.aberto_por){ L.aberto_por=o.aberto_por; mudou=true; }   // quem abriu (só preenche)
             if(L.status!==o.status && !recenteLocal){ L.status=o.status; mudou=true; }
             var svSrv = o.servicos || [];
             if(svSrv.length && !recenteLocal){
@@ -1304,6 +1306,7 @@ function carregarDoServidor(){
                 ['status','pend_nota','mecanico','solucao','tempo'].forEach(function(f){
                   if(ss[f]!==undefined && ss[f]!=='' && ls[f]!==ss[f]){ ls[f]=ss[f]; mudou=true; }
                 });
+                if(ss.aberto_por && !ls.aberto_por){ ls.aberto_por=ss.aberto_por; mudou=true; }
                 return ls;
               });
               if(novos.length!==(L.servicos||[]).length) mudou=true;
@@ -1770,7 +1773,9 @@ function abrirFC(osId){
     (os.origem==='checklist'?'<span style="font-size:10px;color:var(--ac)">📋 Check List</span>':'')+
     (os.origem==='retorno'?'<span style="font-size:10px;color:var(--ac)">🏁 Retorno à garagem (aceito pela logística)</span>':'')+
     (os.origem==='preventiva'?'<span style="font-size:10px;color:var(--ac)">🛢 Preventiva (enviada pela tela de Preventivas)</span>':'')+
-    (os.origem==='socorro'?'<span style="font-size:10px;font-weight:800;color:#DC2626">🆘 Socorro aberto pelo motorista</span>':'');
+    (os.origem==='socorro'?'<span style="font-size:10px;font-weight:800;color:#DC2626">🆘 Socorro aberto pelo motorista</span>':'')+
+    (quemAbriuOS(os)?'<span class="fc-aberto-por" style="font-size:10px;color:var(--tx3)">👤 Aberto por '+esc(quemAbriuOS(os))+
+      ((os.origem==='checklist'||os.origem==='socorro')?' (motorista)':'')+'</span>':'');
 
   // Body
   var html='';
@@ -1788,6 +1793,7 @@ function abrirFC(osId){
         '<button class="btn-sv-act edit" style="padding:3px 8px;font-size:11px" data-oid="'+osId+'" data-sid="'+sv.id+'" onclick="abrirEditSV(this.dataset.oid,this.dataset.sid)">✎</button>' +
       '</div>' +
       '<div class="fc-sv-desc">'+sv.descricao+(sv.de_pendencia?' <span class="selo-pend">↩ de pendência</span>':'')+'</div>' +
+      (sv.aberto_por && sv.aberto_por!==quemAbriuOS(os)?'<div class="fc-sv-por" style="font-size:10px;color:var(--tx3);margin:-2px 0 6px">＋ incluído por '+esc(sv.aberto_por)+'</div>':'')+
       (sv.solucao?'<div class="fc-sv-extra sol">✅ '+sv.solucao+'</div>':'')+
       (sv.status==='pend'&&sv.pend_nota?'<div class="fc-sv-extra pend">⏸ '+sv.pend_nota+'</div>':'')+
       (sv.status==='agpeca'&&sv.ag_peca?'<div class="fc-sv-extra ag">⏳ Peça: '+sv.ag_peca+(sv.ag_prev?' · '+sv.ag_prev:'')+'</div>':'')+
@@ -2014,7 +2020,7 @@ function salvarNovaOS(){
 
   var os = {
     id:'OS-'+uid(), frota:frota, prioridade:prioGeral,
-    status:_ctxCol, origem:'manual', motorista:'',
+    status:_ctxCol, origem:'manual', motorista:'', aberto_por:pcUsuario(),
     data_aber:hoje(), ts:Date.now(), data_prev:prev||'',
     ts_concl: _ctxCol==='concl' ? Date.now() : undefined,
     servicos: itensFinal.map(function(item){
@@ -2175,6 +2181,7 @@ function ativarPendencia(osId, pendId){
     mecanico:p.mecanico||'',
     de_pendencia:true,          // selo p/ histórico
     pend_origem:p.pend_nota||'',
+    aberto_por:pcUsuario(),
     ts:Date.now()
   };
   os.servicos=os.servicos||[];
@@ -2340,6 +2347,14 @@ function pcResumo(){
   }).join('; ');
 }
 function pcUsuario(){ try{var u=JSON.parse(localStorage.getItem('twm_user_cache')||'{}');return u.nome||'';}catch(e){return '';} }
+// Quem abriu a O.S. (aparece só dentro do card aberto). O.S. antigas: checklist/socorro = motorista; retorno = quem aceitou.
+function quemAbriuOS(os){
+  if(!os) return '';
+  if(os.aberto_por) return String(os.aberto_por);
+  if((os.origem==='checklist'||os.origem==='socorro') && os.motorista) return String(os.motorista);
+  if(os.origem==='retorno'){ var m=String(os.motorista||'').match(/^Aceito por\s+(.+)$/i); if(m) return m[1]; }
+  return '';
+}
 function pcMarcar(nPed){
   // marca o serviço como Aguardando peça (mesmo efeito do modal antigo) e registra o pedido
   var prev=document.getElementById('agp-prev').value;
@@ -2475,6 +2490,7 @@ function confirmarExt(){
     status:'externa',
     origem:os.origem||'manual',
     motorista:os.motorista||'',
+    aberto_por:quemAbriuOS(os)||pcUsuario(),
     data_aber:os.data_aber||hoje(),
     ts:Date.now(),
     data_prev:sv.oficina_prev||'',
@@ -2528,7 +2544,7 @@ function confirmarAddSV(){
   } else {
     os.servicos=os.servicos||[];
     var svNovo={id:'SV-'+uid(),tipo:tipo,descricao:desc,mecanico:mec,
-      tempo:'',status:'aberta',solucao:'',ts:Date.now()};
+      tempo:'',status:'aberta',solucao:'',aberto_por:pcUsuario(),ts:Date.now()};
     os.servicos.push(svNovo);
     addHistorico(os,'Serviço adicionado: '+desc.slice(0,40));
     var nLavA=0; try{ nLavA=lavDaOS(os,[svNovo]); }catch(e){}
@@ -3581,7 +3597,7 @@ function sosGarantirOS(){
     var os=ordens.find(function(o){ return o.id===s.id || o.socorro_id===s.id; });
     if(!os){
       if(s.status==='ENCERRADO' || apag.indexOf(s.id)>=0) return;   // encerrado ou apagado aqui: não recria
-      os={id:s.id, socorro_id:s.id, frota:sosFrota(s), prioridade:'urgente', status:'aberta', origem:'socorro', motorista:s.motorista||'',
+      os={id:s.id, socorro_id:s.id, frota:sosFrota(s), prioridade:'urgente', status:'aberta', origem:'socorro', motorista:s.motorista||'', aberto_por:s.motorista||'',
           data_aber:sosDataBR(s.aberto_em), ts:sosTs(s.aberto_em), data_prev:'',
           servicos:[{id:'SV-'+s.id, tipo:'Socorro', descricao:sosDesc(s), mecanico:'', tempo:'', status:'aberta', solucao:'', prioridade:'urgente', ts:sosTs(s.aberto_em)}],
           historico:[{txt:'O.S. criada pelo socorro do motorista '+(s.motorista||''),ts:Date.now()}], comentarios:[], socorro:sosSnap(s)};
