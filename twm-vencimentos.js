@@ -151,6 +151,70 @@
     return dataBr(i.validade) + ' · ' + (i.dias < 0 ? 'vencido há ' + (-i.dias) + (i.dias === -1 ? ' dia' : ' dias') : i.dias === 0 ? 'vence hoje' : 'vence em ' + i.dias + (i.dias === 1 ? ' dia' : ' dias'));
   }
 
-  g.TWMVenc = {carregar: carregar, doEquip: doEquip, limpar: limpar, textoItem: textoItem, dataBr: dataBr,
+  // ── Visualizador flutuante do documento (mesma visualização do módulo Documentação: prévia do Drive) ──
+  // Uso: TWMVenc.verDoc(url, 'CIV · VP-458'). Botão voltar do celular fecha; "Abrir fora" abre no Drive.
+  var viewer = null, viewerHist = false;
+  function driveId(url) {
+    var m = String(url || '').match(/\/d\/([-\w]{25,})/) || String(url || '').match(/[?&]id=([-\w]{25,})/) || String(url || '').match(/([-\w]{25,})/);
+    return m ? m[1] : '';
+  }
+  function montarViewer() {
+    if (viewer) return viewer;
+    var st = document.createElement('style');
+    st.setAttribute('data-twm-cor', 'manter');
+    st.textContent =
+      '.twmdoc-fundo{position:fixed;inset:0;z-index:99990;background:rgba(15,23,42,.62);display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 14px) 10px calc(env(safe-area-inset-bottom,0px) + 14px)}' +
+      '.twmdoc-fundo.on{display:flex;animation:twmdocIn .18s ease-out}' +
+      '@keyframes twmdocIn{from{opacity:0}to{opacity:1}}' +
+      '.twmdoc-card{width:100%;max-width:900px;height:100%;background:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.45)}' +
+      '.twmdoc-bar{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;background:#fff;border-bottom:1px solid #E5E9F0;flex-shrink:0}' +
+      '.twmdoc-tit{flex:1;min-width:0;font:700 15px/1.2 Inter,-apple-system,Segoe UI,sans-serif;color:#14201B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.twmdoc-ext{font:600 12px Inter,-apple-system,Segoe UI,sans-serif;color:#2B4C8C;text-decoration:none;border:1px solid #D8DEE7;border-radius:9px;padding:7px 10px;white-space:nowrap}' +
+      '.twmdoc-x{width:36px;height:36px;border-radius:10px;border:1px solid #D8DEE7;background:#F6F7FA;color:#14201B;font-size:18px;line-height:1;cursor:pointer;flex-shrink:0}' +
+      '.twmdoc-corpo{flex:1;position:relative;background:#525659}' +
+      '.twmdoc-corpo iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#525659}' +
+      '.twmdoc-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#E5E7EB;font:14px Inter,-apple-system,sans-serif;pointer-events:none}';
+    document.head.appendChild(st);
+    viewer = document.createElement('div');
+    viewer.className = 'twmdoc-fundo';
+    viewer.setAttribute('data-twm-cor', 'manter');
+    viewer.innerHTML = '<div class="twmdoc-card" role="dialog" aria-modal="true">' +
+      '<div class="twmdoc-bar"><div class="twmdoc-tit"></div><a class="twmdoc-ext" target="_blank" rel="noopener">Abrir fora ↗</a>' +
+      '<button class="twmdoc-x" type="button" aria-label="Fechar">✕</button></div>' +
+      '<div class="twmdoc-corpo"><div class="twmdoc-load">⏳ Carregando documento…</div><iframe title="Documento" allow="autoplay"></iframe></div></div>';
+    document.body.appendChild(viewer);
+    viewer.querySelector('.twmdoc-x').onclick = fecharDoc;
+    viewer.addEventListener('click', function (ev) { if (ev.target === viewer) fecharDoc(); });
+    window.addEventListener('popstate', function () { if (viewer && viewer.classList.contains('on')) { viewerHist = false; fecharUI(); } });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && viewer && viewer.classList.contains('on')) fecharDoc(); });
+    return viewer;
+  }
+  function fecharUI() {
+    if (!viewer) return;
+    viewer.classList.remove('on');
+    var f = viewer.querySelector('iframe'); if (f) f.src = 'about:blank';
+  }
+  function fecharDoc() {
+    if (viewerHist) { viewerHist = false; try { history.back(); return; } catch (e) {} }
+    fecharUI();
+  }
+  function verDoc(url, titulo) {
+    url = String(url || '').trim();
+    if (!url) return false;
+    var id = driveId(url);
+    if (!id || !/drive\.google|docs\.google|googleusercontent/.test(url) && !/^[-\w]{25,}$/.test(url)) { try { window.open(url, '_blank'); } catch (e) {} return true; }
+    var v = montarViewer();
+    v.querySelector('.twmdoc-tit').textContent = titulo || 'Documento';
+    v.querySelector('.twmdoc-ext').href = 'https://drive.google.com/file/d/' + id + '/view';
+    var load = v.querySelector('.twmdoc-load'), fr = v.querySelector('iframe');
+    load.style.display = 'flex';
+    fr.onload = function () { load.style.display = 'none'; };
+    fr.src = 'https://drive.google.com/file/d/' + id + '/preview';
+    v.classList.add('on');
+    if (!viewerHist) { try { history.pushState({twmDoc: 1}, ''); viewerHist = true; } catch (e) {} }
+    return true;
+  }
+
+  g.TWMVenc = {carregar: carregar, doEquip: doEquip, limpar: limpar, textoItem: textoItem, dataBr: dataBr, verDoc: verDoc, fecharDoc: fecharDoc,
                _montar: montar, _dataDoNome: dataDoNome, _equipDe: equipDe, chaveFrota: chaveFrota, chavePlaca: chavePlaca};
 })(window);
